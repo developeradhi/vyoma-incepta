@@ -103,7 +103,6 @@ export function AdminPage() {
     'organizer',
     'treasurer',
     'judge',
-    'supervisor',
     'volunteer',
     'participant',
     'student',

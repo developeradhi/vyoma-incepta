@@ -10,12 +10,13 @@ import { BietEmblem, UnicsLogo, VyomaLogo } from './components/BrandLogos';
 import { CodeRain } from './components/CodeRain';
 import { ConsoleLayout } from './components/ConsoleLayout';
 import { HomePage } from './pages/HomePage';
-import { EventDetailPage } from './pages/EventDetailPage';
-import { SchedulePage } from './pages/SchedulePage';
-import { TicketsAndSubmissionsPage } from './pages/TicketsAndSubmissionsPage';
-import { LoginPage } from './pages/LoginPage';
-import { RegisterPage } from './pages/RegisterPage';
-import { LiveLeaderboardPage } from './pages/LiveLeaderboardPage';
+
+const SchedulePage = lazy(() => import('./pages/SchedulePage').then((m) => ({ default: m.SchedulePage })));
+const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then((m) => ({ default: m.EventDetailPage })));
+const TicketsAndSubmissionsPage = lazy(() => import('./pages/TicketsAndSubmissionsPage').then((m) => ({ default: m.TicketsAndSubmissionsPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const LiveLeaderboardPage = lazy(() => import('./pages/LiveLeaderboardPage').then((m) => ({ default: m.LiveLeaderboardPage })));
 
 const OrganizerPage = lazy(() => import('./pages/OrganizerPage').then((m) => ({ default: m.OrganizerPage })));
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
@@ -50,7 +51,7 @@ function PrivacyPage() {
 }
 
 const CODE_RAIN_ROUTES = new Set(['/', '/login', '/register', '/tickets']);
-const CONSOLE_ROUTES = new Set(['/admin', '/organizer', '/judge', '/supervisor', '/scanner']);
+const CONSOLE_ROUTES = new Set(['/admin', '/organizer', '/judge', '/volunteer', '/supervisor', '/scanner']);
 
 function AppShell({
   effectsEnabled,
@@ -104,6 +105,7 @@ function AppShell({
             <Route path="/organizer" element={<ConsoleLayout><OrganizerPage /></ConsoleLayout>} />
             <Route path="/payments" element={<ConsoleLayout><PaymentsPage /></ConsoleLayout>} />
             <Route path="/judge" element={<ConsoleLayout><JudgePage /></ConsoleLayout>} />
+            <Route path="/volunteer" element={<ConsoleLayout><SupervisorPage /></ConsoleLayout>} />
             <Route path="/supervisor" element={<ConsoleLayout><SupervisorPage /></ConsoleLayout>} />
             <Route path="/admin" element={<ConsoleLayout><AdminPage /></ConsoleLayout>} />
             <Route path="/scanner" element={<ConsoleLayout><QrScannerPage /></ConsoleLayout>} />

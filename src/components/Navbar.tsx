@@ -33,23 +33,21 @@ export function Navbar({
     roleLinks.push({ to: '/organizer', label: 'Organizer' });
     roleLinks.push({ to: '/payments', label: 'Payments' });
     roleLinks.push({ to: '/judge', label: 'Jury' });
-    roleLinks.push({ to: '/supervisor', label: 'Supervisor' });
+    roleLinks.push({ to: '/volunteer', label: 'Volunteer' });
     roleLinks.push({ to: '/scanner', label: 'Scanner' });
   } else if (currentUser?.role === 'organizer') {
     roleLinks.push({ to: '/organizer', label: 'Organizer' });
     roleLinks.push({ to: '/payments', label: 'Payments' });
     roleLinks.push({ to: '/judge', label: 'Jury' });
-    roleLinks.push({ to: '/supervisor', label: 'Supervisor' });
+    roleLinks.push({ to: '/volunteer', label: 'Volunteer' });
     roleLinks.push({ to: '/scanner', label: 'Scanner' });
   } else if (currentUser?.role === 'treasurer') {
     roleLinks.push({ to: '/payments', label: 'Payments' });
   } else if (currentUser?.role === 'judge') {
     roleLinks.push({ to: '/judge', label: 'Jury' });
     roleLinks.push({ to: '/tickets', label: 'My Pass' });
-  } else if (currentUser?.role === 'supervisor') {
-    roleLinks.push({ to: '/supervisor', label: 'Supervisor' });
-    roleLinks.push({ to: '/scanner', label: 'Scanner' });
-  } else if (currentUser?.role === 'volunteer') {
+  } else if (currentUser?.role === 'volunteer' || currentUser?.role === 'supervisor') {
+    roleLinks.push({ to: '/volunteer', label: 'Volunteer' });
     roleLinks.push({ to: '/scanner', label: 'Scanner' });
   } else if (currentUser) {
     roleLinks.push({ to: '/tickets', label: 'My Pass' });

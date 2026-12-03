@@ -89,13 +89,13 @@ export function SupervisorPage() {
     }, 400);
   };
 
-  if (!currentUser || !['supervisor', 'organizer', 'admin', 'superadmin'].includes(currentUser.role)) {
+  if (!currentUser || !['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'].includes(currentUser.role)) {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center">
         <Shield className="mx-auto h-12 w-12 text-[#6B6861]" />
         <h1 className="mt-4 font-serif text-2xl font-bold text-[#141413]">Restricted Access</h1>
         <p className="mt-2 text-sm text-[#6B6861]">
-          This terminal is exclusively for Room Supervisors, Event Organizers, and Administrators.
+          This terminal is exclusively for Volunteers, Event Organizers, and Administrators.
         </p>
         <Link
           to="/"
@@ -114,14 +114,14 @@ export function SupervisorPage() {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 font-mono text-xs uppercase tracking-wider text-amber-300 backdrop-blur-md">
-              <Shield className="h-3.5 w-3.5" /> Room Supervisor Console
+              <Shield className="h-3.5 w-3.5" /> Volunteer Dashboard
             </div>
             <h1 className="mt-3 font-serif text-2xl sm:text-3xl font-bold tracking-tight text-white">
               {assignedRoom}
             </h1>
             <p className="mt-1 text-sm text-white/70 flex items-center gap-2">
               <MapPin className="h-4 w-4 text-[#D94E28]" />
-              Supervised by <span className="font-semibold text-white">{currentUser.name}</span>
+              Managed by <span className="font-semibold text-white">{currentUser.name}</span>
               {assignedEvent && (
                 <>
                   <span className="text-white/40">•</span>

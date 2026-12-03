@@ -165,7 +165,7 @@ function createSeedDb() {
         teamMin: 3,
         teamMax: 4,
         capacity: 500,
-        studentFee: 129,
+        studentFee: 111,
         outsiderFee: 0,
         status: 'live',
         accentColor: '#D94E28',
@@ -593,7 +593,15 @@ function forwardToGoogleSheets(ev, payload) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      }).catch((err) => console.warn('[sheets] webhook failed:', err.message));
+        redirect: 'follow',
+      })
+        .then(async (r) => {
+          const text = await r.text();
+          if (!r.ok || text.includes('"ok":false')) {
+            console.warn('[sheets] webhook error:', r.status, text.slice(0, 200));
+          }
+        })
+        .catch((err) => console.warn('[sheets] webhook failed:', err.message));
     }
   } catch {
     // ignore invalid webhook URL
@@ -643,6 +651,7 @@ function send(res, status, data) {
   const durationMs = res.reqStart ? (performance.now() - res.reqStart).toFixed(2) : '0.00';
   res.writeHead(status, {
     'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': res.reqOrigin || ALLOWED_ORIGIN,
     Vary: 'Origin',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -1248,6 +1257,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/auth/me') {
       if (!authUser) return send(res, 401, { error: 'Unauthorized' });
       return send(res, 200, { user: sanitizeUser(authUser) });
+    }
+
+    // HEALTH CHECK (for uptime monitors & Render keep-alive)
+    if (req.method === 'GET' && (p === '/api/health' || p === '/health')) {
+      return send(res, 200, { ok: true, events: db.events.length, users: db.users.length });
     }
 
     // BOOTSTRAP
@@ -2035,6 +2049,13 @@ const server = http.createServer(async (req, res) => {
   if (isSupabaseConfigured) {
     try {
       await syncFromSupabase(db);
+      if (!db.events || db.events.length === 0) {
+        db.events = createSeedDb().events;
+        for (const ev of db.events) {
+          persistToSupabase('events', 'upsert', ev);
+        }
+        console.log('[seed] Restored default events to Supabase.');
+      }
       saveDb(db);
     } catch (e) {
       console.warn('[supabase] Initial sync failed, continuing with local store:', e.message);

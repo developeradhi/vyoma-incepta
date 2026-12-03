@@ -53,7 +53,7 @@ export function OrganizerPage() {
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
-  const [staffRole, setStaffRole] = useState<'volunteer' | 'supervisor'>('supervisor');
+  const [staffRole, setStaffRole] = useState<'volunteer' | 'supervisor'>('volunteer');
   const [staffRoom, setStaffRoom] = useState('');
   const [appointing, setAppointing] = useState(false);
   const [updatingRoundId, setUpdatingRoundId] = useState<string | null>(null);
