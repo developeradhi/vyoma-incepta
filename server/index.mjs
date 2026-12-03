@@ -663,17 +663,37 @@ function forwardToGoogleSheets(ev, payload) {
  * Push all users, registrations, and payments for an event to Google Sheets.
  */
 async function syncEventToGoogleSheets(ev, db) {
-  const sheetsHook = ev?.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL;
+  const rawHook = ev?.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL;
+  const sheetsHook =
+    typeof rawHook === 'string' ? rawHook.trim().replace(/^["']|["']$/g, '').trim() : '';
   if (!isAllowedWebhookUrl(sheetsHook)) {
     throw new Error('Valid HTTPS Google Apps Script webhook URL is not configured');
   }
   const pushRow = async (payload) => {
-    const r = await fetch(sheetsHook.trim(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(sanitizeSheetPayload(payload)),
-      redirect: 'error',
-    });
+    let r;
+    try {
+      r = await fetch(sheetsHook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(sanitizeSheetPayload(payload)),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (r.status >= 300 && r.status < 400) {
+        const loc = r.headers.get('location') || '';
+        if (!isAllowedWebhookUrl(loc)) {
+          throw new Error(`Blocked unsafe redirect from Sheets webhook`);
+        }
+        r = await fetch(loc, {
+          method: 'GET',
+          redirect: 'error',
+          signal: AbortSignal.timeout(15_000),
+        });
+      }
+    } catch (fetchErr) {
+      const detail = fetchErr?.cause?.code || fetchErr?.cause?.message || fetchErr.message;
+      throw new Error(`Network/URL error (${detail})`);
+    }
     const text = await r.text();
     let parsed = null;
     try {
@@ -2345,15 +2365,21 @@ const server = http.createServer(async (req, res) => {
     console.log(`INCEPTA API running on http://localhost:${PORT}`);
     const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
     if (mainEv && (mainEv.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL)) {
-      setTimeout(() => {
+      const runStartupSheetsSync = (attempt = 1) => {
         syncEventToGoogleSheets(mainEv, db)
           .then((resSync) =>
             console.log(
               `[sheets] Startup auto-sync complete: ${resSync.users} users, ${resSync.tickets} tickets, ${resSync.payments} payments`
             )
           )
-          .catch((err) => console.warn('[sheets] Startup auto-sync skipped:', err.message));
-      }, 3000);
+          .catch((err) => {
+            console.warn(`[sheets] Startup auto-sync attempt ${attempt} skipped:`, err.message);
+            if (attempt < 2) {
+              setTimeout(() => runStartupSheetsSync(attempt + 1), 10_000);
+            }
+          });
+      };
+      setTimeout(() => runStartupSheetsSync(1), 3000);
     }
   });
 })();

@@ -17,6 +17,8 @@ const SMTP_PORT = Number(process.env.SMTP_PORT || 465);
 const SMTP_USER = (process.env.SMTP_USER || 'incepta@bietdvg.edu').trim();
 const SMTP_PASS = (process.env.SMTP_PASS || '').replace(/\s+/g, '').trim();
 const EMAIL_FROM = process.env.EMAIL_FROM || `INCEPTA • VYOMA & UniCS <${SMTP_USER}>`;
+const EMAIL_WEBHOOK_URL = (process.env.EMAIL_WEBHOOK_URL || '').trim();
+const EMAIL_WEBHOOK_SECRET = (process.env.EMAIL_WEBHOOK_SECRET || '').trim();
 const PORTAL_URL = 'https://incepta.vyoma.cc.cd';
 
 let transporter = null;
@@ -33,12 +35,19 @@ if (SMTP_USER && SMTP_PASS) {
       pass: SMTP_PASS,
     },
   });
-  console.log(`[mailer] Google Workspace SMTP configured for ${SMTP_USER}`);
-} else {
-  console.log('[mailer] SMTP_PASS not set; emails will be logged until SMTP_PASS is configured.');
 }
 
-export const isMailerConfigured = Boolean(transporter || (process.env.RESEND_API_KEY && EMAIL_FROM));
+if (EMAIL_WEBHOOK_URL) {
+  console.log('[mailer] Google Apps Script HTTPS relay configured (port 443)');
+} else if (transporter) {
+  console.log(`[mailer] Google Workspace SMTP configured for ${SMTP_USER}`);
+} else {
+  console.log('[mailer] No email transport set; emails will be logged until configured.');
+}
+
+export const isMailerConfigured = Boolean(
+  EMAIL_WEBHOOK_URL || transporter || (process.env.RESEND_API_KEY && EMAIL_FROM)
+);
 
 function escapeHtml(val) {
   return String(val ?? '')
@@ -208,6 +217,61 @@ export async function sendMail({ to, subject, text, html, attachments }) {
   const cleanTo = String(to || '').trim();
   if (!isValidEmail(cleanTo)) return { ok: false, skipped: true, reason: 'invalid_email' };
 
+  if (EMAIL_WEBHOOK_URL) {
+    try {
+      const inlineImages = [];
+      const fileAttachments = [];
+      for (const att of attachments || []) {
+        if (!att?.content) continue;
+        const base64 = Buffer.isBuffer(att.content)
+          ? att.content.toString('base64')
+          : Buffer.from(att.content).toString('base64');
+        if (att.cid) {
+          inlineImages.push({
+            cid: att.cid,
+            filename: att.filename || `${att.cid}.png`,
+            contentType: att.contentType || 'image/png',
+            base64,
+          });
+        } else {
+          fileAttachments.push({
+            filename: att.filename || 'attachment.png',
+            contentType: att.contentType || 'application/octet-stream',
+            base64,
+          });
+        }
+      }
+
+      const res = await fetch(EMAIL_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...(EMAIL_WEBHOOK_SECRET ? { secret: EMAIL_WEBHOOK_SECRET } : {}),
+          to: cleanTo,
+          subject,
+          text,
+          html,
+          senderName: 'INCEPTA • VYOMA & UniCS',
+          replyTo: SMTP_USER,
+          inlineImages,
+          attachments: fileAttachments,
+        }),
+        redirect: 'follow',
+      });
+      const body = await res.text();
+      let parsed = null;
+      try {
+        parsed = JSON.parse(body);
+      } catch {}
+      if (res.ok && (!parsed || parsed.ok !== false)) {
+        return { ok: true, via: 'apps-script-https' };
+      }
+      console.error(`[mailer] Apps Script relay failed to ${cleanTo}:`, res.status, body.slice(0, 150));
+    } catch (err) {
+      console.error(`[mailer] Apps Script relay error to ${cleanTo}:`, err.message);
+    }
+  }
+
   if (transporter) {
     try {
       const info = await transporter.sendMail({
@@ -324,11 +388,14 @@ export async function sendOtpEmail(email, otp) {
 }
 
 /**
- * 2. Send team registration confirmation email to leader & all members.
+ * 2. Send pending-payment registration confirmation email to the Team Leader only
+ *    (conserves daily SMTP quota; 3-Day QR Passes & E-Certificates go to every member).
  */
 export async function sendTeamRegistrationEmail(ev, ticket) {
-  const recipients = getTicketRecipients(ticket);
-  if (!recipients.length) return { sent: 0, total: 0 };
+  const allRecipients = getTicketRecipients(ticket);
+  if (!allRecipients.length) return { sent: 0, total: 0 };
+  const leaderOnly = allRecipients.filter((r) => r.isLeader);
+  const recipients = leaderOnly.length ? leaderOnly : [allRecipients[0]];
 
   const eventTitle = escapeHtml(ev?.title || ticket.eventTitle || 'INCEPTA');
   const teamName = escapeHtml(ticket.teamName);
