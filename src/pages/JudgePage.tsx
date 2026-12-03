@@ -602,157 +602,91 @@ export function JudgePage() {
                 })()}
 
                 {/* 4-CRITERION SCORING SLIDERS */}
-                <div className="space-y-5 pt-2">
+                <div className="space-y-4 pt-2">
                   <div className="flex items-center justify-between">
-                    <h4 className="font-serif font-bold text-base text-[#141413] flex items-center gap-1.5">
-                      <Sliders className="w-4 h-4 text-[#D94E28]" /> Standardized Jury Rubric
+                    <h4 className="font-serif font-bold text-base text-[#F4E9E4] flex items-center gap-1.5">
+                      <Sliders className="w-4 h-4 text-[#E8C4B0]" /> Standardized Jury Rubric
                     </h4>
-                    <span className="text-xs font-mono text-[#6B6861]">Max 25 pts each</span>
+                    <span className="text-xs font-mono text-[#B89AA2]">Max 25 pts each</span>
                   </div>
 
-                  {/* 1. Innovation */}
-                  <div className="bg-stone-50/60 border border-[#E4E0D8] p-4 rounded-xl space-y-2">
-                    <div className="flex justify-between items-center text-xs">
-                      <label className="font-bold text-[#141413]">
-                        1. Innovation, Creativity &amp; Problem Solving
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min={0}
-                          max={25}
-                          value={rubric.innovation}
-                          onChange={(e) => updateRubricVal('innovation', e.target.value)}
-                          className="w-16 border-2 border-[#141413] rounded-lg px-2 py-1 text-center font-mono font-bold text-sm bg-white focus:border-[#D94E28] outline-none"
-                        />
-                        <span className="font-mono text-xs text-[#6B6861]">/ 25</span>
+                  {(
+                    [
+                      {
+                        key: 'innovation',
+                        label: '1. Innovation, Creativity & Problem Solving',
+                        val: rubric.innovation,
+                        num: numInnovation,
+                        labels: ['0 (Basic)', '12 (Good)', '25 (Breakthrough)'],
+                      },
+                      {
+                        key: 'technical',
+                        label: '2. Technical Complexity & Architecture',
+                        val: rubric.technical,
+                        num: numTechnical,
+                        labels: ['0 (Trivial)', '12 (Functional)', '25 (Enterprise-grade)'],
+                      },
+                      {
+                        key: 'design',
+                        label: '3. UI/UX, Design Polish & Usability',
+                        val: rubric.design,
+                        num: numDesign,
+                        labels: ['0 (Cluttered)', '12 (Clean)', '25 (Delightful)'],
+                      },
+                      {
+                        key: 'presentation',
+                        label: '4. Presentation, Demo & Q&A Defense',
+                        val: rubric.presentation,
+                        num: numPresentation,
+                        labels: ['0 (Weak Pitch)', '12 (Articulate)', '25 (Compelling)'],
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <div
+                      key={item.key}
+                      className="bg-[#07070A] border border-[#2A2229] p-4 rounded-xl space-y-2"
+                    >
+                      <div className="flex justify-between items-center text-xs gap-2">
+                        <label className="font-bold text-[#F4E9E4]">{item.label}</label>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <input
+                            type="number"
+                            min={0}
+                            max={25}
+                            value={item.val}
+                            onChange={(e) => updateRubricVal(item.key, e.target.value)}
+                            className="w-16 border border-[#2A2229] rounded-lg px-2 py-1 text-center font-mono font-bold text-sm bg-[#101015] text-[#F2D9A6] focus:border-[#E8C4B0] outline-none"
+                          />
+                          <span className="font-mono text-xs text-[#B89AA2]">/ 25</span>
+                        </div>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={25}
+                        value={item.num}
+                        onChange={(e) => updateRubricVal(item.key, e.target.value)}
+                        className="w-full accent-[#E8C4B0] cursor-pointer"
+                      />
+                      <div className="flex justify-between text-[10px] text-[#B89AA2] font-mono">
+                        <span>{item.labels[0]}</span>
+                        <span>{item.labels[1]}</span>
+                        <span>{item.labels[2]}</span>
                       </div>
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={25}
-                      value={numInnovation}
-                      onChange={(e) => updateRubricVal('innovation', e.target.value)}
-                      className="w-full accent-[#D94E28] cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[10px] text-[#52504A] font-mono">
-                      <span>0 (Basic)</span>
-                      <span>12 (Good)</span>
-                      <span>25 (Breakthrough)</span>
-                    </div>
-                  </div>
-
-                  {/* 2. Technical Complexity */}
-                  <div className="bg-stone-50/60 border border-[#E4E0D8] p-4 rounded-xl space-y-2">
-                    <div className="flex justify-between items-center text-xs">
-                      <label className="font-bold text-[#141413]">
-                        2. Technical Complexity &amp; Architecture
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min={0}
-                          max={25}
-                          value={rubric.technical}
-                          onChange={(e) => updateRubricVal('technical', e.target.value)}
-                          className="w-16 border-2 border-[#141413] rounded-lg px-2 py-1 text-center font-mono font-bold text-sm bg-white focus:border-[#D94E28] outline-none"
-                        />
-                        <span className="font-mono text-xs text-[#6B6861]">/ 25</span>
-                      </div>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={25}
-                      value={numTechnical}
-                      onChange={(e) => updateRubricVal('technical', e.target.value)}
-                      className="w-full accent-[#D94E28] cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[10px] text-[#52504A] font-mono">
-                      <span>0 (Trivial)</span>
-                      <span>12 (Functional)</span>
-                      <span>25 (Enterprise-grade)</span>
-                    </div>
-                  </div>
-
-                  {/* 3. Design & UI/UX */}
-                  <div className="bg-stone-50/60 border border-[#E4E0D8] p-4 rounded-xl space-y-2">
-                    <div className="flex justify-between items-center text-xs">
-                      <label className="font-bold text-[#141413]">
-                        3. UI/UX, Design Polish &amp; Usability
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min={0}
-                          max={25}
-                          value={rubric.design}
-                          onChange={(e) => updateRubricVal('design', e.target.value)}
-                          className="w-16 border-2 border-[#141413] rounded-lg px-2 py-1 text-center font-mono font-bold text-sm bg-white focus:border-[#D94E28] outline-none"
-                        />
-                        <span className="font-mono text-xs text-[#6B6861]">/ 25</span>
-                      </div>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={25}
-                      value={numDesign}
-                      onChange={(e) => updateRubricVal('design', e.target.value)}
-                      className="w-full accent-[#D94E28] cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[10px] text-[#52504A] font-mono">
-                      <span>0 (Cluttered)</span>
-                      <span>12 (Clean)</span>
-                      <span>25 (Delightful)</span>
-                    </div>
-                  </div>
-
-                  {/* 4. Presentation & Pitch */}
-                  <div className="bg-stone-50/60 border border-[#E4E0D8] p-4 rounded-xl space-y-2">
-                    <div className="flex justify-between items-center text-xs">
-                      <label className="font-bold text-[#141413]">
-                        4. Presentation, Demo &amp; Q&amp;A Defense
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min={0}
-                          max={25}
-                          value={rubric.presentation}
-                          onChange={(e) => updateRubricVal('presentation', e.target.value)}
-                          className="w-16 border-2 border-[#141413] rounded-lg px-2 py-1 text-center font-mono font-bold text-sm bg-white focus:border-[#D94E28] outline-none"
-                        />
-                        <span className="font-mono text-xs text-[#6B6861]">/ 25</span>
-                      </div>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={25}
-                      value={numPresentation}
-                      onChange={(e) => updateRubricVal('presentation', e.target.value)}
-                      className="w-full accent-[#D94E28] cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[10px] text-[#52504A] font-mono">
-                      <span>0 (Weak Pitch)</span>
-                      <span>12 (Articulate)</span>
-                      <span>25 (Compelling)</span>
-                    </div>
-                  </div>
+                  ))}
                 </div>
 
                 {/* Finalist Qualification & Feedback */}
-                <div className="space-y-4 pt-2 border-t border-[#E4E0D8]">
-                  <div className="flex items-center justify-between p-3.5 rounded-xl border border-amber-200 bg-amber-50/50">
+                <div className="space-y-4 pt-2 border-t border-[#2A2229]">
+                  <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#F2D9A6]/35 bg-[#F2D9A6]/10">
                     <div className="flex items-center gap-2.5">
-                      <Trophy className="w-5 h-5 text-amber-700" />
+                      <Trophy className="w-5 h-5 text-[#F2D9A6]" />
                       <div>
-                        <div className="font-bold text-xs text-amber-900">
+                        <div className="font-bold text-xs text-[#F2D9A6]">
                           Shortlist as Finalist / Qualified Team
                         </div>
-                        <div className="text-[10px] text-amber-700">
+                        <div className="text-[10px] text-[#E8C4B0]/85">
                           Advances this team to the championship round / finals stage
                         </div>
                       </div>
@@ -764,12 +698,12 @@ export function JudgePage() {
                         onChange={(e) => setIsQualified(e.target.checked)}
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-stone-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#D94E28]"></div>
+                      <div className="w-11 h-6 bg-[#2A2229] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-[#07070A] after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[#F4E9E4] after:border-[#2A2229] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#E8C4B0]"></div>
                     </label>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#141413] mb-1">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#E8C4B0] mb-1">
                       Private Jury Remarks &amp; Feedback
                     </label>
                     <textarea

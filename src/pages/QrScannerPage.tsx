@@ -22,6 +22,33 @@ import { useCampus } from '../store/CampusContext';
 import type { EventItem, Ticket } from '../types';
 import { BietEmblem, VyomaLogo } from '../components/BrandLogos';
 
+function toIstDayNumber(isoOrDate: Date | string): number {
+  const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(d.getTime())) return 0;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+  const [y, m, day] = parts.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, day) / 86_400_000);
+}
+
+function getFestDayForNow(startIso?: string): 1 | 2 | 3 {
+  if (!startIso) return 1;
+  const diff = toIstDayNumber(new Date()) - toIstDayNumber(startIso);
+  if (diff <= 0) return 1;
+  if (diff === 1) return 2;
+  return 3;
+}
+
+function isCheckedInForDay(t: Ticket, day: 1 | 2 | 3): boolean {
+  if (day === 2) return Boolean(t.day2CheckedIn);
+  if (day === 3) return Boolean(t.day3CheckedIn);
+  return Boolean(t.day1CheckedIn || t.checkedIn);
+}
+
 export function QrScannerPage() {
   const {
     currentUser,
@@ -36,9 +63,12 @@ export function QrScannerPage() {
   const isStaffPlus =
     currentUser &&
     ['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'].includes(currentUser.role);
+  const isVolunteerOnly = currentUser?.role === 'volunteer';
 
   const [selectedEventId, setSelectedEventId] = useState<string>('all');
-  const [checkInDay, setCheckInDay] = useState<1 | 2 | 3>(1);
+  const [checkInDay, setCheckInDay] = useState<1 | 2 | 3>(() =>
+    getFestDayForNow(events[0]?.startIso)
+  );
   const [manualCode, setManualCode] = useState('');
   const [cameraActive, setCameraActive] = useState(true);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
@@ -163,10 +193,22 @@ export function QrScannerPage() {
     setMatchedEvent(res.event || null);
     setPresentMembers(tkt.members || []);
 
-    if (tkt.checkedIn) {
+    if (isCheckedInForDay(tkt, checkInDay)) {
+      const atKey =
+        checkInDay === 2
+          ? tkt.day2CheckedInAt
+          : checkInDay === 3
+          ? tkt.day3CheckedInAt
+          : tkt.day1CheckedInAt || tkt.checkedInAt;
+      const byKey =
+        checkInDay === 2
+          ? tkt.day2CheckedInBy
+          : checkInDay === 3
+          ? tkt.day3CheckedInBy
+          : tkt.day1CheckedInBy || tkt.checkedInBy;
       playBeep(false);
       setAlreadyCheckedInInfo(
-        `ALREADY CHECKED IN at ${tkt.checkedInAt ? new Date(tkt.checkedInAt).toLocaleTimeString() : 'earlier'} by ${tkt.checkedInBy || 'Staff'}`
+        `ALREADY CHECKED IN FOR DAY ${checkInDay} at ${atKey ? new Date(atKey).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'earlier'} by ${byKey || 'Staff'}`
       );
     } else if (tkt.status !== 'confirmed') {
       playBeep(false);
@@ -174,7 +216,7 @@ export function QrScannerPage() {
     } else {
       playBeep(true);
     }
-  }, [verifyTicketCode]);
+  }, [verifyTicketCode, checkInDay]);
 
   // QR Scanning Loop using jsQR
   useEffect(() => {
@@ -316,7 +358,7 @@ export function QrScannerPage() {
     ? tickets
     : tickets.filter((t) => t.eventId === selectedEventId);
 
-  const checkedInCount = activeTickets.filter((t) => t.checkedIn).length;
+  const checkedInCount = activeTickets.filter((t) => isCheckedInForDay(t, checkInDay)).length;
   const confirmedCount = activeTickets.filter((t) => t.status === 'confirmed').length;
 
   return (
@@ -341,22 +383,28 @@ export function QrScannerPage() {
 
         {/* Event Filter & 3-Day Check-In Selector */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex rounded-lg border border-[#2A2229] bg-[#101015] p-1 font-mono text-xs">
-            {([1, 2, 3] as const).map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setCheckInDay(d)}
-                className={`rounded-md px-2.5 py-1 font-bold transition-colors ${
-                  checkInDay === d
-                    ? 'bg-[#E8C4B0] text-[#07070A]'
-                    : 'text-[#B89AA2] hover:text-[#F4E9E4]'
-                }`}
-              >
-                Day {d}
-              </button>
-            ))}
-          </div>
+          {isVolunteerOnly ? (
+            <div className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 font-mono text-xs font-bold text-[#E8C4B0]">
+              Day {checkInDay} Check-In
+            </div>
+          ) : (
+            <div className="flex rounded-lg border border-[#2A2229] bg-[#101015] p-1 font-mono text-xs">
+              {([1, 2, 3] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setCheckInDay(d)}
+                  className={`rounded-md px-2.5 py-1 font-bold transition-colors ${
+                    checkInDay === d
+                      ? 'bg-[#E8C4B0] text-[#07070A]'
+                      : 'text-[#B89AA2] hover:text-[#F4E9E4]'
+                  }`}
+                >
+                  Day {d}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="rounded-xl border border-[#E4E0D8] bg-white px-4 py-2 font-mono text-xs shadow-xs">
             <span className="text-[#6B6861]">Admitted: </span>
@@ -642,9 +690,9 @@ export function QrScannerPage() {
 
                 {/* Admit Action Button */}
                 <div>
-                  {scannedTicket.checkedIn ? (
+                  {isCheckedInForDay(scannedTicket, checkInDay) ? (
                     <div className="w-full rounded-lg bg-emerald-100 py-3 text-center font-mono text-xs font-bold text-emerald-800">
-                      ✓ Pass Checked In &bull; Welcome!
+                      ✓ Day {checkInDay} Checked In &bull; Welcome!
                     </div>
                   ) : scannedTicket.status === 'confirmed' ? (
                     <button
@@ -654,7 +702,7 @@ export function QrScannerPage() {
                       className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 py-3 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors shadow-sm"
                     >
                       <CheckCircle className="h-4 w-4" />
-                      Admit Attendee / Check In
+                      Admit Attendee / Day {checkInDay} Check In
                     </button>
                   ) : (
                     <button
@@ -667,8 +715,8 @@ export function QrScannerPage() {
                   )}
                 </div>
 
-                {/* Kit & Meal Perks Checklist (Only shown if event provides them) */}
-                {(matchedEvent?.providesKit || matchedEvent?.providesMeal) && (
+                {/* Kit & Meal Perks Checklist (Hidden for scanner-only volunteers) */}
+                {!isVolunteerOnly && (matchedEvent?.providesKit || matchedEvent?.providesMeal) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#E4E0D8]">
                     {matchedEvent?.providesKit && (
                       <button

@@ -367,14 +367,30 @@ export function AdminPage() {
               </button>
               <button
                 type="button"
-                onClick={() => sendPassesEmail(mainEvent.id)}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Send 3-Day QR Pass emails to confirmed teams who have not received their pass yet?'
+                    )
+                  ) {
+                    sendPassesEmail(mainEvent.id);
+                  }
+                }}
                 className="inline-flex items-center gap-1.5 rounded border border-[#E8C4B0]/50 bg-[#101015] px-3 py-2 text-xs font-semibold text-[#F2D9A6] hover:border-[#E8C4B0] transition-colors"
               >
                 <Mail className="h-3.5 w-3.5" /> Email 3-Day Passes
               </button>
               <button
                 type="button"
-                onClick={() => sendCertificatesEmail(mainEvent.id)}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Send E-Certificate emails to checked-in teams who have not received one yet?'
+                    )
+                  ) {
+                    sendCertificatesEmail(mainEvent.id);
+                  }
+                }}
                 className="inline-flex items-center gap-1.5 rounded border border-[#E8C4B0]/50 bg-[#101015] px-3 py-2 text-xs font-semibold text-[#E8C4B0] hover:border-[#F2D9A6] transition-colors"
               >
                 <Award className="h-3.5 w-3.5" /> Email E-Certificates

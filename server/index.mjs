@@ -616,6 +616,42 @@ function sanitizeSheetPayload(obj) {
   return out;
 }
 
+function buildTicketSheetPayload(t) {
+  return {
+    type: 'registration',
+    code: t.code,
+    eventTitle: t.eventTitle,
+    teamName: t.teamName,
+    userName: t.userName,
+    userEmail: t.userEmail,
+    leaderPhone: t.leaderPhone || '',
+    membersText: Array.isArray(t.members) ? t.members.join(', ') : '',
+    memberEmailsText: Array.isArray(t.memberEmails) ? t.memberEmails.join(', ') : '',
+    status: t.status,
+    day1CheckedIn: t.day1CheckedIn ? 'YES' : 'NO',
+    day2CheckedIn: t.day2CheckedIn ? 'YES' : 'NO',
+    day3CheckedIn: t.day3CheckedIn ? 'YES' : 'NO',
+    assignedRoom: t.assignedRoom || '',
+    seatNumber: t.seatNumber || '',
+    kitCollected: t.kitCollected ? 'YES' : 'NO',
+    foodRedeemed: t.foodRedeemed ? 'YES' : 'NO',
+    bookedAt: t.bookedAt,
+  };
+}
+
+function dispatchPassEmailIfNeeded(ev, ticket, db) {
+  if (!ev || !ticket || ticket.passEmailSentAt) return;
+  sendIndividualPassesForTicket(ev, ticket)
+    .then((resMail) => {
+      if ((resMail?.sent || 0) > 0) {
+        ticket.passEmailSentAt = new Date().toISOString();
+        saveDb(db);
+        persistToSupabase('tickets', 'upsert', ticket);
+      }
+    })
+    .catch((err) => console.warn('[mailer] pass dispatch failed:', err.message));
+}
+
 function getEventFee(ev, visitorType) {
   const studentFee = Number(ev?.studentFee || 0);
   const outsiderFee = Number(ev?.outsiderFee || 0);
@@ -723,24 +759,7 @@ async function syncEventToGoogleSheets(ev, db) {
     });
   }
   for (const t of evTickets) {
-    await pushRow({
-      type: 'registration',
-      code: t.code,
-      eventTitle: t.eventTitle,
-      teamName: t.teamName,
-      userName: t.userName,
-      userEmail: t.userEmail,
-      leaderPhone: t.leaderPhone || '',
-      membersText: Array.isArray(t.members) ? t.members.join(', ') : '',
-      memberEmailsText: Array.isArray(t.memberEmails) ? t.memberEmails.join(', ') : '',
-      status: t.status,
-      day1CheckedIn: t.day1CheckedIn ? 'YES' : 'NO',
-      day2CheckedIn: t.day2CheckedIn ? 'YES' : 'NO',
-      day3CheckedIn: t.day3CheckedIn ? 'YES' : 'NO',
-      assignedRoom: t.assignedRoom || '',
-      seatNumber: t.seatNumber || '',
-      bookedAt: t.bookedAt,
-    });
+    await pushRow(buildTicketSheetPayload(t));
   }
   for (const pay of evPayments) {
     await pushRow({
@@ -1762,28 +1781,11 @@ const server = http.createServer(async (req, res) => {
       saveDb(db);
       persistToSupabase('tickets', 'insert', ticket);
 
-      forwardToGoogleSheets(ev, {
-        type: 'registration',
-        code: ticket.code,
-        eventTitle: ticket.eventTitle,
-        teamName: ticket.teamName,
-        userName: ticket.userName,
-        userEmail: ticket.userEmail,
-        leaderPhone: ticket.leaderPhone,
-        membersText: Array.isArray(ticket.members) ? ticket.members.join(', ') : '',
-        memberEmailsText: Array.isArray(ticket.memberEmails) ? ticket.memberEmails.join(', ') : '',
-        status: ticket.status,
-        day1CheckedIn: 'NO',
-        day2CheckedIn: 'NO',
-        day3CheckedIn: 'NO',
-        assignedRoom: ticket.assignedRoom || '',
-        seatNumber: ticket.seatNumber || '',
-        bookedAt: ticket.bookedAt,
-      });
+      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket));
 
       void sendTeamRegistrationEmail(ev, ticket);
       if (ticket.status === 'confirmed') {
-        void sendIndividualPassesForTicket(ev, ticket);
+        dispatchPassEmailIfNeeded(ev, ticket, db);
       }
 
       return send(res, 201, { ticket });
@@ -1910,6 +1912,7 @@ const server = http.createServer(async (req, res) => {
         checkedInAt: nowIso,
         checkedInBy: authUser.name,
       });
+      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket));
 
       return send(res, 200, {
         ok: true,
@@ -1937,6 +1940,8 @@ const server = http.createServer(async (req, res) => {
       }
       saveDb(db);
       persistToSupabase('tickets', 'upsert', ticket);
+      const ev = db.events.find((e) => e.id === ticket.eventId);
+      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket));
       return send(res, 200, { ok: true, ticket });
     }
 
@@ -1951,6 +1956,8 @@ const server = http.createServer(async (req, res) => {
       if (seatNumber !== undefined) ticket.seatNumber = seatNumber;
       saveDb(db);
       persistToSupabase('tickets', 'upsert', ticket);
+      const ev = db.events.find((e) => e.id === ticket.eventId);
+      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket));
       return send(res, 200, { ok: true, ticket });
     }
 
@@ -1974,27 +1981,10 @@ const server = http.createServer(async (req, res) => {
       persistToSupabase('tickets', 'upsert', ticket);
 
       const ev = db.events.find((e) => e.id === ticket.eventId);
-      forwardToGoogleSheets(ev, {
-        type: 'registration',
-        code: ticket.code,
-        eventTitle: ticket.eventTitle,
-        teamName: ticket.teamName,
-        userName: ticket.userName,
-        userEmail: ticket.userEmail,
-        leaderPhone: ticket.leaderPhone || '',
-        membersText: Array.isArray(ticket.members) ? ticket.members.join(', ') : '',
-        memberEmailsText: Array.isArray(ticket.memberEmails) ? ticket.memberEmails.join(', ') : '',
-        status: ticket.status,
-        day1CheckedIn: ticket.day1CheckedIn ? 'YES' : 'NO',
-        day2CheckedIn: ticket.day2CheckedIn ? 'YES' : 'NO',
-        day3CheckedIn: ticket.day3CheckedIn ? 'YES' : 'NO',
-        assignedRoom: ticket.assignedRoom || '',
-        seatNumber: ticket.seatNumber || '',
-        bookedAt: ticket.bookedAt,
-      });
+      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket));
 
       if (status === 'confirmed' && prevStatus !== 'confirmed' && ev) {
-        void sendIndividualPassesForTicket(ev, ticket);
+        dispatchPassEmailIfNeeded(ev, ticket, db);
       }
       return send(res, 200, { ok: true, ticket });
     }
@@ -2232,7 +2222,7 @@ const server = http.createServer(async (req, res) => {
         persistToSupabase('payments', 'upsert', payment);
         const ev = db.events.find((e) => e.id === payment.eventId);
         if (ev && tkt) {
-          void sendIndividualPassesForTicket(ev, tkt);
+          dispatchPassEmailIfNeeded(ev, tkt, db);
         }
         forwardToGoogleSheets(ev, {
           type: 'payment_review',
@@ -2290,15 +2280,20 @@ const server = http.createServer(async (req, res) => {
       const eventId = p.split('/')[3];
       const ev = db.events.find((e) => e.id === eventId);
       if (!ev) return send(res, 404, { error: 'Event not found' });
-      const confirmedTickets = db.tickets.filter(
-        (t) => t.eventId === eventId && t.status === 'confirmed'
+      const pendingPassTickets = db.tickets.filter(
+        (t) => t.eventId === eventId && t.status === 'confirmed' && !t.passEmailSentAt
       );
       let emailsSent = 0;
-      for (const t of confirmedTickets) {
+      for (const t of pendingPassTickets) {
         const resMail = await sendIndividualPassesForTicket(ev, t);
+        if ((resMail.sent || 0) > 0) {
+          t.passEmailSentAt = new Date().toISOString();
+          persistToSupabase('tickets', 'upsert', t);
+        }
         emailsSent += resMail.sent || 0;
       }
-      return send(res, 200, { ok: true, ticketsCount: confirmedTickets.length, emailsSent });
+      if (emailsSent > 0) saveDb(db);
+      return send(res, 200, { ok: true, ticketsCount: pendingPassTickets.length, emailsSent });
     }
 
     if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/send-certificates$/)) {
@@ -2311,21 +2306,23 @@ const server = http.createServer(async (req, res) => {
       const eventId = p.split('/')[3];
       const ev = db.events.find((e) => e.id === eventId);
       if (!ev) return send(res, 404, { error: 'Event not found' });
-      const eligible = db.tickets.filter(
+      const targets = db.tickets.filter(
         (t) =>
           t.eventId === eventId &&
           t.status === 'confirmed' &&
+          !t.certificateEmailSentAt &&
           (t.checkedIn || t.day1CheckedIn || t.day2CheckedIn || t.day3CheckedIn)
       );
-      const targets =
-        eligible.length > 0
-          ? eligible
-          : db.tickets.filter((t) => t.eventId === eventId && t.status === 'confirmed');
       let emailsSent = 0;
       for (const t of targets) {
         const resMail = await sendCertificatesForTicket(ev, t);
+        if ((resMail.sent || 0) > 0) {
+          t.certificateEmailSentAt = new Date().toISOString();
+          persistToSupabase('tickets', 'upsert', t);
+        }
         emailsSent += resMail.sent || 0;
       }
+      if (emailsSent > 0) saveDb(db);
       return send(res, 200, { ok: true, ticketsCount: targets.length, emailsSent });
     }
 
