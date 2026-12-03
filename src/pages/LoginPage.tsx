@@ -4,7 +4,7 @@ import { useCampus } from '../store/CampusContext';
 import { BietEmblem, UnicsLogo, VyomaLogo } from '../components/BrandLogos';
 
 export function LoginPage() {
-  const { currentUser, login, loginWithOAuthToken, signup, logout, notify } =
+  const { currentUser, login, loginWithOAuthToken, signup, sendOtp, verifyOtp, logout, notify } =
     useCampus();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -14,8 +14,16 @@ export function LoginPage() {
   const [college, setCollege] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const isExternalEmail =
+    email.trim().length > 0 &&
+    !email.trim().toLowerCase().endsWith('@bietdvg.edu') &&
+    !email.trim().toLowerCase().endsWith('@biet.edu');
 
   const routeByRole = (role: string) => {
     if (role === 'superadmin' || role === 'admin') return '/admin';
@@ -47,6 +55,25 @@ export function LoginPage() {
     }
   }, [searchParams, setSearchParams, loginWithOAuthToken, navigate, notify]);
 
+  const handleSendOtp = async () => {
+    setFormError(null);
+    setBusy(true);
+    const res = await sendOtp(email.trim());
+    setBusy(false);
+    if (res.ok) {
+      setOtpSent(true);
+      setOtpVerified(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setFormError(null);
+    setBusy(true);
+    const ok = await verifyOtp(email.trim(), otp.trim());
+    setBusy(false);
+    if (ok) setOtpVerified(true);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -54,7 +81,7 @@ export function LoginPage() {
     const user =
       mode === 'login'
         ? await login(email, password)
-        : await signup(name, email, password, college);
+        : await signup(name, email, password, college, isExternalEmail ? otp : undefined);
     setBusy(false);
     if (user) {
       navigate(routeByRole(user.role));
@@ -62,7 +89,7 @@ export function LoginPage() {
       setFormError(
         mode === 'login'
           ? 'Sign in failed. Check your email and password and try again.'
-          : 'Could not create account. Please check your details (password min 8 chars).'
+          : 'Could not create account. Verify your OTP (for external emails) and check your details (password min 8 chars).'
       );
     }
   };
@@ -182,11 +209,51 @@ export function LoginPage() {
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setOtpSent(false);
+                setOtpVerified(false);
+              }}
               placeholder="mail@mail.com"
               className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] placeholder:text-[#B89AA2] outline-none focus:border-[#E8C4B0]"
             />
           </div>
+
+          {mode === 'signup' && isExternalEmail && (
+            <div className="space-y-2 rounded-lg border border-dashed border-[#E8C4B0]/40 bg-[#07070A] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">
+                  External Email OTP Verification
+                </span>
+                <button
+                  type="button"
+                  disabled={busy || !email.includes('@')}
+                  onClick={handleSendOtp}
+                  className="rounded border border-[#E8C4B0] bg-[#101016] px-2.5 py-1 text-[11px] font-semibold text-[#E8C4B0] transition-colors hover:bg-[#E8C4B0] hover:text-[#07070A] disabled:opacity-60"
+                >
+                  {otpSent ? 'Resend OTP' : 'Send OTP'}
+                </button>
+              </div>
+              {otpSent && (
+                <div className="flex gap-2">
+                  <input
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    placeholder="6-digit OTP"
+                    className="flex-1 rounded border border-[#2A2229] bg-[#101016] px-2.5 py-1.5 font-mono text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || otpVerified}
+                    onClick={handleVerifyOtp}
+                    className="rounded bg-[#E8C4B0] px-3 py-1.5 text-[11px] font-bold text-[#07070A] disabled:opacity-60"
+                  >
+                    {otpVerified ? 'Verified ✓' : 'Verify'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           <div>
             <label className="text-xs font-semibold text-[#E8C4B0]">Password</label>

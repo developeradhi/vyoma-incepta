@@ -1288,7 +1288,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 409, { error: 'Email already registered' });
       }
       const isBiet = cleanEmail.endsWith('@bietdvg.edu') || cleanEmail.endsWith('@biet.edu');
-      if (!isBiet) {
+      if (!isBiet && isMailerConfigured) {
         const rec = otpStore.get(cleanEmail);
         const otpInlineOk =
           otp &&
