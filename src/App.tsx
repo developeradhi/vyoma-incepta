@@ -1,15 +1,16 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
-import { MotionConfig, motion } from 'framer-motion';
+import { MotionConfig } from 'framer-motion';
 import { CampusProvider } from './store/CampusContext';
 import { Navbar } from './components/Navbar';
 import { CampusBroadcastTicker } from './components/CampusBroadcastTicker';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { ToastContainer } from './components/ToastContainer';
 import { BietEmblem, UnicsLogo, VyomaLogo } from './components/BrandLogos';
-import { CodeRain } from './components/CodeRain';
 import { ConsoleLayout } from './components/ConsoleLayout';
 import { HomePage } from './pages/HomePage';
+
+const CodeRain = lazy(() => import('./components/CodeRain').then((m) => ({ default: m.CodeRain })));
 
 const SchedulePage = lazy(() => import('./pages/SchedulePage').then((m) => ({ default: m.SchedulePage })));
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then((m) => ({ default: m.EventDetailPage })));
@@ -71,30 +72,34 @@ function AppShell({
 }) {
   const { pathname } = useLocation();
   const [tabHidden, setTabHidden] = useState(false);
+  const [idleReady, setIdleReady] = useState(false);
 
   useEffect(() => {
     const onVis = () => setTabHidden(document.hidden);
     document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
+    const timer = setTimeout(() => setIdleReady(true), 1200);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      clearTimeout(timer);
+    };
   }, []);
 
-  const showCodeRain = effectsEnabled && CODE_RAIN_ROUTES.has(pathname);
+  const showCodeRain = idleReady && effectsEnabled && CODE_RAIN_ROUTES.has(pathname);
   const isConsole = CONSOLE_ROUTES.has(pathname);
 
   return (
     <div className={`relative flex min-h-screen flex-col overflow-x-hidden bg-[#07070A] text-[#F4E9E4] ${tabHidden ? 'tab-hidden' : ''}`}>
-      <CodeRain enabled={showCodeRain} />
+      {showCodeRain && (
+        <Suspense fallback={null}>
+          <CodeRain enabled={showCodeRain} />
+        </Suspense>
+      )}
       <CampusBroadcastTicker />
       <Navbar
         effectsEnabled={effectsEnabled}
         onToggleEffects={onToggleEffects}
       />
-      <motion.main
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.25 }}
-        className="relative z-10 flex-1"
-      >
+      <main className="relative z-10 flex-1">
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
@@ -115,7 +120,7 @@ function AppShell({
             <Route path="/scanner" element={<ConsoleLayout><QrScannerPage /></ConsoleLayout>} />
           </Routes>
         </Suspense>
-      </motion.main>
+      </main>
 
       {!isConsole && (
         <footer className="relative z-10 mt-12 border-t border-[#2A2229] bg-[#07070A] py-8 pb-24 md:pb-8">

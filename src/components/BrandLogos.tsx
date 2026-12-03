@@ -10,8 +10,11 @@ export const BietEmblem: React.FC<BrandLogoProps> = ({ className = 'h-9 w-auto' 
     <img
       src="/brand/biet-emblem.jpg"
       alt="Bapuji Institute of Engineering and Technology, Davangere"
+      width={44}
+      height={44}
       className={`vyoma-logo-blend select-none object-contain ${className}`}
       decoding="async"
+      fetchPriority="high"
     />
   </picture>
 );
@@ -22,8 +25,11 @@ export const VyomaLogo: React.FC<BrandLogoProps> = ({ className = 'h-11 w-auto' 
     <img
       src="/brand/vyoma-logo.jpg"
       alt="Vyoma"
+      width={88}
+      height={48}
       className={`vyoma-logo-blend vyoma-feather-mask select-none object-contain ${className}`}
       decoding="async"
+      fetchPriority="high"
     />
   </picture>
 );
@@ -34,8 +40,11 @@ export const UnicsLogo: React.FC<BrandLogoProps> = ({ className = 'h-9 w-auto' }
     <img
       src="/brand/unics-logo.jpg"
       alt="UniCS — Beyond Academics"
+      width={44}
+      height={44}
       className={`vyoma-logo-blend select-none object-contain ${className}`}
       decoding="async"
+      fetchPriority="high"
     />
   </picture>
 );
