@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   UserPlus,
@@ -49,6 +49,9 @@ export function AdminPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('organizer');
 
+  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'participants' | 'content' | 'broadcast'>('payments');
+  const [userSearch, setUserSearch] = useState('');
+
   // Payment management states
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
@@ -80,6 +83,28 @@ export function AdminPage() {
       return () => clearInterval(timer);
     }
   }, [isAdminPlus]);
+
+  const pendingPayments = useMemo(
+    () => payments.filter((p) => p.status === 'pending'),
+    [payments]
+  );
+  const filteredPayments = useMemo(
+    () => (paymentFilter === 'all' ? payments : payments.filter((p) => p.status === paymentFilter)),
+    [payments, paymentFilter]
+  );
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    const sorted = users
+      .slice()
+      .sort((a, b) => a.role.localeCompare(b.role) || a.name.localeCompare(b.name));
+    if (!q) return sorted;
+    return sorted.filter(
+      (u) =>
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.role.toLowerCase().includes(q)
+    );
+  }, [users, userSearch]);
 
   if (!isAdminPlus) {
     return (
@@ -240,16 +265,18 @@ export function AdminPage() {
     document.body.removeChild(link);
   };
 
-  const pendingPayments = payments.filter((p) => p.status === 'pending');
-  const filteredPayments =
-    paymentFilter === 'all'
-      ? payments
-      : payments.filter((p) => p.status === paymentFilter);
-
   const mainEvent = events.find((e) => e.id === 'evt-hackbiet') ?? events[0];
 
+  const adminTabs: { id: typeof activeTab; label: string; badge?: number }[] = [
+    { id: 'payments', label: 'UPI Payments', badge: pendingPayments.length || undefined },
+    { id: 'users', label: 'Users & Roles', badge: users.length || undefined },
+    { id: 'participants', label: 'Participants', badge: tickets.length || undefined },
+    { id: 'content', label: 'Landing Editor' },
+    { id: 'broadcast', label: 'Broadcast' },
+  ];
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 animate-fade-up space-y-12">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       {/* Top Header */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#2A2229] pb-6">
         <div>
@@ -332,8 +359,46 @@ export function AdminPage() {
         </div>
       </div>
 
+      {/* Section Tabs */}
+      <div
+        role="tablist"
+        aria-label="Admin console sections"
+        className="flex flex-wrap items-center gap-2 border-b border-[#2A2229] pb-3"
+      >
+        {adminTabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.98] ${
+                isActive
+                  ? 'border-[#E8C4B0] bg-[#E8C4B0] text-[#07070A]'
+                  : 'border-[#2A2229] bg-[#101015] text-[#B89AA2] hover:border-[#E8C4B0]/40 hover:text-[#F4E9E4]'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {typeof tab.badge === 'number' && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                    isActive
+                      ? 'bg-[#07070A]/15 text-[#07070A]'
+                      : 'bg-[#07070A] text-[#E8C4B0]'
+                  }`}
+                >
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
       {/* SECTION 0: FULL LANDING CONTENT EDITOR */}
-      {mainEvent && (
+      {activeTab === 'content' && mainEvent && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
@@ -348,6 +413,7 @@ export function AdminPage() {
       )}
 
       {/* SECTION 1: PAYMENT APPROVAL DESK */}
+      {activeTab === 'payments' && (
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -357,7 +423,7 @@ export function AdminPage() {
                 UPI Payment Verifications
               </h2>
               {pendingPayments.length > 0 && (
-                <span className="ml-2 rounded-full bg-[#C98B9B] px-2.5 py-0.5 text-xs font-bold text-[#07070A] animate-pulse">
+                <span className="ml-2 rounded-full bg-[#C98B9B] px-2.5 py-0.5 text-xs font-bold text-[#07070A]">
                   {pendingPayments.length} Pending
                 </span>
               )}
@@ -373,7 +439,7 @@ export function AdminPage() {
               <button
                 key={status}
                 onClick={() => setPaymentFilter(status)}
-                className={`rounded-lg px-3 py-1 font-semibold uppercase tracking-wider capitalize transition-all ${
+                className={`rounded-lg px-3 py-1 font-semibold uppercase tracking-wider capitalize transition-colors duration-150 ease-out active:scale-[0.98] ${
                   paymentFilter === status
                     ? 'bg-[#E8C4B0] text-[#07070A] shadow-xs'
                     : 'text-[#D0BCC2] hover:text-[#F4E9E4]'
@@ -564,9 +630,11 @@ export function AdminPage() {
           </div>
         )}
       </section>
+      )}
 
       {/* SECTION 2: USER & AUTHORITY MANAGEMENT (EMAIL LOGIN) */}
-      <section className="space-y-4 pt-6 border-t border-[#2A2229]">
+      {activeTab === 'users' && (
+      <section className="space-y-4">
         <div>
           <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
             Superadmin &amp; Authority Members
@@ -626,8 +694,20 @@ export function AdminPage() {
 
         {/* Staff & Authority Table */}
         <div className="overflow-hidden rounded-2xl border border-[#2A2229] bg-[#101015] text-[#F4E9E4] shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2A2229] bg-[#07070A] px-5 py-3">
+            <span className="font-mono text-xs font-semibold uppercase text-[#E8C4B0]">
+              Staff &amp; Authority Accounts
+            </span>
+            <input
+              type="search"
+              value={userSearch}
+              onChange={(e) => setUserSearch(e.target.value)}
+              placeholder="Filter by name, email, or role..."
+              className="w-full max-w-xs rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+            />
+          </div>
           <div className="divide-y divide-[#2A2229]">
-            {users
+            {filteredUsers
               .filter((u) => !['participant', 'student'].includes(u.role))
               .map((u) => {
                 const canModify =
@@ -692,9 +772,11 @@ export function AdminPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* SECTION 2B: SEPARATE PARTICIPANTS & TEAM REGISTRATIONS DATA */}
-      <section className="space-y-4 pt-6 border-t border-[#2A2229]">
+      {activeTab === 'participants' && (
+      <section className="space-y-4">
         <div>
           <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
             Registered Participants &amp; Teams ({tickets.length})
@@ -747,12 +829,14 @@ export function AdminPage() {
           )}
         </div>
       </section>
+      )}
 
       {/* SECTION 3: CAMPUS EMERGENCY BROADCAST DISPATCHER */}
-      <section className="space-y-4 pt-6 border-t border-[#2A2229]">
+      {activeTab === 'broadcast' && (
+      <section className="space-y-4">
         <div>
           <span className="font-mono text-xs uppercase tracking-wider text-[#E8C4B0] flex items-center gap-1.5 font-bold">
-            <Radio className="w-3.5 h-3.5 animate-pulse" /> Live Central Broadcast Desk
+            <Radio className="w-3.5 h-3.5" /> Live Central Broadcast Desk
           </span>
           <h2 className="mt-1 font-serif text-2xl font-bold text-[#F4E9E4]">
             Emergency Campus Broadcast Dispatcher
@@ -849,6 +933,7 @@ export function AdminPage() {
           </div>
         </form>
       </section>
+      )}
     </div>
   );
 }

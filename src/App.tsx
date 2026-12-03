@@ -51,7 +51,15 @@ function PrivacyPage() {
 }
 
 const CODE_RAIN_ROUTES = new Set(['/', '/login', '/register', '/tickets']);
-const CONSOLE_ROUTES = new Set(['/admin', '/organizer', '/judge', '/volunteer', '/supervisor', '/scanner']);
+const CONSOLE_ROUTES = new Set(['/admin', '/organizer', '/payments', '/judge', '/volunteer', '/supervisor', '/scanner']);
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
 
 function AppShell({
   effectsEnabled,
@@ -198,6 +206,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <CampusProvider>
         <BrowserRouter>
+          <ScrollToTop />
           <AppShell
             effectsEnabled={effectsEnabled}
             onToggleEffects={toggleEffects}

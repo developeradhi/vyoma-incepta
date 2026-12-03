@@ -233,7 +233,7 @@ export function JudgePage() {
   const finalistsCount = eventSubmissions.filter((s) => s.qualified).length;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8 animate-fade-up">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       {/* Top Header */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#2A2229] pb-6">
         <div>
@@ -259,7 +259,7 @@ export function JudgePage() {
           <div className="flex bg-[#E4E0D8]/40 p-1 rounded-xl border border-[#E4E0D8]">
             <button
               onClick={() => setViewMode('desk')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ease-out active:scale-[0.98] ${
                 viewMode === 'desk'
                   ? 'bg-[#141413] text-white shadow-xs'
                   : 'text-[#4A4843] hover:text-[#141413]'
@@ -269,7 +269,7 @@ export function JudgePage() {
             </button>
             <button
               onClick={() => setViewMode('leaderboard')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ease-out active:scale-[0.98] ${
                 viewMode === 'leaderboard'
                   ? 'bg-[#141413] text-white shadow-xs'
                   : 'text-[#4A4843] hover:text-[#141413]'
@@ -478,7 +478,7 @@ export function JudgePage() {
                     <div
                       key={sub.id}
                       onClick={() => setSelectedSubId(sub.id)}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                      className={`p-3.5 rounded-xl border cursor-pointer transition-[border-color,background-color] duration-150 ease-out ${
                         isSelected
                           ? 'border-[#D94E28] bg-orange-50/40 shadow-xs'
                           : 'border-[#E4E0D8] hover:border-stone-400 bg-white'

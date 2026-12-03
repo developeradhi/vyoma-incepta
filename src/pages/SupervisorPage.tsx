@@ -134,13 +134,13 @@ export function SupervisorPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Link
               to="/scanner"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#D94E28] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md hover:bg-[#bf4321] transition-all"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#D94E28] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md hover:bg-[#bf4321] transition-colors duration-150 ease-out active:scale-[0.98]"
             >
               <QrCode className="h-4 w-4" /> Open QR Scanner
             </Link>
             <button
               onClick={() => setSosModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/20 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-rose-300 hover:bg-rose-500/30 transition-all"
+              className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/20 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-rose-300 hover:bg-rose-500/30 transition-colors duration-150 ease-out active:scale-[0.98]"
             >
               <AlertTriangle className="h-4 w-4 text-rose-400" /> Technical SOS
             </button>
@@ -236,7 +236,7 @@ export function SupervisorPage() {
               <button
                 key={st}
                 onClick={() => setFilterStatus(st)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors duration-150 ease-out active:scale-[0.98] ${
                   filterStatus === st
                     ? 'bg-[#141413] text-white shadow-xs'
                     : 'bg-white border border-[#E4E0D8] text-[#6B6861] hover:text-[#141413]'

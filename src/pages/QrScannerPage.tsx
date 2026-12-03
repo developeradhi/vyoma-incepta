@@ -677,7 +677,7 @@ export function QrScannerPage() {
                           await toggleTicketPerk(scannedTicket.id, 'kit');
                           setScannedTicket((prev) => (prev ? { ...prev, kitCollected: !prev.kitCollected } : null));
                         }}
-                        className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border text-xs font-semibold transition-all ${
+                        className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border text-xs font-semibold transition-colors duration-150 ease-out active:scale-[0.98] ${
                           scannedTicket.kitCollected
                             ? 'bg-indigo-50 border-indigo-300 text-indigo-700 font-bold'
                             : 'bg-white border-[#E4E0D8] text-[#6B6861] hover:border-[#141413]'
@@ -696,7 +696,7 @@ export function QrScannerPage() {
                           await toggleTicketPerk(scannedTicket.id, 'food');
                           setScannedTicket((prev) => (prev ? { ...prev, foodRedeemed: !prev.foodRedeemed } : null));
                         }}
-                        className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border text-xs font-semibold transition-all ${
+                        className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border text-xs font-semibold transition-colors duration-150 ease-out active:scale-[0.98] ${
                           scannedTicket.foodRedeemed
                             ? 'bg-rose-50 border-rose-300 text-rose-700 font-bold'
                             : 'bg-white border-[#E4E0D8] text-[#6B6861] hover:border-[#141413]'

@@ -58,7 +58,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors ${
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.98] ${
                     active
                       ? 'bg-[#E8C4B0] text-[#07070A]'
                       : 'text-[#B89AA2] hover:bg-[#07070A] hover:text-[#F4E9E4]'
@@ -123,7 +123,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
       {visibleNav.length > 0 && (
         <nav
           aria-label="Mobile console navigation"
-          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[#2A2229] bg-[#101015]/95 backdrop-blur-md lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[#2A2229] bg-[#101015]/98 lg:hidden"
         >
           {visibleNav.map((item) => {
             const active = pathname === item.to;
@@ -131,7 +131,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold ${
+                className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold transition-[transform,color] duration-150 ease-out active:scale-95 ${
                   active ? 'text-[#E8C4B0]' : 'text-[#B89AA2]'
                 }`}
               >

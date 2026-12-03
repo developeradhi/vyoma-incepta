@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type {
   EventItem,
   Payment,
@@ -153,6 +153,14 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const snapshotRef = useRef<{
+    user?: string;
+    events?: string;
+    tickets?: string;
+    submissions?: string;
+    payments?: string;
+    users?: string;
+  }>({});
 
   const notify = (message: string) => {
     const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
@@ -174,11 +182,33 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       if (!data.user) {
         localStorage.removeItem(TOKEN_KEY);
       }
-      setCurrentUser(data.user);
-      setEvents(data.events);
-      setTickets(data.tickets);
-      setSubmissions(data.submissions);
-      if (data.payments) setPayments(data.payments);
+      const userJson = JSON.stringify(data.user);
+      if (snapshotRef.current.user !== userJson) {
+        snapshotRef.current.user = userJson;
+        setCurrentUser(data.user);
+      }
+      const eventsJson = JSON.stringify(data.events);
+      if (snapshotRef.current.events !== eventsJson) {
+        snapshotRef.current.events = eventsJson;
+        setEvents(data.events);
+      }
+      const ticketsJson = JSON.stringify(data.tickets);
+      if (snapshotRef.current.tickets !== ticketsJson) {
+        snapshotRef.current.tickets = ticketsJson;
+        setTickets(data.tickets);
+      }
+      const submissionsJson = JSON.stringify(data.submissions);
+      if (snapshotRef.current.submissions !== submissionsJson) {
+        snapshotRef.current.submissions = submissionsJson;
+        setSubmissions(data.submissions);
+      }
+      if (data.payments) {
+        const paymentsJson = JSON.stringify(data.payments);
+        if (snapshotRef.current.payments !== paymentsJson) {
+          snapshotRef.current.payments = paymentsJson;
+          setPayments(data.payments);
+        }
+      }
     } catch {
       // Fallback to seed data if API is offline
     }
@@ -348,7 +378,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   const fetchUsers = async () => {
     try {
       const { users: list } = await api<{ users: User[] }>('/api/users');
-      setUsers(list);
+      const json = JSON.stringify(list);
+      if (snapshotRef.current.users !== json) {
+        snapshotRef.current.users = json;
+        setUsers(list);
+      }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not load users');
     }
@@ -357,7 +391,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   const fetchPayments = async () => {
     try {
       const { payments: list } = await api<{ payments: Payment[] }>('/api/payments');
-      setPayments(list);
+      const json = JSON.stringify(list);
+      if (snapshotRef.current.payments !== json) {
+        snapshotRef.current.payments = json;
+        setPayments(list);
+      }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not load payments');
     }
