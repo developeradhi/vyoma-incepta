@@ -65,7 +65,8 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
     );
   }
 
-  const allowedRoles = ROUTE_ROLES[pathname];
+  const normalizedPath = pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  const allowedRoles = ROUTE_ROLES[normalizedPath];
   if (allowedRoles && !allowedRoles.includes(currentUser.role)) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">

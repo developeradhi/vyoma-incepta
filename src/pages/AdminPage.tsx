@@ -17,19 +17,17 @@ import {
   Mail,
   Award,
   Lock,
-  LogOut,
 } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
 import type { UserRole } from '../types';
 import { LandingContentEditor } from '../components/LandingContentEditor';
+import { exportToCsv } from '../utils/exportCsv';
 
 export function AdminPage() {
   const {
     currentUser,
     adminUnlocked,
-    unlockAdmin,
     lockAdmin,
-    logout,
     users,
     payments,
     tickets,
@@ -57,8 +55,6 @@ export function AdminPage() {
 
   const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'participants' | 'content' | 'broadcast'>('payments');
   const [userSearch, setUserSearch] = useState('');
-  const [unlockPassword, setUnlockPassword] = useState('');
-  const [unlocking, setUnlocking] = useState(false);
 
   // Payment management states
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
@@ -78,7 +74,7 @@ export function AdminPage() {
     currentUser && ['admin', 'superadmin'].includes(currentUser.role);
 
   useEffect(() => {
-    if (isAdminPlus) {
+    if (isAdminPlus && adminUnlocked) {
       fetchUsers();
       fetchPayments();
 
@@ -90,7 +86,7 @@ export function AdminPage() {
       }, 8000);
       return () => clearInterval(timer);
     }
-  }, [isAdminPlus]);
+  }, [isAdminPlus, adminUnlocked]);
 
   const pendingPayments = useMemo(
     () => payments.filter((p) => p.status === 'pending'),
@@ -130,58 +126,6 @@ export function AdminPage() {
           >
             Sign In
           </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (!adminUnlocked) {
-    const handleUnlock = async (e: React.FormEvent) => {
-      e.preventDefault();
-      if (!unlockPassword) return;
-      setUnlocking(true);
-      const ok = await unlockAdmin(unlockPassword);
-      setUnlocking(false);
-      if (ok) setUnlockPassword('');
-    };
-
-    return (
-      <div className="mx-auto max-w-md px-4 py-16">
-        <div className="rounded-2xl border border-[#2A2229] bg-[#101015] p-8 text-[#F4E9E4]">
-          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-[#E8C4B0]">
-            <Lock className="h-4 w-4" /> Session Locked
-          </div>
-          <h1 className="mt-2 font-serif text-2xl font-bold">Unlock Admin Console</h1>
-          <p className="mt-1 text-xs text-[#B89AA2]">
-            For security, the admin panel locks on page refresh. Re-enter your password to continue.
-          </p>
-
-          <form onSubmit={handleUnlock} className="mt-5 space-y-3">
-            <input
-              type="password"
-              required
-              autoFocus
-              value={unlockPassword}
-              onChange={(e) => setUnlockPassword(e.target.value)}
-              placeholder="Enter admin password"
-              className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
-            />
-            <button
-              type="submit"
-              disabled={unlocking}
-              className="w-full rounded-full bg-[#E8C4B0] py-2.5 text-xs font-bold uppercase tracking-wider text-[#07070A] transition-colors hover:bg-[#F2D9A6] disabled:opacity-50"
-            >
-              {unlocking ? 'Verifying...' : 'Unlock Console'}
-            </button>
-          </form>
-
-          <button
-            type="button"
-            onClick={logout}
-            className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-[#2A2229] bg-[#07070A] py-2 text-xs font-semibold text-[#B89AA2] transition-colors hover:border-[#E8C4B0] hover:text-[#F4E9E4]"
-          >
-            <LogOut className="h-3.5 w-3.5" /> Sign Out
-          </button>
         </div>
       </div>
     );
@@ -254,9 +198,9 @@ export function AdminPage() {
     const rows = payments.map((p) => [
       p.id,
       p.ticketId,
-      `"${p.eventTitle.replace(/"/g, '""')}"`,
-      `"${p.teamName.replace(/"/g, '""')}"`,
-      `"${p.userName.replace(/"/g, '""')}"`,
+      p.eventTitle,
+      p.teamName,
+      p.userName,
       p.userEmail,
       p.amount,
       p.utrNumber,
@@ -264,19 +208,7 @@ export function AdminPage() {
       p.submittedAt,
       p.reviewedBy || '',
     ]);
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `BIET_Payments_Audit_${new Date().toISOString().slice(0, 10)}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportToCsv('BIET_Payments_Audit', headers, rows);
   };
 
   const downloadAllTicketsCsv = () => {
@@ -297,9 +229,9 @@ export function AdminPage() {
     ];
     const rows = tickets.map((t) => [
       t.code,
-      `"${t.eventTitle.replace(/"/g, '""')}"`,
-      `"${t.teamName.replace(/"/g, '""')}"`,
-      `"${t.userName.replace(/"/g, '""')}"`,
+      t.eventTitle,
+      t.teamName,
+      t.userName,
       t.userEmail,
       t.status,
       t.day1CheckedIn || t.checkedIn ? 'YES' : 'NO',
@@ -310,19 +242,7 @@ export function AdminPage() {
       t.seatNumber || '',
       t.bookedAt,
     ]);
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `BIET_All_Fest_Passes_${new Date().toISOString().slice(0, 10)}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportToCsv('BIET_All_Fest_Passes', headers, rows);
   };
 
   const mainEvent = events.find((e) => e.id === 'evt-hackbiet') ?? events[0];

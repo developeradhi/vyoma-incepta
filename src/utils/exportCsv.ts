@@ -1,19 +1,23 @@
 /**
- * Utility to export datasets to RFC-4180 compliant CSV files with 1-click browser download
+ * Utility to export datasets to RFC-4180 compliant CSV files with formula-injection protection.
  */
-export function exportToCsv(filename: string, headers: string[], rows: (string | number | boolean | null | undefined)[][]) {
-  const escapeCell = (cell: string | number | boolean | null | undefined) => {
-    if (cell === null || cell === undefined) return '""';
-    const str = String(cell);
-    if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return `"${str}"`;
-  };
+export function escapeCsvCell(cell: string | number | boolean | null | undefined): string {
+  if (cell === null || cell === undefined) return '""';
+  let str = String(cell);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+}
 
+export function exportToCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number | boolean | null | undefined)[][]
+) {
   const csvContent = [
-    headers.map(escapeCell).join(','),
-    ...rows.map(row => row.map(escapeCell).join(','))
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => row.map(escapeCsvCell).join(',')),
   ].join('\r\n');
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

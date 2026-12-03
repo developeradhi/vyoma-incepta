@@ -13,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
+import { exportToCsv } from '../utils/exportCsv';
 
 export function PaymentsPage() {
   const {
@@ -100,16 +101,7 @@ export function PaymentsPage() {
       p.status,
       p.submittedAt,
     ]);
-    const csv = [headers, ...rows]
-      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `incepta_payments_${filter}_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    exportToCsv(`incepta_payments_${filter}`, headers, rows);
   };
 
   return (

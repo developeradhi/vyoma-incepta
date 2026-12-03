@@ -134,9 +134,37 @@ interface CampusContextValue {
 
 const CampusContext = createContext<CampusContextValue | null>(null);
 const TOKEN_KEY = 'biet_auth_token';
+const STAFF_ROLES: UserRole[] = [
+  'superadmin',
+  'admin',
+  'organizer',
+  'treasurer',
+  'judge',
+  'supervisor',
+  'volunteer',
+];
+
+function getStoredToken(): string | null {
+  return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
+}
+
+function setStoredToken(token: string, role?: UserRole) {
+  if (role && STAFF_ROLES.includes(role)) {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    localStorage.removeItem(TOKEN_KEY);
+  } else {
+    localStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+function clearStoredToken() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+}
 
 async function api<T>(path: string, opts: RequestInit = {}): Promise<T> {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = getStoredToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...((opts.headers as Record<string, string>) || {}),
@@ -184,7 +212,10 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         payments?: Payment[];
       }>('/api/bootstrap');
       if (!data.user) {
-        localStorage.removeItem(TOKEN_KEY);
+        clearStoredToken();
+        setAdminUnlocked(false);
+        setUsers([]);
+        setPayments([]);
       }
       const userJson = JSON.stringify(data.user);
       if (snapshotRef.current.user !== userJson) {
@@ -238,7 +269,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ email, password }),
         }
       );
-      localStorage.setItem(TOKEN_KEY, token);
+      setStoredToken(token, user.role);
       setCurrentUser(user);
       setAdminUnlocked(true);
       await refreshBootstrap();
@@ -251,7 +282,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loginWithOAuthToken = async (token: string) => {
-    localStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.setItem(TOKEN_KEY, token);
     try {
       const data = await api<{
         user: User | null;
@@ -260,18 +291,24 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         submissions: Submission[];
         payments?: Payment[];
       }>('/api/bootstrap');
+      if (!data.user) {
+        clearStoredToken();
+        setCurrentUser(null);
+        setAdminUnlocked(false);
+        return null;
+      }
+      setStoredToken(token, data.user.role);
       setCurrentUser(data.user);
       if (data.events) setEvents(data.events);
       if (data.tickets) setTickets(data.tickets);
       if (data.submissions) setSubmissions(data.submissions);
       if (data.payments) setPayments(data.payments);
-      if (data.user) {
-        setAdminUnlocked(true);
-        notify(`Signed in as ${data.user.name} (${data.user.role})`);
-      }
+      setAdminUnlocked(true);
+      notify(`Signed in as ${data.user.name} (${data.user.role})`);
       return data.user;
     } catch (err) {
-      localStorage.removeItem(TOKEN_KEY);
+      clearStoredToken();
+      setAdminUnlocked(false);
       notify(err instanceof Error ? err.message : 'OAuth sign in failed');
       return null;
     }
@@ -320,7 +357,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ name, email, password, college, otp }),
         }
       );
-      localStorage.setItem(TOKEN_KEY, token);
+      setStoredToken(token, user.role);
       setCurrentUser(user);
       setAdminUnlocked(true);
       await refreshBootstrap();
@@ -346,8 +383,9 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ name, email, password, college }),
         }
       );
-      localStorage.setItem(TOKEN_KEY, token);
+      setStoredToken(token, user.role);
       setCurrentUser(user);
+      setAdminUnlocked(true);
       return user;
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Account creation failed');
@@ -379,7 +417,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ email: currentUser.email, password }),
         }
       );
-      localStorage.setItem(TOKEN_KEY, token);
+      setStoredToken(token, user.role);
       setCurrentUser(user);
       setAdminUnlocked(true);
       notify('Admin console unlocked');
@@ -395,10 +433,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => {
-    if (localStorage.getItem(TOKEN_KEY)) {
+    if (getStoredToken()) {
       api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     }
-    localStorage.removeItem(TOKEN_KEY);
+    clearStoredToken();
+    snapshotRef.current = {};
     setCurrentUser(null);
     setAdminUnlocked(false);
     setUsers([]);

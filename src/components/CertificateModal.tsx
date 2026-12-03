@@ -214,9 +214,14 @@ export function CertificateModal({ ticket, event, isOpen, onClose }: Certificate
   const handlePrint = () => {
     const win = window.open('');
     if (!win) return;
+    const safeName = String(ticket.userName || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
     win.document.write(`
       <html>
-        <head><title>BIET Certificate - ${ticket.userName}</title></head>
+        <head><title>BIET Certificate - ${safeName}</title></head>
         <body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#fff;">
           <img src="${certUrl}" style="max-width:98%;max-height:98%;" />
         </body>

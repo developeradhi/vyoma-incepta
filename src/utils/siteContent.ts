@@ -79,7 +79,10 @@ export function getSiteOverrides(eventId: string): SiteOverrides {
     const raw = localStorage.getItem(OVERRIDES_KEY);
     if (!raw) return {};
     const all = JSON.parse(raw) as Record<string, SiteOverrides>;
-    return all[eventId] ?? {};
+    const entry = all[eventId];
+    if (!entry) return {};
+    const { googleSheetsWebhook: _, ...safe } = entry;
+    return safe;
   } catch {
     return {};
   }
@@ -89,7 +92,8 @@ export function saveSiteOverrides(eventId: string, patch: SiteOverrides): void {
   try {
     const raw = localStorage.getItem(OVERRIDES_KEY);
     const all = raw ? (JSON.parse(raw) as Record<string, SiteOverrides>) : {};
-    all[eventId] = { ...(all[eventId] ?? {}), ...patch };
+    const { googleSheetsWebhook: _, ...safePatch } = patch;
+    all[eventId] = { ...(all[eventId] ?? {}), ...safePatch };
     localStorage.setItem(OVERRIDES_KEY, JSON.stringify(all));
   } catch {
     // ignore storage quota errors

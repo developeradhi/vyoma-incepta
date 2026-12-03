@@ -588,12 +588,54 @@ const ALLOWED_EVENT_FIELDS = [
   'googleSheetsWebhook',
 ];
 
+function isAllowedWebhookUrl(urlStr) {
+  if (!urlStr || typeof urlStr !== 'string') return false;
+  try {
+    const parsed = new URL(urlStr.trim());
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'script.google.com' ||
+        parsed.hostname === 'script.googleusercontent.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeSheetValue(val) {
+  if (typeof val !== 'string') return val;
+  return /^[=+\-@\t\r]/.test(val) ? `'${val}` : val;
+}
+
+function sanitizeSheetPayload(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    out[k] = sanitizeSheetValue(v);
+  }
+  return out;
+}
+
+function sanitizeEvent(ev, includeSecrets = false) {
+  if (!ev || includeSecrets) return ev;
+  const { googleSheetsWebhook: _, ...safe } = ev;
+  return safe;
+}
+
 function pickEventFields(body) {
   const clean = {};
   if (!body || typeof body !== 'object') return clean;
   for (const key of ALLOWED_EVENT_FIELDS) {
     if (Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined) {
-      clean[key] = body[key];
+      if (key === 'googleSheetsWebhook') {
+        const val = String(body[key] || '').trim();
+        if (val && !isAllowedWebhookUrl(val)) {
+          throw new Error('googleSheetsWebhook must be an HTTPS script.google.com URL');
+        }
+        clean[key] = val;
+      } else {
+        clean[key] = body[key];
+      }
     }
   }
   return clean;
@@ -601,31 +643,20 @@ function pickEventFields(body) {
 
 function forwardToGoogleSheets(ev, payload) {
   const sheetsHook = ev?.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL;
-  if (!sheetsHook || typeof sheetsHook !== 'string') return;
-  try {
-    const parsedUrl = new URL(sheetsHook.trim());
-    if (
-      parsedUrl.protocol === 'https:' &&
-      (parsedUrl.hostname === 'script.google.com' ||
-        parsedUrl.hostname === 'script.googleusercontent.com')
-    ) {
-      fetch(parsedUrl.toString(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        redirect: 'follow',
-      })
-        .then(async (r) => {
-          const text = await r.text();
-          if (!r.ok || text.includes('"ok":false')) {
-            console.warn('[sheets] webhook error:', r.status, text.slice(0, 200));
-          }
-        })
-        .catch((err) => console.warn('[sheets] webhook failed:', err.message));
-    }
-  } catch {
-    // ignore invalid webhook URL
-  }
+  if (!isAllowedWebhookUrl(sheetsHook)) return;
+  fetch(sheetsHook.trim(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(sanitizeSheetPayload(payload)),
+    redirect: 'error',
+  })
+    .then(async (r) => {
+      const text = await r.text();
+      if (!r.ok || text.includes('"ok":false')) {
+        console.warn('[sheets] webhook error:', r.status, text.slice(0, 200));
+      }
+    })
+    .catch((err) => console.warn('[sheets] webhook failed:', err.message));
 }
 
 /**
@@ -633,15 +664,15 @@ function forwardToGoogleSheets(ev, payload) {
  */
 async function syncEventToGoogleSheets(ev, db) {
   const sheetsHook = ev?.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL;
-  if (!sheetsHook || typeof sheetsHook !== 'string') {
-    throw new Error('GOOGLE_SHEETS_WEBHOOK_URL is not configured');
+  if (!isAllowedWebhookUrl(sheetsHook)) {
+    throw new Error('Valid HTTPS Google Apps Script webhook URL is not configured');
   }
   const pushRow = async (payload) => {
     const r = await fetch(sheetsHook.trim(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      redirect: 'follow',
+      body: JSON.stringify(sanitizeSheetPayload(payload)),
+      redirect: 'error',
     });
     const text = await r.text();
     let parsed = null;
@@ -823,6 +854,13 @@ function handleOAuthSuccess(res, baseUrl, { email, name, provider, nextPath }) {
     saveDb(db);
     persistToSupabase('users', 'insert', user);
   } else {
+    const isPrivileged = ['superadmin', 'admin', 'organizer', 'treasurer'].includes(user.role);
+    if (isPrivileged && user.authProvider && user.authProvider !== provider) {
+      return redirect(
+        res,
+        `${baseUrl}/login?oauth_error=Privileged+account+must+sign+in+with+original+provider`
+      );
+    }
     user.authProvider = provider;
     user.lastLoginAt = nowIso;
     saveDb(db);
@@ -940,8 +978,8 @@ const server = http.createServer(async (req, res) => {
           headers: { Authorization: `Bearer ${tokenData.access_token}` },
         });
         const profile = await userRes.json();
-        if (!userRes.ok || !profile.email) {
-          return redirect(res, `${baseUrl}/login?oauth_error=Failed+to+fetch+Google+profile`);
+        if (!userRes.ok || !profile.email || profile.email_verified !== true) {
+          return redirect(res, `${baseUrl}/login?oauth_error=Google+email+must+be+verified`);
         }
 
         return handleOAuthSuccess(res, baseUrl, {
@@ -1027,21 +1065,19 @@ const server = http.createServer(async (req, res) => {
           },
         });
         const ghUser = await userRes.json();
-        let email = ghUser.email;
+        let email = null;
 
-        if (!email) {
-          const emailsRes = await fetch('https://api.github.com/user/emails', {
-            headers: {
-              Authorization: `Bearer ${tokenData.access_token}`,
-              'User-Agent': 'BIET-Events-App',
-            },
-          });
-          if (emailsRes.ok) {
-            const list = await emailsRes.json();
-            const primary =
-              list.find((e) => e.primary && e.verified) || list.find((e) => e.verified) || list[0];
-            if (primary) email = primary.email;
-          }
+        const emailsRes = await fetch('https://api.github.com/user/emails', {
+          headers: {
+            Authorization: `Bearer ${tokenData.access_token}`,
+            'User-Agent': 'BIET-Events-App',
+          },
+        });
+        if (emailsRes.ok) {
+          const list = await emailsRes.json();
+          const primary =
+            list.find((e) => e.primary && e.verified) || list.find((e) => e.verified);
+          if (primary) email = primary.email;
         }
 
         if (!email) {
@@ -1130,8 +1166,8 @@ const server = http.createServer(async (req, res) => {
           headers: { Authorization: `Bearer ${tokenData.access_token}` },
         });
         const liUser = await userRes.json();
-        if (!userRes.ok || !liUser.email) {
-          return redirect(res, `${baseUrl}/login?oauth_error=Failed+to+fetch+LinkedIn+profile`);
+        if (!userRes.ok || !liUser.email || liUser.email_verified === false) {
+          return redirect(res, `${baseUrl}/login?oauth_error=Failed+to+fetch+verified+LinkedIn+profile`);
         }
 
         return handleOAuthSuccess(res, baseUrl, {
@@ -1235,8 +1271,8 @@ const server = http.createServer(async (req, res) => {
       if (!name || !email || !password) {
         return send(res, 400, { error: 'Name, email, and password are required' });
       }
-      if (String(password).length < 8) {
-        return send(res, 400, { error: 'Password must be at least 8 characters' });
+      if (String(password).length < 8 || String(password).length > 128) {
+        return send(res, 400, { error: 'Password must be between 8 and 128 characters' });
       }
       const cleanEmail = String(email).trim().toLowerCase();
       if (
@@ -1252,6 +1288,19 @@ const server = http.createServer(async (req, res) => {
         return send(res, 409, { error: 'Email already registered' });
       }
       const isBiet = cleanEmail.endsWith('@bietdvg.edu') || cleanEmail.endsWith('@biet.edu');
+      if (!isBiet) {
+        const rec = otpStore.get(cleanEmail);
+        const otpInlineOk =
+          otp &&
+          rec &&
+          Date.now() <= rec.expiresAt &&
+          rec.otpHash === hashOtp(cleanEmail, String(otp).trim());
+        const otpVerifiedOk = rec && rec.verified && Date.now() <= rec.verifiedUntil;
+        if (!otpInlineOk && !otpVerifiedOk) {
+          return send(res, 400, { error: 'Email OTP verification is required for external participants' });
+        }
+        otpStore.delete(cleanEmail);
+      }
       const newUser = {
         id: makeUniqueId('u'),
         name: String(name).trim(),
@@ -1293,18 +1342,19 @@ const server = http.createServer(async (req, res) => {
       if (!cleanName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         return send(res, 400, { error: 'Valid leader name and email are required' });
       }
-      if (String(password || '').length < 8) {
-        return send(res, 400, { error: 'Password must be at least 8 characters' });
+      if (String(password || '').length < 8 || String(password || '').length > 128) {
+        return send(res, 400, { error: 'Password must be between 8 and 128 characters' });
       }
       if (db.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
         return send(res, 409, { error: 'An account with this email already exists. Please sign in first.' });
       }
+      const isBiet = cleanEmail.endsWith('@bietdvg.edu') || cleanEmail.endsWith('@biet.edu');
       const newUser = {
         id: makeUniqueId('u'),
         name: cleanName,
         email: cleanEmail,
-        college: String(college || 'BIET Davangere').trim(),
-        role: 'student',
+        college: String(college || (isBiet ? 'BIET Davangere' : 'External Participant')).trim(),
+        role: isBiet ? 'student' : 'participant',
         authProvider: 'email',
         passwordHash: hashPassword(String(password)),
         createdAt: new Date().toISOString(),
@@ -1364,7 +1414,7 @@ const server = http.createServer(async (req, res) => {
       if (isStaffPlus) {
         scopedTickets = db.tickets;
         scopedSubmissions = db.submissions;
-        scopedPayments = db.payments || [];
+        scopedPayments = isPaymentApprover ? db.payments || [] : [];
       } else if (authUser) {
         scopedTickets = db.tickets.filter(
           (t) =>
@@ -1380,7 +1430,7 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res, 200, {
         user: authUser ? sanitizeUser(authUser) : null,
-        events: db.events,
+        events: db.events.map((ev) => sanitizeEvent(ev, isOrganizerPlus)),
         tickets: scopedTickets,
         submissions: scopedSubmissions,
         payments: scopedPayments,
@@ -1402,8 +1452,12 @@ const server = http.createServer(async (req, res) => {
       if (String(password).length < 6) {
         return send(res, 400, { error: 'Password must be at least 6 characters' });
       }
+      const allowedRoles = ['participant', 'student', 'volunteer', 'supervisor', 'judge', 'treasurer', 'organizer', 'admin', 'superadmin'];
+      if (!allowedRoles.includes(role)) {
+        return send(res, 400, { error: `Invalid role. Allowed roles: ${allowedRoles.join(', ')}` });
+      }
       // If organizer, only allowed to appoint volunteer, supervisor, judge or student
-      if (['admin', 'superadmin', 'organizer'].includes(role) && !isAdminPlus) {
+      if (['admin', 'superadmin', 'organizer', 'treasurer'].includes(role) && !isAdminPlus) {
         return send(res, 403, { error: 'Organizers can only appoint volunteers, room supervisors, or judges' });
       }
       if (['admin', 'superadmin'].includes(role) && authUser.role !== 'superadmin') {
@@ -1457,7 +1511,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const body = await readJson(req);
-      const allowedRoles = ['participant', 'student', 'volunteer', 'supervisor', 'judge', 'organizer', 'admin'];
+      const allowedRoles = ['participant', 'student', 'volunteer', 'supervisor', 'judge', 'treasurer', 'organizer', 'admin'];
       if (authUser.role === 'superadmin') allowedRoles.push('superadmin');
 
       if (body.role !== undefined) {
@@ -1651,20 +1705,28 @@ const server = http.createServer(async (req, res) => {
           ticketCode = `INC-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
         }
       }
-      const fee = (visitorType || 'student') === 'outsider' ? (ev.outsiderFee || 0) : (ev.studentFee || 0);
+      const serverVisitorType = authUser.role === 'student' ? 'student' : 'outsider';
+      const fee = serverVisitorType === 'outsider' ? (ev.outsiderFee || 0) : (ev.studentFee || 0);
+      const maxMembers = Math.max(Number(ev.teamMax) || 4, 1);
+      const cleanMembers = Array.isArray(members)
+        ? members.map((m) => String(m || '').trim()).filter(Boolean).slice(0, maxMembers)
+        : [];
+      const cleanMemberEmails = Array.isArray(memberEmails)
+        ? memberEmails.map((em) => String(em || '').trim().toLowerCase()).filter(Boolean).slice(0, maxMembers)
+        : [];
       const ticket = {
         id: makeUniqueId('tkt'),
         code: ticketCode,
         eventId,
         eventTitle: ev.title,
-        userId: authUser?.id ?? `guest-${Date.now()}`,
-        userName: guestName || authUser?.name || 'Guest',
-        userEmail: guestEmail || authUser?.email || 'guest@example.com',
+        userId: authUser.id,
+        userName: authUser.name || String(guestName || '').trim() || 'Participant',
+        userEmail: authUser.email,
         leaderPhone: String(leaderPhone || '').trim(),
-        visitorType: visitorType || 'student',
-        teamName: teamName || guestName || authUser?.name || 'Solo',
-        members: members?.length ? members : [guestName || authUser?.name || 'Guest'],
-        memberEmails: Array.isArray(memberEmails) ? memberEmails : [],
+        visitorType: serverVisitorType,
+        teamName: String(teamName || authUser.name || 'Solo').trim(),
+        members: cleanMembers.length ? cleanMembers : [authUser.name || 'Participant'],
+        memberEmails: cleanMemberEmails,
         status: fee > 0 ? 'pending' : 'confirmed',
         bookedAt: new Date().toISOString().slice(0, 10),
       };
@@ -1703,6 +1765,9 @@ const server = http.createServer(async (req, res) => {
       if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
       const id = p.split('/').pop();
       const { status } = await readJson(req);
+      if (!['confirmed', 'pending', 'waitlisted', 'cancelled'].includes(status)) {
+        return send(res, 400, { error: 'Invalid ticket status' });
+      }
       db.tickets = db.tickets.map((t) => (t.id === id ? { ...t, status } : t));
       saveDb(db);
       const updatedTkt = db.tickets.find((t) => t.id === id);
@@ -1832,6 +1897,9 @@ const server = http.createServer(async (req, res) => {
       const { ticketId, perk, value } = await readJson(req);
       const ticket = db.tickets.find((t) => t.id === ticketId || t.code === ticketId);
       if (!ticket) return send(res, 404, { error: 'Ticket not found' });
+      if (ticket.status !== 'confirmed') {
+        return send(res, 409, { error: 'Perks can only be redeemed for confirmed passes' });
+      }
       if (perk === 'kit') {
         ticket.kitCollected = value !== undefined ? Boolean(value) : !ticket.kitCollected;
         ticket.kitCollectedAt = ticket.kitCollected ? new Date().toISOString() : null;
@@ -2090,9 +2158,6 @@ const server = http.createServer(async (req, res) => {
         saveDb(db);
         persistToSupabase('payments', 'upsert', payment);
         const ev = db.events.find((e) => e.id === payment.eventId);
-        if (tkt) {
-          void sendIndividualPassesForTicket(ev, tkt);
-        }
         forwardToGoogleSheets(ev, {
           type: 'payment_review',
           paymentId: payment.id,
@@ -2118,9 +2183,6 @@ const server = http.createServer(async (req, res) => {
         saveDb(db);
         persistToSupabase('payments', 'upsert', payment);
         const ev = db.events.find((e) => e.id === payment.eventId);
-        if (tkt) {
-          void sendIndividualPassesForTicket(ev, tkt);
-        }
         forwardToGoogleSheets(ev, {
           type: 'payment_review',
           paymentId: payment.id,
