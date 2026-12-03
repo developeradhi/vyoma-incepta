@@ -1,0 +1,68 @@
+{
+  "name": "INCEPTA",
+  "short_name": "INCEPTA",
+  "description": "INCEPTA — Official Event Management, Scanner & Operations Portal by Vyoma at Bapuji Institute of Engineering & Technology, Davangere",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07070A",
+  "theme_color": "#07070A",
+  "orientation": "portrait-primary",
+  "categories": ["education", "events", "productivity"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Volunteer QR Scanner",
+      "short_name": "Scanner",
+      "description": "High-speed camera check-in, Welcome Kit & Meal pass redemption",
+      "url": "/scanner",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Room Supervisor Console",
+      "short_name": "Supervisor",
+      "description": "Assigned hall seating grid, attendance, and emergency SOS alerts",
+      "url": "/supervisor",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Organizer Operations Desk",
+      "short_name": "Organizer",
+      "description": "Round evaluation, submission scoring, and leaderboard publishing",
+      "url": "/organizer",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Jury & Evaluator Desk",
+      "short_name": "Jury Desk",
+      "description": "Evaluate team submissions, score 4-part rubrics & shortlist finalists",
+      "url": "/judge",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Central Admin Console",
+      "short_name": "Admin",
+      "description": "Live fest metrics, payment approvals, and staff appointments",
+      "url": "/admin",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
