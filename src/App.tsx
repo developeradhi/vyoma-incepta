@@ -4,7 +4,6 @@ import { MotionConfig } from 'framer-motion';
 import { CampusProvider } from './store/CampusContext';
 import { Navbar } from './components/Navbar';
 import { CampusBroadcastTicker } from './components/CampusBroadcastTicker';
-import { ToastContainer } from './components/ToastContainer';
 import { BietEmblem, UnicsLogo, VyomaLogo } from './components/BrandLogos';
 import { ConsoleLayout } from './components/ConsoleLayout';
 import { HomePage } from './pages/HomePage';
@@ -180,8 +179,6 @@ function AppShell({
           </div>
         </footer>
       )}
-
-      <ToastContainer />
     </div>
   );
 }
