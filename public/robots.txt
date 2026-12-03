@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://incepta.vyoma.cc.cd/sitemap.xml

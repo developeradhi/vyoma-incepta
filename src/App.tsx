@@ -82,7 +82,7 @@ function AppShell({
   const isConsole = CONSOLE_ROUTES.has(pathname);
 
   return (
-    <div className={`relative flex min-h-screen flex-col bg-[#07070A] text-[#F4E9E4] ${tabHidden ? 'tab-hidden' : ''}`}>
+    <div className={`relative flex min-h-screen flex-col overflow-x-hidden bg-[#07070A] text-[#F4E9E4] ${tabHidden ? 'tab-hidden' : ''}`}>
       <CodeRain enabled={showCodeRain} />
       <CampusBroadcastTicker />
       <Navbar

@@ -12,5 +12,5 @@ jobs:
     steps:
       - name: Ping Render API
         run: |
-          curl -fsS --max-time 25 "https://vyoma-incepta.onrender.com/api/config/upi" > /dev/null
+          curl -fsS --max-time 60 "https://vyoma-incepta.onrender.com/api/health" > /dev/null
           echo "Pinged Render successfully at $(date -u)"

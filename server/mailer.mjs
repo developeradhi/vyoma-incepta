@@ -5,14 +5,18 @@ import nodemailer from 'nodemailer';
 import QRCode from 'qrcode';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const BIET_LOGO_PATH = path.resolve(__dirname, '../public/brand/biet-emblem.jpg');
+const UNICS_LOGO_PATH = path.resolve(__dirname, '../public/brand/unics-logo.jpg');
 const VYOMA_LOGO_PATH = path.resolve(__dirname, '../public/brand/vyoma-logo.jpg');
+const bietLogoBuffer = fs.existsSync(BIET_LOGO_PATH) ? fs.readFileSync(BIET_LOGO_PATH) : null;
+const unicsLogoBuffer = fs.existsSync(UNICS_LOGO_PATH) ? fs.readFileSync(UNICS_LOGO_PATH) : null;
 const vyomaLogoBuffer = fs.existsSync(VYOMA_LOGO_PATH) ? fs.readFileSync(VYOMA_LOGO_PATH) : null;
 
 const SMTP_HOST = process.env.SMTP_HOST || 'smtp.gmail.com';
 const SMTP_PORT = Number(process.env.SMTP_PORT || 465);
 const SMTP_USER = (process.env.SMTP_USER || 'incepta@bietdvg.edu').trim();
 const SMTP_PASS = (process.env.SMTP_PASS || '').replace(/\s+/g, '').trim();
-const EMAIL_FROM = process.env.EMAIL_FROM || `INCEPTA • VYOMA <${SMTP_USER}>`;
+const EMAIL_FROM = process.env.EMAIL_FROM || `INCEPTA • VYOMA & UniCS <${SMTP_USER}>`;
 const PORTAL_URL = 'https://incepta.vyoma.cc.cd';
 
 let transporter = null;
@@ -50,60 +54,120 @@ function isValidEmail(email) {
 }
 
 function buildCalendarUrl(ev) {
-  const title = encodeURIComponent(`${ev?.title || 'INCEPTA'} — Organized by VYOMA`);
+  const title = encodeURIComponent(`${ev?.title || 'INCEPTA'} — VYOMA & UniCS`);
   const details = encodeURIComponent(
-    'INCEPTA: Three-Round Technical Competition (Canva, HackerRank, LinkedIn Session, Google AI Studio) at BIET Davangere.'
+    'INCEPTA: Three-Round Technical Competition (Canva, HackerRank, LinkedIn Session, Google AI Studio) conducted by VYOMA & UniCS Forum at BIET Davangere.'
   );
   const location = encodeURIComponent(ev?.venueName || 'SSM Culture Hall, BIET Davangere');
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=20261208T083000Z/20261208T133000Z&details=${details}&location=${location}`;
 }
 
-function getLogoAttachment() {
-  if (!vyomaLogoBuffer) return [];
-  return [
-    {
+function getLogoAttachments() {
+  const list = [];
+  if (bietLogoBuffer) {
+    list.push({
+      filename: 'biet-emblem.jpg',
+      content: bietLogoBuffer,
+      contentType: 'image/jpeg',
+      cid: 'biet-emblem',
+      contentDisposition: 'inline',
+    });
+  }
+  if (unicsLogoBuffer) {
+    list.push({
+      filename: 'unics-logo.jpg',
+      content: unicsLogoBuffer,
+      contentType: 'image/jpeg',
+      cid: 'unics-emblem',
+      contentDisposition: 'inline',
+    });
+  }
+  if (vyomaLogoBuffer) {
+    list.push({
       filename: 'vyoma-logo.jpg',
       content: vyomaLogoBuffer,
+      contentType: 'image/jpeg',
       cid: 'vyoma-emblem',
       contentDisposition: 'inline',
-    },
-  ];
+    });
+  }
+  return list;
 }
 
 /**
- * Apple-inspired minimalist centered email layout (#F5F5F7 canvas, pill CTA, clean tiles, fine-print footer).
+ * Responsive editorial HTML email layout compatible across Mobile, Tablet, and Desktop/Laptop clients.
  */
-function wrapAppleStyleLayout({ preheader, headline, subline, ctaLabel, ctaHref, bodyHtml }) {
-  const logoBlock = vyomaLogoBuffer
-    ? `<img src="cid:vyoma-emblem" alt="VYOMA" width="76" height="76" style="display:block;margin:0 auto 22px;border-radius:20px;border:1px solid #E5E5EA;" />`
-    : `<div style="font-size:13px;font-weight:700;letter-spacing:2px;color:#1D1D1F;margin-bottom:18px;">VYOMA &bull; BIET</div>`;
+function wrapOfficialLayout({ preheader, eyebrow, title, subtitle, bodyHtml }) {
+  const logosCell =
+    bietLogoBuffer || unicsLogoBuffer || vyomaLogoBuffer
+      ? `<td valign="middle" style="padding-right:12px;white-space:nowrap;">
+           ${
+             bietLogoBuffer
+               ? `<img src="cid:biet-emblem" alt="BIET" width="34" height="34" style="display:inline-block;vertical-align:middle;border-radius:8px;border:1px solid #E5E0D8;margin-right:5px;" />`
+               : ''
+           }
+           ${
+             unicsLogoBuffer
+               ? `<img src="cid:unics-emblem" alt="UniCS" width="34" height="34" style="display:inline-block;vertical-align:middle;border-radius:8px;border:1px solid #E5E0D8;margin-right:5px;" />`
+               : ''
+           }
+           ${
+             vyomaLogoBuffer
+               ? `<img src="cid:vyoma-emblem" alt="VYOMA" width="34" height="34" style="display:inline-block;vertical-align:middle;border-radius:8px;border:1px solid #E5E0D8;" />`
+               : ''
+           }
+         </td>`
+      : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(headline)}</title>
+  <title>${escapeHtml(title)}</title>
+  <style>
+    @media only screen and (max-width: 620px) {
+      .outer-pad { padding: 14px 8px !important; }
+      .email-container { width: 100% !important; border-radius: 10px !important; }
+      .pad-x { padding-left: 18px !important; padding-right: 18px !important; }
+      .stack-col { display: block !important; width: 100% !important; padding-right: 0 !important; box-sizing: border-box !important; }
+      .qr-col { display: block !important; width: 100% !important; margin-top: 16px !important; box-sizing: border-box !important; }
+      .pill-col { display: block !important; width: 100% !important; margin-bottom: 6px !important; box-sizing: border-box !important; }
+      .pill-gap { display: none !important; }
+      .btn-col { display: block !important; width: 100% !important; margin-bottom: 8px !important; box-sizing: border-box !important; }
+      .btn-gap { display: none !important; }
+      .btn-link { display: block !important; text-align: center !important; }
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#F5F5F7;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1D1D1F;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader || headline)}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F5F5F7;padding:40px 16px;">
+<body style="margin:0;padding:0;background-color:#F5F3EF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#18181B;-webkit-text-size-adjust:100%;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader || title)}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="outer-pad" style="background-color:#F5F3EF;padding:32px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
-          <!-- Hero Centerpiece -->
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" class="email-container" style="max-width:600px;width:100%;background-color:#FFFFFF;border-radius:14px;overflow:hidden;border:1px solid #E5E0D8;border-top:4px solid #9A3412;box-shadow:0 8px 28px rgba(17,24,39,0.06);">
+          <!-- Header -->
           <tr>
-            <td align="center" style="padding:8px 16px 28px;">
-              ${logoBlock}
-              <h1 style="margin:0 0 10px;font-size:34px;line-height:1.15;font-weight:700;letter-spacing:-0.02em;color:#1D1D1F;">
-                ${escapeHtml(headline)}
+            <td class="pad-x" style="padding:24px 32px 20px;border-bottom:1px solid #ECE8E1;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  ${logosCell}
+                  <td valign="middle">
+                    <div style="font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#9A3412;">
+                      ${escapeHtml(eyebrow || 'BIET DAVANGERE • VYOMA & UniCS')}
+                    </div>
+                  </td>
+                  <td align="right" valign="middle" style="font-size:11px;font-weight:600;color:#78716C;letter-spacing:0.6px;white-space:nowrap;">
+                    INCEPTA 2026
+                  </td>
+                </tr>
+              </table>
+              <h1 style="margin:12px 0 4px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.25;color:#111827;font-weight:700;">
+                ${escapeHtml(title)}
               </h1>
-              <p style="margin:0 auto 22px;max-width:440px;font-size:16px;line-height:1.5;color:#424245;">
-                ${escapeHtml(subline)}
-              </p>
               ${
-                ctaLabel && ctaHref
-                  ? `<a href="${escapeHtml(ctaHref)}" style="display:inline-block;background-color:#0071E3;color:#FFFFFF;font-size:14px;font-weight:600;text-decoration:none;padding:10px 22px;border-radius:980px;">${escapeHtml(ctaLabel)}</a>`
+                subtitle
+                  ? `<p style="margin:0;font-size:13px;color:#57534E;line-height:1.5;">${escapeHtml(subtitle)}</p>`
                   : ''
               }
             </td>
@@ -111,30 +175,25 @@ function wrapAppleStyleLayout({ preheader, headline, subline, ctaLabel, ctaHref,
 
           <!-- Main Body -->
           <tr>
-            <td style="padding:0 8px;">
+            <td class="pad-x" style="padding:26px 32px;font-size:14px;line-height:1.65;color:#292524;">
               ${bodyHtml}
             </td>
           </tr>
 
-          <!-- Apple-Style Quick Links & Fine Print Footer -->
+          <!-- Footer -->
           <tr>
-            <td align="center" style="padding:32px 16px 8px;border-top:1px solid #D2D2D7;margin-top:24px;">
-              <p style="margin:0 0 18px;font-size:12px;color:#424245;">
-                <a href="${PORTAL_URL}" style="color:#1D1D1F;text-decoration:none;">Event Portal</a>
-                &nbsp;&nbsp;|&nbsp;&nbsp;
-                <a href="${PORTAL_URL}/schedule" style="color:#1D1D1F;text-decoration:none;">Schedule</a>
-                &nbsp;&nbsp;|&nbsp;&nbsp;
-                <a href="${PORTAL_URL}/tickets" style="color:#1D1D1F;text-decoration:none;">My Pass</a>
-                &nbsp;&nbsp;|&nbsp;&nbsp;
-                <a href="${PORTAL_URL}/live" style="color:#1D1D1F;text-decoration:none;">Live Leaderboard</a>
-              </p>
-              <p style="margin:0;font-size:11px;line-height:1.6;color:#6E6E73;max-width:520px;">
-                INCEPTA &mdash; <em>The Beginning of the Brilliance</em>. Organized by VYOMA.<br />
-                Bapuji Institute of Engineering &amp; Technology (BIET), Davangere, Karnataka &ndash; 577004, India.<br /><br />
-                Email: <a href="mailto:incepta@bietdvg.edu" style="color:#424245;text-decoration:none;">incepta@bietdvg.edu</a>
-                &nbsp;&nbsp;|&nbsp;&nbsp;
-                Website: <a href="${PORTAL_URL}" style="color:#424245;text-decoration:none;">${PORTAL_URL}</a>
-              </p>
+            <td class="pad-x" style="background-color:#FAF9F6;padding:20px 32px;border-top:1px solid #ECE8E1;font-size:12px;color:#78716C;line-height:1.65;">
+              <div style="margin-bottom:6px;">
+                <a href="${PORTAL_URL}" style="color:#18181B;font-weight:600;text-decoration:none;">Event Portal</a>
+                &nbsp;&bull;&nbsp;
+                <a href="${PORTAL_URL}/schedule" style="color:#18181B;font-weight:600;text-decoration:none;">Schedule</a>
+                &nbsp;&bull;&nbsp;
+                <a href="${PORTAL_URL}/tickets" style="color:#18181B;font-weight:600;text-decoration:none;">My Pass</a>
+                &nbsp;&bull;&nbsp;
+                <a href="mailto:incepta@bietdvg.edu" style="color:#9A3412;font-weight:600;text-decoration:none;">incepta@bietdvg.edu</a>
+              </div>
+              INCEPTA &mdash; <em>The Beginning of the Brilliance</em><br />
+              Organized by <strong>VYOMA</strong> &amp; <strong>UniCS Forum</strong> &bull; Bapuji Institute of Engineering &amp; Technology (BIET), Davangere.
             </td>
           </tr>
         </table>
@@ -235,27 +294,28 @@ function getTicketRecipients(ticket) {
  */
 export async function sendOtpEmail(email, otp) {
   const safeOtp = escapeHtml(otp);
-  const html = wrapAppleStyleLayout({
+  const html = wrapOfficialLayout({
     preheader: `Your INCEPTA verification code is ${otp}`,
-    headline: 'Verify your email.',
-    subline: 'Enter this one-time code to continue your INCEPTA registration.',
+    eyebrow: 'EMAIL VERIFICATION • VYOMA & UniCS',
+    title: 'Confirm your email address',
+    subtitle: 'Enter this one-time code to continue your INCEPTA registration.',
     bodyHtml: `
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FFFFFF;border-radius:18px;border:1px solid #E5E5EA;margin-bottom:24px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;">
         <tr>
-          <td align="center" style="padding:28px 20px;">
-            <span style="font-family:'SFMono-Regular',Consolas,monospace;font-size:36px;font-weight:700;letter-spacing:10px;color:#1D1D1F;">${safeOtp}</span>
-            <p style="margin:12px 0 0;font-size:12px;color:#6E6E73;">Valid for 10 minutes. Never share this code with anyone.</p>
+          <td align="center" style="background-color:#FAF9F6;border:1px solid #E5E0D8;border-radius:10px;padding:18px;">
+            <span style="font-family:'SFMono-Regular',Consolas,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#111827;">${safeOtp}</span>
           </td>
         </tr>
       </table>
+      <p style="margin:0;font-size:13px;color:#57534E;">This code expires in <strong>10 minutes</strong>. If you did not request it, you can safely ignore this message.</p>
     `,
   });
   return sendMail({
     to: email,
     subject: `${otp} is your INCEPTA verification code`,
-    text: `Your INCEPTA verification code is: ${otp}\nValid for 10 minutes.\n\n— Organized by VYOMA, BIET Davangere`,
+    text: `Your INCEPTA verification code is: ${otp}\nThis code expires in 10 minutes.\n\n— Organized by VYOMA & UniCS Forum, BIET Davangere`,
     html,
-    attachments: getLogoAttachment(),
+    attachments: getLogoAttachments(),
   });
 }
 
@@ -266,6 +326,7 @@ export async function sendTeamRegistrationEmail(ev, ticket) {
   const recipients = getTicketRecipients(ticket);
   if (!recipients.length) return { sent: 0, total: 0 };
 
+  const eventTitle = escapeHtml(ev?.title || ticket.eventTitle || 'INCEPTA');
   const teamName = escapeHtml(ticket.teamName);
   const code = escapeHtml(ticket.code);
   const membersList = (ticket.members || []).map(escapeHtml).join(', ');
@@ -275,38 +336,65 @@ export async function sendTeamRegistrationEmail(ev, ticket) {
   let sent = 0;
   for (const r of recipients) {
     const safeName = escapeHtml(r.name);
-    const statusText = isConfirmed
+    const statusLabel = isConfirmed
       ? 'Confirmed'
       : `Pending Treasurer Verification (₹${fee})`;
+    const statusBg = isConfirmed ? '#ECFDF5' : '#FFFBEB';
+    const statusColor = isConfirmed ? '#065F46' : '#92400E';
 
-    const html = wrapAppleStyleLayout({
+    const html = wrapOfficialLayout({
       preheader: `Registration recorded for ${ticket.teamName} (${ticket.code})`,
-      headline: `You're registered, ${r.name}.`,
-      subline: `Team ${ticket.teamName} is logged for INCEPTA — The Beginning of the Brilliance.`,
-      ctaLabel: 'Open My Pass',
-      ctaHref: `${PORTAL_URL}/tickets`,
+      eyebrow: 'REGISTRATION RECORDED • VYOMA & UniCS',
+      title: `Welcome to ${eventTitle}`,
+      subtitle: 'Your team registration has been logged with BIET Davangere.',
       bodyHtml: `
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FFFFFF;border-radius:18px;border:1px solid #E5E5EA;overflow:hidden;margin-bottom:24px;">
+        <p style="margin:0 0 12px;">Dear <strong>${safeName}</strong>,</p>
+        <p style="margin:0 0 16px;">Thank you for registering for <strong>${eventTitle}</strong>, organized by <strong>VYOMA</strong> &amp; <strong>UniCS Forum</strong>. Below is a summary of your team entry:</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #ECE8E1;border-radius:10px;overflow:hidden;margin:14px 0;">
+          <tr style="background-color:#FAF9F6;">
+            <td style="padding:10px 14px;font-size:12px;color:#78716C;width:36%;">Team Name</td>
+            <td style="padding:10px 14px;font-size:13px;font-weight:700;color:#111827;">${teamName}</td>
+          </tr>
           <tr>
-            <td style="padding:22px 24px;font-size:13px;line-height:1.8;color:#1D1D1F;">
-              <div><span style="color:#6E6E73;">Participant:</span> <strong>${safeName}</strong></div>
-              <div><span style="color:#6E6E73;">Team:</span> <strong>${teamName}</strong></div>
-              <div><span style="color:#6E6E73;">Pass Code:</span> <strong style="font-family:monospace;color:#0071E3;">${code}</strong></div>
-              <div><span style="color:#6E6E73;">Members:</span> ${membersList}</div>
-              <div><span style="color:#6E6E73;">Schedule:</span> ${escapeHtml(ev?.date || '08 Dec, 02:00 PM')} &bull; ${escapeHtml(ev?.venueName || 'SSM Culture Hall')}</div>
-              <div><span style="color:#6E6E73;">Status:</span> <strong>${escapeHtml(statusText)}</strong></div>
+            <td style="padding:10px 14px;font-size:12px;color:#78716C;border-top:1px solid #ECE8E1;">Pass Reference</td>
+            <td style="padding:10px 14px;font-family:monospace;font-size:14px;font-weight:700;color:#9A3412;border-top:1px solid #ECE8E1;">${code}</td>
+          </tr>
+          <tr style="background-color:#FAF9F6;">
+            <td style="padding:10px 14px;font-size:12px;color:#78716C;border-top:1px solid #ECE8E1;">Team Members</td>
+            <td style="padding:10px 14px;font-size:13px;color:#111827;border-top:1px solid #ECE8E1;">${membersList}</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 14px;font-size:12px;color:#78716C;border-top:1px solid #ECE8E1;">Date &amp; Venue</td>
+            <td style="padding:10px 14px;font-size:13px;color:#111827;border-top:1px solid #ECE8E1;">${escapeHtml(ev?.date || '08 Dec, 02:00 PM')} &bull; ${escapeHtml(ev?.venueName || 'SSM Culture Hall')}</td>
+          </tr>
+          <tr style="background-color:${statusBg};">
+            <td style="padding:10px 14px;font-size:12px;color:${statusColor};border-top:1px solid #ECE8E1;">Status</td>
+            <td style="padding:10px 14px;font-size:13px;font-weight:700;color:${statusColor};border-top:1px solid #ECE8E1;">${escapeHtml(statusLabel)}</td>
+          </tr>
+        </table>
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0 8px;">
+          <tr>
+            <td class="btn-col" style="background-color:#111827;border-radius:8px;">
+              <a href="${PORTAL_URL}/tickets" class="btn-link" style="display:inline-block;padding:11px 20px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">Open My Pass Portal &rarr;</a>
             </td>
           </tr>
         </table>
+        <p style="margin:10px 0 0;font-size:13px;color:#57534E;">
+          ${
+            isConfirmed
+              ? 'Your entry is confirmed. Your individual 3-Day QR Pass will arrive shortly.'
+              : 'Once our Treasurer verifies your UPI UTR reference, each team member will automatically receive their individual 3-Day QR Pass by email.'
+          }
+        </p>
       `,
     });
 
     const res = await sendMail({
       to: r.email,
-      subject: `Welcome to INCEPTA — Registration Recorded (${ticket.code})`,
-      text: `Dear ${r.name},\n\nTeam ${ticket.teamName} is registered for INCEPTA.\nPass Code: ${ticket.code}\nStatus: ${statusText}\n\nOpen My Pass: ${PORTAL_URL}/tickets`,
+      subject: `INCEPTA Registration Recorded — ${ticket.teamName} (${ticket.code})`,
+      text: `Dear ${r.name},\n\nWelcome to ${ev?.title || 'INCEPTA'} (Organized by VYOMA & UniCS Forum, BIET Davangere)!\n\nTeam: ${ticket.teamName}\nPass Code: ${ticket.code}\nMembers: ${(ticket.members || []).join(', ')}\nStatus: ${statusLabel}\n\nOpen your pass portal: ${PORTAL_URL}/tickets`,
       html,
-      attachments: getLogoAttachment(),
+      attachments: getLogoAttachments(),
     });
     if (res.ok) sent++;
   }
@@ -314,7 +402,7 @@ export async function sendTeamRegistrationEmail(ev, ticket) {
 }
 
 /**
- * 3. Send Apple-inspired Official Welcome + 4-Card Competition Tiles + Attached QR 3-Day Pass.
+ * 3. Send Official Welcome + Individual 3-Day Pass email (with inline + attached QR PNG) to each participant.
  */
 export async function sendIndividualPassesForTicket(ev, ticket) {
   const recipients = getTicketRecipients(ticket);
@@ -328,89 +416,104 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
   const qrBuffer = await QRCode.toBuffer(qrPayload, {
     width: 360,
     margin: 2,
-    color: { dark: '#1D1D1F', light: '#FFFFFF' },
+    color: { dark: '#111827', light: '#FFFFFF' },
   });
 
+  const eventTitle = escapeHtml(ev?.title || ticket.eventTitle || 'INCEPTA');
   const teamName = escapeHtml(ticket.teamName);
   const code = escapeHtml(ticket.code);
   const eventDate = escapeHtml(ev?.date || '08 Dec, 02:00 PM');
   const venue = escapeHtml(ev?.venueName || 'SSM Culture Hall, BIET Davangere');
-  const room = escapeHtml(ticket.assignedRoom || 'Assigned at Check-In');
-  const seat = escapeHtml(ticket.seatNumber || 'TBA');
+  const room = escapeHtml(ticket.assignedRoom || ev?.venueName || 'Assigned at Check-In');
+  const seat = escapeHtml(ticket.seatNumber || 'Assigned at Desk');
+  const membersList = (ticket.members || []).map(escapeHtml).join(', ');
   const qrFilename = `INCEPTA-3Day-Pass-${ticket.code}.png`;
   const calendarUrl = buildCalendarUrl(ev);
 
-  const stageTiles = [
-    { topBg: '#FCE7F3', bottomBg: '#4A0E2E', label: 'Round 1', cta: 'Canva Design ›' },
-    { topBg: '#FFEDD5', bottomBg: '#7C2D12', label: 'Round 2', cta: 'HackerRank C ›' },
-    { topBg: '#DCFCE7', bottomBg: '#14532D', label: 'On-Site', cta: 'LinkedIn & Photo ›' },
-    { topBg: '#DBEAFE', bottomBg: '#1E3A8A', label: 'Round 3', cta: 'AI Studio Web ›' },
-  ];
+  const rounds =
+    Array.isArray(ev?.rounds) && ev.rounds.length > 0
+      ? ev.rounds
+      : [
+          { title: 'Creative Design Challenge', type: 'Canva', durationMinutes: 40 },
+          { title: 'C Programming Quiz', type: 'HackerRank', durationMinutes: 30 },
+          { title: 'LinkedIn & Team Photo Session', type: 'On-Site', durationMinutes: 20 },
+          { title: 'Frontend Website Building', type: 'Google AI Studio', durationMinutes: 60 },
+        ];
 
-  const tilesHtml = `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
-      <tr>
-        ${stageTiles
-          .map(
-            (tile, i) => `
-          ${i > 0 ? '<td width="10"></td>' : ''}
-          <td width="25%" valign="top" style="border-radius:14px;overflow:hidden;background-color:${tile.topBg};">
-            <a href="${PORTAL_URL}/schedule" style="text-decoration:none;display:block;">
-              <div style="padding:18px 8px 14px;text-align:center;font-size:12px;font-weight:700;color:#1D1D1F;">
-                ${tile.label}
-              </div>
-              <div style="background-color:${tile.bottomBg};padding:12px 6px;text-align:center;font-size:11px;font-weight:600;color:#FFFFFF;">
-                ${tile.cta}
-              </div>
-            </a>
-          </td>`
-          )
-          .join('')}
-      </tr>
-    </table>
-  `;
+  const roadmapRowsHtml = rounds
+    .map((rnd, idx) => {
+      const bg = idx % 2 === 0 ? 'background-color:#FAF9F6;' : '';
+      const borderTop = idx > 0 ? 'border-top:1px solid #ECE8E1;' : '';
+      const label = /session/i.test(rnd.title || '') ? 'Session' : `Round ${idx + 1}`;
+      const dur = rnd.durationMinutes ? ` (${rnd.durationMinutes} mins)` : '';
+      return `<tr style="${bg}">
+        <td style="padding:9px 12px;font-weight:700;color:#9A3412;width:24%;${borderTop}">${escapeHtml(label)}</td>
+        <td style="padding:9px 12px;color:#292524;${borderTop}">${escapeHtml(rnd.title)} &bull; <strong>${escapeHtml(rnd.type || 'Event')}</strong>${escapeHtml(dur)}</td>
+      </tr>`;
+    })
+    .join('');
 
   let sent = 0;
   for (const r of recipients) {
     const safeName = escapeHtml(r.name);
     const roleLabel = r.isLeader ? 'Team Leader' : 'Team Member';
 
-    const html = wrapAppleStyleLayout({
-      preheader: `Welcome to INCEPTA, ${r.name}. Your official 3-Day QR Pass (${ticket.code}) is attached.`,
-      headline: `Welcome to INCEPTA.`,
-      subline: `Your payment is confirmed, ${r.name}. Your official 3-Day Pass and QR code are ready below.`,
-      ctaLabel: 'Open Digital Pass',
-      ctaHref: `${PORTAL_URL}/tickets`,
+    const html = wrapOfficialLayout({
+      preheader: `Welcome to INCEPTA, ${r.name}. Your 3-Day QR Pass (${ticket.code}) is attached.`,
+      eyebrow: 'OFFICIAL WELCOME & 3-DAY PASS • VYOMA & UniCS',
+      title: `Welcome to ${eventTitle}, ${r.name}`,
+      subtitle: 'Your payment is verified. Your 3-Day Event Pass is ready and attached below.',
       bodyHtml: `
-        ${tilesHtml}
+        <p style="margin:0 0 12px;">Dear <strong>${safeName}</strong>,</p>
+        <p style="margin:0 0 18px;">
+          On behalf of <strong>VYOMA</strong>, <strong>UniCS Forum</strong>, and <strong>Bapuji Institute of Engineering &amp; Technology (BIET), Davangere</strong>, we are pleased to officially welcome you to <strong>${eventTitle} &mdash; <em>The Beginning of the Brilliance</em></strong>.
+        </p>
 
-        <!-- Clean Pass + QR Card -->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FFFFFF;border-radius:18px;border:1px solid #E5E5EA;overflow:hidden;margin:0 0 20px;">
+        <!-- Responsive Pass Summary + QR Card -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF9F6;border:1px solid #E5E0D8;border-radius:12px;overflow:hidden;margin:0 0 20px;">
           <tr>
-            <td style="padding:26px 24px;">
+            <td style="padding:20px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td valign="top" style="padding-right:18px;">
-                    <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#059669;">
-                      Confirmed &bull; Day 1, Day 2 &amp; Day 3
-                    </div>
-                    <h2 style="margin:6px 0 2px;font-size:22px;font-weight:700;color:#1D1D1F;">${safeName}</h2>
-                    <div style="font-size:13px;color:#6E6E73;margin-bottom:14px;">${roleLabel} &bull; ${teamName}</div>
+                  <td valign="top" class="stack-col" style="padding-right:16px;">
+                    <span style="display:inline-block;padding:3px 9px;border-radius:999px;background-color:#ECFDF5;color:#065F46;font-size:11px;font-weight:700;letter-spacing:0.5px;">
+                      CONFIRMED &bull; 3-DAY PASS
+                    </span>
+                    <h2 style="margin:10px 0 2px;font-family:Georgia,'Times New Roman',serif;font-size:21px;color:#111827;">${safeName}</h2>
+                    <div style="font-size:13px;color:#57534E;margin-bottom:14px;">${roleLabel} &bull; <strong>${teamName}</strong></div>
 
-                    <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#86868B;">Pass Code</div>
-                    <div style="font-family:'SFMono-Regular',Consolas,monospace;font-size:22px;font-weight:700;letter-spacing:2px;color:#0071E3;margin-bottom:12px;">
+                    <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#78716C;">Pass Code</div>
+                    <div style="font-family:'SFMono-Regular',Consolas,monospace;font-size:20px;font-weight:700;letter-spacing:2px;color:#9A3412;margin-bottom:12px;">
                       ${code}
                     </div>
 
-                    <div style="font-size:12px;color:#424245;line-height:1.65;">
-                      <strong>Starts:</strong> ${eventDate}<br />
-                      <strong>Venue:</strong> ${venue}<br />
-                      <strong>Hall / Seat:</strong> ${room} (${seat})
+                    <div style="font-size:12px;color:#44403C;line-height:1.65;">
+                      <strong>When:</strong> ${eventDate}<br />
+                      <strong>Where:</strong> ${venue}<br />
+                      <strong>Assigned Hall / Seat:</strong> ${room} (${seat})<br />
+                      ${membersList ? `<strong>Team Roster:</strong> ${membersList}` : ''}
                     </div>
                   </td>
-                  <td width="156" valign="middle" align="center" style="background-color:#F5F5F7;border-radius:14px;padding:12px;">
-                    <img src="cid:incepta-pass-qr" alt="QR Pass ${code}" width="136" height="136" style="display:block;border:0;border-radius:8px;background-color:#FFFFFF;" />
-                    <div style="margin-top:8px;font-size:10px;color:#6E6E73;">Attached: ${escapeHtml(qrFilename)}</div>
+                  <td width="156" valign="middle" align="center" class="qr-col" style="background-color:#FFFFFF;border:1px solid #E5E0D8;border-radius:10px;padding:10px;">
+                    <img src="cid:incepta-pass-qr" alt="QR Pass ${code}" width="136" height="136" style="display:block;border:0;margin:0 auto;" />
+                    <div style="margin-top:6px;font-size:10px;color:#78716C;">Scan at Volunteer Desk</div>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- 3-Day Coverage Pills -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;border-top:1px solid #E5E0D8;padding-top:12px;">
+                <tr>
+                  <td align="center" class="pill-col" style="padding:6px 4px;font-size:11px;font-weight:600;color:#292524;background-color:#FFFFFF;border:1px solid #E5E0D8;border-radius:6px;">
+                    Day 1 Check-In
+                  </td>
+                  <td width="8" class="pill-gap"></td>
+                  <td align="center" class="pill-col" style="padding:6px 4px;font-size:11px;font-weight:600;color:#292524;background-color:#FFFFFF;border:1px solid #E5E0D8;border-radius:6px;">
+                    Day 2 Check-In
+                  </td>
+                  <td width="8" class="pill-gap"></td>
+                  <td align="center" class="pill-col" style="padding:6px 4px;font-size:11px;font-weight:600;color:#292524;background-color:#FFFFFF;border:1px solid #E5E0D8;border-radius:6px;">
+                    Day 3 Check-In
                   </td>
                 </tr>
               </table>
@@ -418,19 +521,40 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
           </tr>
         </table>
 
-        <div align="center" style="margin:0 0 8px;">
-          <a href="${calendarUrl}" style="font-size:13px;font-weight:600;color:#0071E3;text-decoration:none;">Add INCEPTA to Google Calendar &rsaquo;</a>
+        <!-- Interactive Action Buttons -->
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 22px;">
+          <tr>
+            <td class="btn-col" style="background-color:#111827;border-radius:8px;">
+              <a href="${PORTAL_URL}/tickets" class="btn-link" style="display:inline-block;padding:11px 18px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">View Digital Pass</a>
+            </td>
+            <td width="10" class="btn-gap"></td>
+            <td class="btn-col" style="background-color:#FFFFFF;border:1px solid #D6D3CD;border-radius:8px;">
+              <a href="${calendarUrl}" class="btn-link" style="display:inline-block;padding:10px 16px;font-size:13px;font-weight:600;color:#111827;text-decoration:none;">Add to Google Calendar</a>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Competition Roadmap -->
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:#78716C;margin-bottom:8px;">
+          Competition Roadmap &amp; Preparation
         </div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #ECE8E1;border-radius:10px;overflow:hidden;font-size:12.5px;">
+          ${roadmapRowsHtml}
+        </table>
+
+        <p style="margin:16px 0 0;font-size:12.5px;color:#57534E;">
+          Your QR pass file (<strong>${escapeHtml(qrFilename)}</strong>) is attached to this email for offline check-in. Please ensure your Canva, HackerRank, LinkedIn, and Google accounts are signed in before arrival.
+        </p>
       `,
     });
 
     const res = await sendMail({
       to: r.email,
       subject: `Welcome to INCEPTA — Your 3-Day QR Pass (${ticket.code})`,
-      text: `Dear ${r.name},\n\nWelcome to INCEPTA — The Beginning of the Brilliance (Organized by VYOMA, BIET Davangere).\n\nYour payment is confirmed and your 3-Day QR Pass is attached (${qrFilename}).\n\nParticipant: ${r.name} (${roleLabel})\nTeam: ${ticket.teamName}\nPass Code: ${ticket.code}\nStarts: ${ev?.date || '08 Dec, 02:00 PM'}\nVenue: ${ev?.venueName || 'SSM Culture Hall, BIET Davangere'}\n\nOpen Digital Pass: ${PORTAL_URL}/tickets\nAdd to Calendar: ${calendarUrl}\nSupport: incepta@bietdvg.edu`,
+      text: `Dear ${r.name},\n\nWelcome to INCEPTA — The Beginning of the Brilliance (Organized by VYOMA & UniCS Forum, BIET Davangere)!\n\nYour payment is verified and your official 3-Day Pass is attached (${qrFilename}).\n\nParticipant: ${r.name} (${roleLabel})\nTeam: ${ticket.teamName}\nPass Code: ${ticket.code}\nDate: ${ev?.date || '08 Dec, 02:00 PM'}\nVenue: ${ev?.venueName || 'SSM Culture Hall, BIET Davangere'}\nAssigned Hall/Seat: ${ticket.assignedRoom || ev?.venueName || 'Assigned at Check-In'} (${ticket.seatNumber || 'Assigned at Desk'})\nValidity: Day 1, Day 2 & Day 3 Check-Ins\n\nView pass online: ${PORTAL_URL}/tickets\nAdd to Calendar: ${calendarUrl}\nSupport: incepta@bietdvg.edu`,
       html,
       attachments: [
-        ...getLogoAttachment(),
+        ...getLogoAttachments(),
         {
           filename: 'qr-inline.png',
           content: qrBuffer,
@@ -467,28 +591,35 @@ export async function sendCertificatesForTicket(ev, ticket) {
     const safeName = escapeHtml(r.name);
     const certId = `CERT-${ticket.code}-${i + 1}`;
 
-    const html = wrapAppleStyleLayout({
+    const html = wrapOfficialLayout({
       preheader: `Your official INCEPTA E-Certificate (${certId}) is ready.`,
-      headline: `Congratulations, ${r.name}.`,
-      subline: 'Your official INCEPTA Certificate of Participation has been issued.',
-      ctaLabel: 'Download Certificate',
-      ctaHref: `${PORTAL_URL}/tickets`,
+      eyebrow: 'OFFICIAL E-CERTIFICATE • VYOMA & UniCS',
+      title: 'Certificate of Participation',
+      subtitle: 'INCEPTA — The Beginning of the Brilliance • BIET Davangere',
       bodyHtml: `
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FFFFFF;border-radius:18px;border:1px solid #E5E5EA;padding:30px 24px;text-align:center;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF9F6;border:2px solid #D6CFC2;border-radius:12px;padding:28px 22px;text-align:center;">
           <tr>
             <td>
-              <div style="font-size:11px;font-weight:700;letter-spacing:1.6px;color:#6E6E73;text-transform:uppercase;">
-                Certificate of Participation
+              <div style="font-size:11px;font-weight:700;letter-spacing:1.8px;color:#9A3412;text-transform:uppercase;">
+                Bapuji Institute of Engineering &amp; Technology &bull; Davangere
               </div>
-              <div style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:700;color:#1D1D1F;margin:12px 0 8px;">
+              <p style="margin:16px 0 6px;font-size:13px;color:#57534E;">This certificate is proudly presented to</p>
+              <div style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:700;color:#111827;border-bottom:2px solid #9A3412;display:inline-block;padding:4px 24px 8px;margin-bottom:14px;">
                 ${safeName}
               </div>
-              <p style="margin:0 auto 16px;font-size:14px;color:#424245;line-height:1.6;max-width:440px;">
-                of team <strong>${teamName}</strong> for active participation in <strong>${eventTitle}</strong> (${eventDate}), organized by <strong>VYOMA</strong> at BIET Davangere.
+              <p style="margin:0 auto 16px;font-size:14px;color:#292524;line-height:1.65;max-width:460px;">
+                of team <strong>${teamName}</strong> for active participation and creative innovation in <strong>${eventTitle}</strong> (${eventDate}), organized by <strong>VYOMA</strong> &amp; <strong>UniCS Forum</strong>.
               </p>
-              <div style="font-family:'SFMono-Regular',Consolas,monospace;font-size:11px;color:#6E6E73;padding-top:14px;border-top:1px solid #E5E5EA;">
-                Certificate ID: <strong style="color:#1D1D1F;">${escapeHtml(certId)}</strong>
+              <div style="font-family:'SFMono-Regular',Consolas,monospace;font-size:11px;color:#57534E;padding-top:12px;border-top:1px solid #E5E0D8;">
+                Certificate ID: <strong style="color:#111827;">${escapeHtml(certId)}</strong> &nbsp;|&nbsp; Verified by VYOMA &amp; UniCS
               </div>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:18px auto 0;">
+          <tr>
+            <td class="btn-col" style="background-color:#111827;border-radius:8px;">
+              <a href="${PORTAL_URL}/tickets" class="btn-link" style="display:inline-block;padding:11px 20px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">Download High-Res Certificate &rarr;</a>
             </td>
           </tr>
         </table>
@@ -497,10 +628,10 @@ export async function sendCertificatesForTicket(ev, ticket) {
 
     const res = await sendMail({
       to: r.email,
-      subject: `Your INCEPTA E-Certificate — ${r.name} (${certId})`,
-      text: `Congratulations ${r.name}!\n\nYour official INCEPTA E-Certificate (${certId}) is ready.\nDownload anytime: ${PORTAL_URL}/tickets\nSupport: incepta@bietdvg.edu`,
+      subject: `INCEPTA E-Certificate — ${r.name} (${certId})`,
+      text: `Congratulations ${r.name}!\n\nYou have been awarded an official E-Certificate for participating in ${ev?.title || 'INCEPTA'} (Team: ${ticket.teamName}), organized by VYOMA & UniCS Forum at BIET Davangere.\n\nCertificate ID: ${certId}\nDownload anytime: ${PORTAL_URL}/tickets\nSupport: incepta@bietdvg.edu`,
       html,
-      attachments: getLogoAttachment(),
+      attachments: getLogoAttachments(),
     });
     if (res.ok) sent++;
   }

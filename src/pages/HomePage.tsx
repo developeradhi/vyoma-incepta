@@ -265,7 +265,7 @@ export function HomePage() {
               <div
                 key={fact.label}
                 className={`rounded-2xl border border-[#2A2229] bg-[#101015] p-5 ${
-                  fact.span ? 'sm:col-span-2' : ''
+                  fact.span ? 'col-span-2' : ''
                 }`}
               >
                 <fact.icon className="h-5 w-5 text-[#E8C4B0]" />

@@ -628,6 +628,90 @@ function forwardToGoogleSheets(ev, payload) {
   }
 }
 
+/**
+ * Push all users, registrations, and payments for an event to Google Sheets.
+ */
+async function syncEventToGoogleSheets(ev, db) {
+  const sheetsHook = ev?.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL;
+  if (!sheetsHook || typeof sheetsHook !== 'string') {
+    throw new Error('GOOGLE_SHEETS_WEBHOOK_URL is not configured');
+  }
+  const pushRow = async (payload) => {
+    const r = await fetch(sheetsHook.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      redirect: 'follow',
+    });
+    const text = await r.text();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {}
+    if (!r.ok || (parsed && parsed.ok === false)) {
+      throw new Error(parsed?.error || `Sheets webhook HTTP ${r.status}`);
+    }
+  };
+
+  const evTickets = db.tickets.filter((t) => t.eventId === ev.id);
+  const evPayments = (db.payments || []).filter((pay) => pay.eventId === ev.id);
+
+  for (const u of db.users) {
+    await pushRow({
+      type: 'account_signup',
+      provider: u.authProvider || 'email',
+      userId: u.id,
+      userName: u.name,
+      userEmail: u.email,
+      college: u.college || 'BIET',
+      role: u.role,
+      timestamp: u.createdAt,
+    });
+  }
+  for (const t of evTickets) {
+    await pushRow({
+      type: 'registration',
+      code: t.code,
+      eventTitle: t.eventTitle,
+      teamName: t.teamName,
+      userName: t.userName,
+      userEmail: t.userEmail,
+      leaderPhone: t.leaderPhone || '',
+      membersText: Array.isArray(t.members) ? t.members.join(', ') : '',
+      memberEmailsText: Array.isArray(t.memberEmails) ? t.memberEmails.join(', ') : '',
+      status: t.status,
+      day1CheckedIn: t.day1CheckedIn ? 'YES' : 'NO',
+      day2CheckedIn: t.day2CheckedIn ? 'YES' : 'NO',
+      day3CheckedIn: t.day3CheckedIn ? 'YES' : 'NO',
+      assignedRoom: t.assignedRoom || '',
+      seatNumber: t.seatNumber || '',
+      bookedAt: t.bookedAt,
+    });
+  }
+  for (const pay of evPayments) {
+    await pushRow({
+      type: 'payment',
+      paymentId: pay.id,
+      ticketId: pay.ticketId,
+      eventTitle: pay.eventTitle,
+      teamName: pay.teamName,
+      userName: pay.userName,
+      userEmail: pay.userEmail,
+      amount: pay.amount,
+      utrNumber: pay.utrNumber,
+      status: pay.status,
+      submittedAt: pay.submittedAt,
+    });
+  }
+
+  return {
+    ok: true,
+    users: db.users.length,
+    tickets: evTickets.length,
+    payments: evPayments.length,
+  };
+}
+
 function readJson(req) {
   return new Promise((resolve, reject) => {
     let body = '';
@@ -2114,86 +2198,13 @@ const server = http.createServer(async (req, res) => {
       const eventId = p.split('/')[3];
       const ev = db.events.find((e) => e.id === eventId);
       if (!ev) return send(res, 404, { error: 'Event not found' });
-      const sheetsHook = ev.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL;
-      if (!sheetsHook) {
-        return send(res, 400, { error: 'GOOGLE_SHEETS_WEBHOOK_URL is not configured' });
-      }
-      const pushRow = async (payload) => {
-        const r = await fetch(sheetsHook.trim(), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          redirect: 'follow',
-        });
-        const text = await r.text();
-        let parsed = null;
-        try {
-          parsed = JSON.parse(text);
-        } catch {}
-        if (!r.ok || (parsed && parsed.ok === false)) {
-          throw new Error(parsed?.error || `Sheets webhook HTTP ${r.status}`);
-        }
-      };
 
       try {
-        // Test & sync all event tickets, payments, and users
-        const evTickets = db.tickets.filter((t) => t.eventId === eventId);
-        const evPayments = (db.payments || []).filter((pay) => pay.eventId === eventId);
-        for (const u of db.users) {
-          await pushRow({
-            type: 'account_signup',
-            provider: u.authProvider || 'email',
-            userId: u.id,
-            userName: u.name,
-            userEmail: u.email,
-            college: u.college || 'BIET',
-            role: u.role,
-            timestamp: u.createdAt,
-          });
-        }
-        for (const t of evTickets) {
-          await pushRow({
-            type: 'registration',
-            code: t.code,
-            eventTitle: t.eventTitle,
-            teamName: t.teamName,
-            userName: t.userName,
-            userEmail: t.userEmail,
-            leaderPhone: t.leaderPhone || '',
-            membersText: Array.isArray(t.members) ? t.members.join(', ') : '',
-            memberEmailsText: Array.isArray(t.memberEmails) ? t.memberEmails.join(', ') : '',
-            status: t.status,
-            day1CheckedIn: t.day1CheckedIn ? 'YES' : 'NO',
-            day2CheckedIn: t.day2CheckedIn ? 'YES' : 'NO',
-            day3CheckedIn: t.day3CheckedIn ? 'YES' : 'NO',
-            assignedRoom: t.assignedRoom || '',
-            seatNumber: t.seatNumber || '',
-            bookedAt: t.bookedAt,
-          });
-        }
-        for (const pay of evPayments) {
-          await pushRow({
-            type: 'payment',
-            paymentId: pay.id,
-            ticketId: pay.ticketId,
-            eventTitle: pay.eventTitle,
-            teamName: pay.teamName,
-            userName: pay.userName,
-            userEmail: pay.userEmail,
-            amount: pay.amount,
-            utrNumber: pay.utrNumber,
-            status: pay.status,
-            submittedAt: pay.submittedAt,
-          });
-        }
-        return send(res, 200, {
-          ok: true,
-          users: db.users.length,
-          tickets: evTickets.length,
-          payments: evPayments.length,
-        });
+        const result = await syncEventToGoogleSheets(ev, db);
+        return send(res, 200, result);
       } catch (err) {
-        return send(res, 502, {
+        const status = err.message.includes('not configured') ? 400 : 502;
+        return send(res, status, {
           error: `Google Sheets error: ${err.message}`,
         });
       }
@@ -2270,5 +2281,17 @@ const server = http.createServer(async (req, res) => {
 
   server.listen(PORT, () => {
     console.log(`INCEPTA API running on http://localhost:${PORT}`);
+    const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+    if (mainEv && (mainEv.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL)) {
+      setTimeout(() => {
+        syncEventToGoogleSheets(mainEv, db)
+          .then((resSync) =>
+            console.log(
+              `[sheets] Startup auto-sync complete: ${resSync.users} users, ${resSync.tickets} tickets, ${resSync.payments} payments`
+            )
+          )
+          .catch((err) => console.warn('[sheets] Startup auto-sync skipped:', err.message));
+      }, 3000);
+    }
   });
 })();
