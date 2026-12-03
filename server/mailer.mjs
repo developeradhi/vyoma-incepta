@@ -28,9 +28,6 @@ if (SMTP_USER && SMTP_PASS) {
     pool: true,
     maxConnections: 5,
     maxMessages: 100,
-    connectionTimeout: 8000,
-    greetingTimeout: 8000,
-    socketTimeout: 10000,
     auth: {
       user: SMTP_USER,
       pass: SMTP_PASS,
@@ -41,11 +38,7 @@ if (SMTP_USER && SMTP_PASS) {
   console.log('[mailer] SMTP_PASS not set; emails will be logged until SMTP_PASS is configured.');
 }
 
-export const isMailerConfigured = Boolean(
-  transporter ||
-    (process.env.RESEND_API_KEY && EMAIL_FROM) ||
-    process.env.MAIL_WEBHOOK_URL
-);
+export const isMailerConfigured = Boolean(transporter || (process.env.RESEND_API_KEY && EMAIL_FROM));
 
 function escapeHtml(val) {
   return String(val ?? '')
@@ -215,32 +208,6 @@ export async function sendMail({ to, subject, text, html, attachments }) {
   const cleanTo = String(to || '').trim();
   if (!isValidEmail(cleanTo)) return { ok: false, skipped: true, reason: 'invalid_email' };
 
-  const mailWebhook = (process.env.MAIL_WEBHOOK_URL || '').trim();
-  if (mailWebhook.startsWith('https://script.google.com/') || mailWebhook.startsWith('https://script.googleusercontent.com/')) {
-    try {
-      const res = await fetch(mailWebhook, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          secret: process.env.MAIL_WEBHOOK_SECRET || '',
-          to: cleanTo,
-          subject,
-          text,
-          html,
-        }),
-      });
-      const bodyText = await res.text();
-      if (!res.ok || bodyText.includes('"ok":false')) {
-        console.error(`[mailer] Apps Script relay failed to ${cleanTo}:`, res.status, bodyText.slice(0, 150));
-        return { ok: false, error: bodyText };
-      }
-      return { ok: true, via: 'apps-script' };
-    } catch (err) {
-      console.error(`[mailer] Apps Script relay error to ${cleanTo}:`, err.message);
-      return { ok: false, error: err.message };
-    }
-  }
-
   if (transporter) {
     try {
       const info = await transporter.sendMail({
@@ -254,9 +221,7 @@ export async function sendMail({ to, subject, text, html, attachments }) {
       return { ok: true, messageId: info.messageId };
     } catch (err) {
       console.error(`[mailer] SMTP send failed to ${cleanTo}:`, err.message);
-      if (!process.env.RESEND_API_KEY) {
-        return { ok: false, error: err.message };
-      }
+      return { ok: false, error: err.message };
     }
   }
 
