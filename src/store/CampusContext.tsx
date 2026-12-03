@@ -18,6 +18,9 @@ interface Toast {
 
 interface CampusContextValue {
   currentUser: User | null;
+  adminUnlocked: boolean;
+  unlockAdmin: (password: string) => Promise<boolean>;
+  lockAdmin: () => void;
   events: EventItem[];
   tickets: Ticket[];
   submissions: Submission[];
@@ -147,6 +150,7 @@ async function api<T>(path: string, opts: RequestInit = {}): Promise<T> {
 
 export function CampusProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [events, setEvents] = useState<EventItem[]>(SEED_EVENTS);
   const [tickets, setTickets] = useState<Ticket[]>(SEED_TICKETS);
   const [submissions, setSubmissions] = useState<Submission[]>(SEED_SUBMISSIONS);
@@ -236,6 +240,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       );
       localStorage.setItem(TOKEN_KEY, token);
       setCurrentUser(user);
+      setAdminUnlocked(true);
       await refreshBootstrap();
       notify(`Signed in as ${user.name} (${user.role})`);
       return user;
@@ -261,6 +266,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       if (data.submissions) setSubmissions(data.submissions);
       if (data.payments) setPayments(data.payments);
       if (data.user) {
+        setAdminUnlocked(true);
         notify(`Signed in as ${data.user.name} (${data.user.role})`);
       }
       return data.user;
@@ -316,6 +322,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       );
       localStorage.setItem(TOKEN_KEY, token);
       setCurrentUser(user);
+      setAdminUnlocked(true);
       await refreshBootstrap();
       notify(`Account created for ${user.name}`);
       return user;
@@ -362,12 +369,38 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const unlockAdmin = async (password: string) => {
+    if (!currentUser?.email) return false;
+    try {
+      const { user, token } = await api<{ user: User; token: string }>(
+        '/api/auth/login',
+        {
+          method: 'POST',
+          body: JSON.stringify({ email: currentUser.email, password }),
+        }
+      );
+      localStorage.setItem(TOKEN_KEY, token);
+      setCurrentUser(user);
+      setAdminUnlocked(true);
+      notify('Admin console unlocked');
+      return true;
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Incorrect password');
+      return false;
+    }
+  };
+
+  const lockAdmin = () => {
+    setAdminUnlocked(false);
+  };
+
   const logout = () => {
     if (localStorage.getItem(TOKEN_KEY)) {
       api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     }
     localStorage.removeItem(TOKEN_KEY);
     setCurrentUser(null);
+    setAdminUnlocked(false);
     setUsers([]);
     setTickets([]);
     setSubmissions([]);
@@ -867,6 +900,9 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     <CampusContext.Provider
       value={{
         currentUser,
+        adminUnlocked,
+        unlockAdmin,
+        lockAdmin,
         events,
         tickets,
         submissions,

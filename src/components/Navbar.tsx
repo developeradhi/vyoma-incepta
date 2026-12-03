@@ -51,6 +51,22 @@ export function Navbar({
 
   const links = [...publicLinks, ...roleLinks];
 
+  const profileRoute = !currentUser
+    ? '/login'
+    : currentUser.role === 'superadmin' || currentUser.role === 'admin'
+    ? '/admin'
+    : currentUser.role === 'organizer'
+    ? '/organizer'
+    : currentUser.role === 'treasurer'
+    ? '/payments'
+    : currentUser.role === 'judge'
+    ? '/judge'
+    : currentUser.role === 'supervisor'
+    ? '/supervisor'
+    : currentUser.role === 'volunteer'
+    ? '/scanner'
+    : '/account';
+
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-[#2A2229] bg-[#07070A]/95 backdrop-blur-md">
@@ -117,7 +133,7 @@ export function Navbar({
               Register
             </Link>
             <Link
-              to="/login"
+              to={profileRoute}
               className="rounded-full border border-[#2A2229] bg-[#101015] px-3.5 py-1.5 text-xs font-medium text-[#F4E9E4] transition-colors hover:border-[#E8C4B0]"
             >
               {currentUser ? currentUser.name.split(' ')[0] : 'Sign In'}
@@ -164,11 +180,15 @@ export function Navbar({
           Register
         </Link>
         <Link
-          to="/login"
+          to={profileRoute}
           className="flex flex-col items-center justify-center gap-0.5 border-x border-[#2A2229] py-2.5 text-[11px] font-semibold text-[#F4E9E4]"
         >
           <LogIn className="h-4 w-4" />
-          {currentUser ? 'Account' : 'Login'}
+          {currentUser
+            ? ['admin', 'superadmin'].includes(currentUser.role)
+              ? 'Admin'
+              : 'Account'
+            : 'Login'}
         </Link>
         <Link
           to="/tickets"

@@ -17,6 +17,7 @@ const TicketsAndSubmissionsPage = lazy(() => import('./pages/TicketsAndSubmissio
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })));
 const LiveLeaderboardPage = lazy(() => import('./pages/LiveLeaderboardPage').then((m) => ({ default: m.LiveLeaderboardPage })));
+const AccountPage = lazy(() => import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })));
 
 const OrganizerPage = lazy(() => import('./pages/OrganizerPage').then((m) => ({ default: m.OrganizerPage })));
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
@@ -103,6 +104,7 @@ function AppShell({
             <Route path="/tickets" element={<TicketsAndSubmissionsPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/account" element={<AccountPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/organizer" element={<ConsoleLayout><OrganizerPage /></ConsoleLayout>} />
             <Route path="/payments" element={<ConsoleLayout><PaymentsPage /></ConsoleLayout>} />
