@@ -295,11 +295,15 @@ function getTicketRecipients(ticket) {
 export async function sendOtpEmail(email, otp) {
   const safeOtp = escapeHtml(otp);
   const html = wrapOfficialLayout({
-    preheader: `Your INCEPTA verification code is ${otp}`,
-    eyebrow: 'EMAIL VERIFICATION • VYOMA & UniCS',
-    title: 'Confirm your email address',
-    subtitle: 'Enter this one-time code to continue your INCEPTA registration.',
+    preheader: `Welcome to INCEPTA — your verification code is ${otp}`,
+    eyebrow: 'WELCOME TO INCEPTA • VYOMA & UniCS',
+    title: 'Welcome to INCEPTA — Confirm your email',
+    subtitle:
+      'We are excited to have you join BIET Davangere’s flagship technical event. Enter this one-time code to complete your signup.',
     bodyHtml: `
+      <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#374151;">
+        Welcome aboard! Use the 6-digit verification code below to verify your email and get started with your INCEPTA registration.
+      </p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;">
         <tr>
           <td align="center" style="background-color:#FAF9F6;border:1px solid #E5E0D8;border-radius:10px;padding:18px;">
@@ -312,8 +316,8 @@ export async function sendOtpEmail(email, otp) {
   });
   return sendMail({
     to: email,
-    subject: `${otp} is your INCEPTA verification code`,
-    text: `Your INCEPTA verification code is: ${otp}\nThis code expires in 10 minutes.\n\n— Organized by VYOMA & UniCS Forum, BIET Davangere`,
+    subject: `Welcome to INCEPTA — ${otp} is your verification code`,
+    text: `Welcome to INCEPTA!\n\nYour verification code is: ${otp}\nThis code expires in 10 minutes.\n\n— Organized by VYOMA & UniCS Forum, BIET Davangere`,
     html,
     attachments: getLogoAttachments(),
   });
