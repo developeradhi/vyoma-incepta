@@ -1,0 +1,16 @@
+name: Keep Render Backend Awake
+
+on:
+  schedule:
+    # Runs every 10 minutes to keep the Render Free Tier warm
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render API
+        run: |
+          curl -fsS --max-time 25 "https://vyoma-incepta.onrender.com/api/config/upi" > /dev/null
+          echo "Pinged Render successfully at $(date -u)"
