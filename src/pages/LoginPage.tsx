@@ -14,6 +14,7 @@ export function LoginPage() {
   const [college, setCollege] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpVerified, setOtpVerified] = useState(false);
@@ -258,13 +259,22 @@ export function LoginPage() {
           <div>
             <label className="text-xs font-semibold text-[#E8C4B0]">Password</label>
             <input
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] placeholder:text-[#B89AA2] outline-none focus:border-[#E8C4B0]"
             />
+            <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-[#B89AA2] select-none">
+              <input
+                type="checkbox"
+                checked={showPassword}
+                onChange={(e) => setShowPassword(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-[#2A2229] bg-[#07070A] accent-[#E8C4B0]"
+              />
+              Show password
+            </label>
           </div>
 
           {formError && (

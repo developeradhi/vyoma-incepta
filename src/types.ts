@@ -22,6 +22,7 @@ export interface User {
   assignedEventId?: string;
   assignedRoom?: string;
   appointedBy?: string;
+  hasPassword?: boolean;
 }
 
 export interface Venue {

@@ -34,6 +34,7 @@ export function AdminPage() {
     events,
     fetchUsers,
     fetchPayments,
+    refreshBootstrap,
     approvePayment,
     rejectPayment,
     addUser,
@@ -55,6 +56,8 @@ export function AdminPage() {
 
   const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'participants' | 'content' | 'broadcast'>('payments');
   const [userSearch, setUserSearch] = useState('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isSyncingSheets, setIsSyncingSheets] = useState(false);
 
   // Payment management states
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
@@ -109,6 +112,82 @@ export function AdminPage() {
         u.role.toLowerCase().includes(q)
     );
   }, [users, userSearch]);
+
+  const assignedRoleUsers = useMemo(
+    () => filteredUsers.filter((u) => !['participant', 'student'].includes(u.role)),
+    [filteredUsers]
+  );
+
+  const selfRegisteredUsers = useMemo(
+    () => filteredUsers.filter((u) => ['participant', 'student'].includes(u.role)),
+    [filteredUsers]
+  );
+
+  const renderUserRow = (u: (typeof users)[number], isSelfRegistered = false) => {
+    const canModify =
+      u.id !== currentUser?.id &&
+      (u.role !== 'superadmin' || currentUser?.role === 'superadmin');
+    const canRemove =
+      u.id !== currentUser?.id &&
+      (!['admin', 'superadmin'].includes(u.role) || currentUser?.role === 'superadmin');
+
+    return (
+      <div
+        key={u.id}
+        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs hover:bg-[#07070A]/60"
+      >
+        <div className="flex items-center flex-wrap gap-2">
+          <span className="font-semibold text-[#F4E9E4]">{u.name}</span>
+          <span className="font-mono text-[11px] text-[#B89AA2]">{u.email}</span>
+          {isSelfRegistered && u.college && (
+            <span className="rounded-full border border-[#2A2229] bg-[#07070A] px-2 py-0.5 text-[10px] text-[#C8B2B9]">
+              {u.college}
+            </span>
+          )}
+          {u.assignedRoom && (
+            <span className="rounded-full border border-[#E8C4B0]/30 bg-[#07070A] px-2 py-0.5 font-mono text-[10px] text-[#F2D9A6]">
+              Room: {u.assignedRoom}
+            </span>
+          )}
+          {u.appointedBy && (
+            <span className="text-[10px] text-[#B89AA2] italic">
+              by {u.appointedBy}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          {canModify ? (
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] uppercase font-bold text-[#B89AA2]">Role:</span>
+              <select
+                value={u.role}
+                onChange={(e) => updateUserRole(u.id, e.target.value as UserRole)}
+                className="rounded border border-[#2A2229] bg-[#07070A] px-2.5 py-1 text-xs capitalize font-medium text-[#F4E9E4] focus:outline-none focus:border-[#E8C4B0]"
+              >
+                {allowedRoles.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <span className="rounded-full border border-[#2A2229] bg-[#07070A] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">
+              {u.role}
+            </span>
+          )}
+          {canRemove && (
+            <button
+              onClick={() => removeUser(u.id)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C98B9B] hover:underline ml-2"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Remove
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   if (!isAdminPlus) {
     return (
@@ -302,10 +381,23 @@ export function AdminPage() {
               </button>
               <button
                 type="button"
-                onClick={() => syncAllToSheets(mainEvent.id)}
-                className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-[#101015] px-3 py-2 text-xs font-semibold text-emerald-300 hover:border-emerald-400 transition-colors"
+                disabled={isSyncingSheets}
+                onClick={async () => {
+                  if (isSyncingSheets) return;
+                  setIsSyncingSheets(true);
+                  try {
+                    await Promise.all([
+                      syncAllToSheets(mainEvent.id),
+                      new Promise((r) => setTimeout(r, 350)),
+                    ]);
+                  } finally {
+                    setIsSyncingSheets(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-[#101015] px-3 py-2 text-xs font-semibold text-emerald-300 hover:border-emerald-400 transition-colors disabled:opacity-70"
               >
-                <RefreshCw className="h-3.5 w-3.5" /> Sync All to Sheets
+                <RefreshCw className={`h-3.5 w-3.5 ${isSyncingSheets ? 'animate-spin' : ''}`} />{' '}
+                {isSyncingSheets ? 'Syncing...' : 'Sync All to Sheets'}
               </button>
             </>
           )}
@@ -322,13 +414,26 @@ export function AdminPage() {
             <Download className="h-3.5 w-3.5 text-[#E8C4B0]" /> Export Audit CSV
           </button>
           <button
-            onClick={() => {
-              fetchPayments();
-              fetchUsers();
+            type="button"
+            disabled={isRefreshing}
+            onClick={async () => {
+              if (isRefreshing) return;
+              setIsRefreshing(true);
+              try {
+                await Promise.all([
+                  fetchPayments(),
+                  fetchUsers(),
+                  refreshBootstrap(),
+                  new Promise((r) => setTimeout(r, 350)),
+                ]);
+              } finally {
+                setIsRefreshing(false);
+              }
             }}
-            className="inline-flex items-center gap-1.5 rounded border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] transition-colors disabled:opacity-70"
           >
-            <RefreshCw className="h-3.5 w-3.5 text-[#F2D9A6]" /> Refresh Data
+            <RefreshCw className={`h-3.5 w-3.5 text-[#F2D9A6] ${isRefreshing ? 'animate-spin' : ''}`} />{' '}
+            {isRefreshing ? 'Refreshing...' : 'Refresh Data'}
           </button>
           <Link
             to="/organizer"
@@ -679,83 +784,60 @@ export function AdminPage() {
           </button>
         </form>
 
-        {/* Staff & Authority Table */}
+        {/* Search Bar across both account lists */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-[#B89AA2]">
+            Showing <span className="font-mono font-semibold text-[#E8C4B0]">{assignedRoleUsers.length}</span> assigned role accounts and{' '}
+            <span className="font-mono font-semibold text-[#E8C4B0]">{selfRegisteredUsers.length}</span> self-registered accounts
+          </div>
+          <input
+            type="search"
+            value={userSearch}
+            onChange={(e) => setUserSearch(e.target.value)}
+            placeholder="Filter both lists by name, email, or role..."
+            className="w-full max-w-xs rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+          />
+        </div>
+
+        {/* Assigned Roles & Authority Table */}
         <div className="overflow-hidden rounded-2xl border border-[#2A2229] bg-[#101015] text-[#F4E9E4] shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2A2229] bg-[#07070A] px-5 py-3">
             <span className="font-mono text-xs font-semibold uppercase text-[#E8C4B0]">
-              Staff &amp; Authority Accounts
+              Superadmin &amp; Authority Assigned Roles ({assignedRoleUsers.length})
             </span>
-            <input
-              type="search"
-              value={userSearch}
-              onChange={(e) => setUserSearch(e.target.value)}
-              placeholder="Filter by name, email, or role..."
-              className="w-full max-w-xs rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
-            />
+            <span className="text-[11px] text-[#B89AA2]">
+              Admin, Organizer, Treasurer, Judge, Supervisor &amp; Volunteer
+            </span>
           </div>
           <div className="divide-y divide-[#2A2229]">
-            {filteredUsers
-              .filter((u) => !['participant', 'student'].includes(u.role))
-              .map((u) => {
-                const canModify =
-                  u.id !== currentUser.id &&
-                  (u.role !== 'superadmin' || currentUser.role === 'superadmin');
-                const canRemove =
-                  u.id !== currentUser.id &&
-                  (!['admin', 'superadmin'].includes(u.role) ||
-                    currentUser.role === 'superadmin');
-                return (
-                  <div
-                    key={u.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs hover:bg-[#07070A]/60"
-                  >
-                    <div className="flex items-center flex-wrap gap-2">
-                      <span className="font-semibold text-[#F4E9E4]">{u.name}</span>
-                      <span className="font-mono text-[11px] text-[#B89AA2]">{u.email}</span>
-                      {u.assignedRoom && (
-                        <span className="rounded-full border border-[#E8C4B0]/30 bg-[#07070A] px-2 py-0.5 font-mono text-[10px] text-[#F2D9A6]">
-                          Room: {u.assignedRoom}
-                        </span>
-                      )}
-                      {u.appointedBy && (
-                        <span className="text-[10px] text-[#B89AA2] italic">
-                          by {u.appointedBy}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {canModify ? (
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] uppercase font-bold text-[#B89AA2]">Role:</span>
-                          <select
-                            value={u.role}
-                            onChange={(e) => updateUserRole(u.id, e.target.value as UserRole)}
-                            className="rounded border border-[#2A2229] bg-[#07070A] px-2.5 py-1 text-xs capitalize font-medium text-[#F4E9E4] focus:outline-none focus:border-[#E8C4B0]"
-                          >
-                            {allowedRoles.map((r) => (
-                              <option key={r} value={r}>
-                                {r}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      ) : (
-                        <span className="rounded-full border border-[#2A2229] bg-[#07070A] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">
-                          {u.role}
-                        </span>
-                      )}
-                      {canRemove && (
-                        <button
-                          onClick={() => removeUser(u.id)}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#C98B9B] hover:underline ml-2"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" /> Remove
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+            {assignedRoleUsers.length === 0 ? (
+              <div className="px-5 py-6 text-center text-xs text-[#B89AA2]">
+                No assigned role accounts match your filter.
+              </div>
+            ) : (
+              assignedRoleUsers.map((u) => renderUserRow(u, false))
+            )}
+          </div>
+        </div>
+
+        {/* Self-Registered Accounts Table */}
+        <div className="overflow-hidden rounded-2xl border border-[#2A2229] bg-[#101015] text-[#F4E9E4] shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2A2229] bg-[#07070A] px-5 py-3">
+            <span className="font-mono text-xs font-semibold uppercase text-[#F2D9A6]">
+              Self-Registered Accounts ({selfRegisteredUsers.length})
+            </span>
+            <span className="text-[11px] text-[#B89AA2]">
+              Participants &amp; students who signed up directly
+            </span>
+          </div>
+          <div className="divide-y divide-[#2A2229]">
+            {selfRegisteredUsers.length === 0 ? (
+              <div className="px-5 py-6 text-center text-xs text-[#B89AA2]">
+                No self-registered accounts match your filter.
+              </div>
+            ) : (
+              selfRegisteredUsers.map((u) => renderUserRow(u, true))
+            )}
           </div>
         </div>
       </section>

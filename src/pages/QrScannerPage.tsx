@@ -51,6 +51,7 @@ export function QrScannerPage() {
   const [verificationError, setVerificationError] = useState<string | null>(null);
   const [alreadyCheckedInInfo, setAlreadyCheckedInInfo] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isSyncingLive, setIsSyncingLive] = useState(false);
   const [presentMembers, setPresentMembers] = useState<string[]>([]);
 
   // Camera video and canvas refs
@@ -766,10 +767,24 @@ export function QrScannerPage() {
             Recent Check-Ins ({activeTickets.filter((t) => t.checkedIn).length})
           </div>
           <button
-            onClick={() => refreshBootstrap()}
-            className="inline-flex items-center gap-1 font-mono text-xs text-[#6B6861] hover:text-[#141413]"
+            type="button"
+            disabled={isSyncingLive}
+            onClick={async () => {
+              if (isSyncingLive) return;
+              setIsSyncingLive(true);
+              try {
+                await Promise.all([
+                  refreshBootstrap(),
+                  new Promise((r) => setTimeout(r, 350)),
+                ]);
+              } finally {
+                setIsSyncingLive(false);
+              }
+            }}
+            className="inline-flex items-center gap-1 font-mono text-xs text-[#6B6861] hover:text-[#141413] disabled:opacity-70"
           >
-            <RefreshCw className="h-3 w-3" /> Sync Live
+            <RefreshCw className={`h-3 w-3 ${isSyncingLive ? 'animate-spin' : ''}`} />{' '}
+            {isSyncingLive ? 'Syncing...' : 'Sync Live'}
           </button>
         </div>
 

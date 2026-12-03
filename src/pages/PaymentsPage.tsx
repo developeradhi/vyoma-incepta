@@ -33,6 +33,7 @@ export function PaymentsPage() {
   const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('Invalid or unverified UTR reference');
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
     if (!authorized) return;
@@ -121,10 +122,23 @@ export function PaymentsPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => fetchPayments()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2229] bg-[#101015] px-3.5 py-2 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0]"
+            disabled={isRefreshing}
+            onClick={async () => {
+              if (isRefreshing) return;
+              setIsRefreshing(true);
+              try {
+                await Promise.all([
+                  fetchPayments(),
+                  new Promise((r) => setTimeout(r, 350)),
+                ]);
+              } finally {
+                setIsRefreshing(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2229] bg-[#101015] px-3.5 py-2 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] disabled:opacity-70"
           >
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />{' '}
+            {isRefreshing ? 'Refreshing...' : 'Refresh'}
           </button>
           <button
             type="button"

@@ -6,7 +6,11 @@ import { useCampus } from '../store/CampusContext';
 export function AccountPage() {
   const { currentUser, logout, tickets, setAccountPassword, notify } = useCampus();
   const navigate = useNavigate();
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
   const [savingPw, setSavingPw] = useState(false);
 
   if (!currentUser) {
@@ -31,6 +35,7 @@ export function AccountPage() {
     );
   }
 
+  const requiresCurrentPassword = currentUser.hasPassword !== false;
   const myTicketCount = tickets.filter((t) => t.userId === currentUser.id).length;
   const initial = (currentUser.name || currentUser.email || 'U').trim().charAt(0).toUpperCase();
 
@@ -41,15 +46,38 @@ export function AccountPage() {
 
   const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.trim().length < 6) {
-      notify('Password must be at least 6 characters.');
+    setPwError(null);
+
+    if (requiresCurrentPassword && !currentPassword) {
+      setPwError('Please enter your current password.');
       return;
     }
+    if (newPassword.length < 8) {
+      setPwError('New password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError('New password and confirm password do not match.');
+      return;
+    }
+
     setSavingPw(true);
-    const ok = await setAccountPassword(newPassword.trim());
+    const ok = await setAccountPassword(
+      newPassword,
+      requiresCurrentPassword ? currentPassword : undefined
+    );
     setSavingPw(false);
-    if (ok) setNewPassword('');
+    if (ok) {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowPasswords(false);
+    } else {
+      notify('Could not update password. Check your current password.');
+    }
   };
+
+  const inputType = showPasswords ? 'text' : 'password';
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
@@ -131,32 +159,86 @@ export function AccountPage() {
         {/* Set / Update Password */}
         <form
           onSubmit={handleSavePassword}
-          className="border-t border-[#2A2229] bg-[#07070A]/60 px-6 py-4"
+          className="space-y-3 border-t border-[#2A2229] bg-[#07070A]/60 px-6 py-5"
         >
-          <label
-            htmlFor="account-new-password"
-            className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[#B89AA2]"
-          >
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[#B89AA2]">
             <KeyRound className="h-3.5 w-3.5 text-[#E8C4B0]" />
-            Set / Update Login Password
-          </label>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <input
-              id="account-new-password"
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="New password (min 6 characters)"
-              className="min-w-[200px] flex-1 rounded-xl border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
-            />
+            {requiresCurrentPassword ? 'Change Login Password' : 'Set Login Password'}
+          </div>
+
+          {requiresCurrentPassword && (
+            <div>
+              <label htmlFor="account-current-password" className="block text-[11px] text-[#B89AA2]">
+                Current Password
+              </label>
+              <input
+                id="account-current-password"
+                type={inputType}
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current password"
+                className="mt-1 w-full rounded-xl border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+              />
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="account-new-password" className="block text-[11px] text-[#B89AA2]">
+                New Password
+              </label>
+              <input
+                id="account-new-password"
+                type={inputType}
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Min 8 characters"
+                className="mt-1 w-full rounded-xl border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+              />
+            </div>
+            <div>
+              <label htmlFor="account-confirm-password" className="block text-[11px] text-[#B89AA2]">
+                Confirm New Password
+              </label>
+              <input
+                id="account-confirm-password"
+                type={inputType}
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                className="mt-1 w-full rounded-xl border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#B89AA2] select-none">
+              <input
+                type="checkbox"
+                checked={showPasswords}
+                onChange={(e) => setShowPasswords(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-[#2A2229] bg-[#101015] accent-[#E8C4B0]"
+              />
+              Show passwords
+            </label>
+
             <button
               type="submit"
-              disabled={savingPw || !newPassword.trim()}
+              disabled={savingPw}
               className="rounded-xl border border-[#E8C4B0]/50 bg-[#101015] px-4 py-2 text-xs font-semibold text-[#E8C4B0] transition-colors hover:bg-[#E8C4B0] hover:text-[#07070A] disabled:opacity-50"
             >
               {savingPw ? 'Saving...' : 'Save Password'}
             </button>
           </div>
+
+          {pwError && (
+            <p role="alert" className="text-xs font-medium text-rose-300">
+              {pwError}
+            </p>
+          )}
         </form>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#2A2229] bg-[#07070A] px-6 py-4">

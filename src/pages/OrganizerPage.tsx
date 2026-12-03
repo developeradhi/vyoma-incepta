@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Play, Pause, Square, Trash2, Save, CheckCircle, XCircle, Copy, Check, UserCheck, UserPlus, QrCode, Download, Gavel, Trophy, ExternalLink, Sliders } from 'lucide-react';
+import { Plus, Play, Pause, Square, Trash2, Save, CheckCircle, XCircle, Copy, Check, UserCheck, UserPlus, QrCode, Download, Gavel, Trophy, ExternalLink, Sliders, RefreshCw } from 'lucide-react';
 import { CAMPUS_VENUES, CATEGORY_THEME } from '../data/seed';
 import { useCampus } from '../store/CampusContext';
 import type { EventCategory } from '../types';
@@ -57,6 +57,7 @@ export function OrganizerPage() {
   const [staffRoom, setStaffRoom] = useState('');
   const [appointing, setAppointing] = useState(false);
   const [updatingRoundId, setUpdatingRoundId] = useState<string | null>(null);
+  const [isRefreshingPayments, setIsRefreshingPayments] = useState(false);
 
   useEffect(() => {
     if (authorized) {
@@ -745,10 +746,24 @@ export function OrganizerPage() {
                     Showing UPI payments submitted for <strong>{active.title}</strong>
                   </div>
                   <button
-                    onClick={() => fetchPayments()}
-                    className="text-xs font-semibold underline text-[#141413]"
+                    type="button"
+                    disabled={isRefreshingPayments}
+                    onClick={async () => {
+                      if (isRefreshingPayments) return;
+                      setIsRefreshingPayments(true);
+                      try {
+                        await Promise.all([
+                          fetchPayments(),
+                          new Promise((r) => setTimeout(r, 350)),
+                        ]);
+                      } finally {
+                        setIsRefreshingPayments(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold underline text-[#141413] disabled:opacity-60"
                   >
-                    Refresh Payments
+                    <RefreshCw className={`h-3.5 w-3.5 ${isRefreshingPayments ? 'animate-spin' : ''}`} />
+                    {isRefreshingPayments ? 'Refreshing...' : 'Refresh Payments'}
                   </button>
                 </div>
 

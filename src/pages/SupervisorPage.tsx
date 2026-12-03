@@ -166,7 +166,7 @@ export function SupervisorPage() {
       </div>
 
       {/* Hall Metric Counters */}
-      <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="mt-6 grid grid-cols-2 gap-4">
         <div className="rounded-2xl border border-[#E4E0D8] bg-white p-4 shadow-xs">
           <div className="flex items-center justify-between text-[#6B6861]">
             <span className="text-xs font-medium">Checked In</span>
@@ -188,32 +188,6 @@ export function SupervisorPage() {
             <span className="text-xs text-[#6B6861]">seats occupied</span>
           </div>
         </div>
-
-        {assignedEvent?.providesKit && (
-          <div className="rounded-2xl border border-[#E4E0D8] bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-[#6B6861]">
-              <span className="text-xs font-medium">Kits Handed</span>
-              <Gift className="h-4 w-4 text-indigo-600" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-serif text-2xl font-bold text-[#141413]">{stats.kits}</span>
-              <span className="text-xs text-[#6B6861]">distributed</span>
-            </div>
-          </div>
-        )}
-
-        {assignedEvent?.providesMeal && (
-          <div className="rounded-2xl border border-[#E4E0D8] bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-[#6B6861]">
-              <span className="text-xs font-medium">Meals Redeemed</span>
-              <Utensils className="h-4 w-4 text-rose-600" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-serif text-2xl font-bold text-[#141413]">{stats.food}</span>
-              <span className="text-xs text-[#6B6861]">coupons</span>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Hall Attendee Roster */}

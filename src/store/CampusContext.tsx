@@ -43,7 +43,7 @@ interface CampusContextValue {
     password: string,
     college: string
   ) => Promise<User | null>;
-  setAccountPassword: (password: string) => Promise<boolean>;
+  setAccountPassword: (password: string, currentPassword?: string) => Promise<boolean>;
   sendOtp: (email: string) => Promise<{ ok: boolean; devOtp?: string }>;
   verifyOtp: (email: string, otp: string) => Promise<boolean>;
   logout: () => void;
@@ -170,7 +170,7 @@ async function api<T>(path: string, opts: RequestInit = {}): Promise<T> {
     ...((opts.headers as Record<string, string>) || {}),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(path, { ...opts, headers });
+  const res = await fetch(path, { cache: 'no-store', ...opts, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data as T;
@@ -393,13 +393,18 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const setAccountPassword = async (password: string) => {
+  const setAccountPassword = async (password: string, currentPassword?: string) => {
     try {
-      await api('/api/auth/set-password', {
+      const res = await api<{ ok: boolean; user?: User }>('/api/auth/set-password', {
         method: 'POST',
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, ...(currentPassword ? { currentPassword } : {}) }),
       });
-      notify('Login password saved!');
+      if (res.user) {
+        setCurrentUser(res.user);
+      } else {
+        setCurrentUser((prev) => (prev ? { ...prev, hasPassword: true } : prev));
+      }
+      notify('Login password updated!');
       return true;
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to save password');
@@ -479,7 +484,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         method: 'POST',
         body: JSON.stringify({ ticketId, utrNumber }),
       });
-      setPayments((prev) => [payment, ...prev]);
+      setPayments((prev) => {
+        const next = [payment, ...prev];
+        snapshotRef.current.payments = JSON.stringify(next);
+        return next;
+      });
       notify('Payment reference submitted! Admin approval pending.');
       return payment;
     } catch (err) {
@@ -494,12 +503,18 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         method: 'PATCH',
         body: JSON.stringify({ action: 'approve' }),
       });
-      setPayments((prev) =>
-        prev.map((p) => (p.id === paymentId ? res.payment : p))
-      );
-      setTickets((prev) =>
-        prev.map((t) => (t.id === res.payment.ticketId ? { ...t, status: 'confirmed' } : t))
-      );
+      setPayments((prev) => {
+        const next = prev.map((p) => (p.id === paymentId ? res.payment : p));
+        snapshotRef.current.payments = JSON.stringify(next);
+        return next;
+      });
+      setTickets((prev) => {
+        const next = prev.map((t) =>
+          t.id === res.payment.ticketId ? { ...t, status: 'confirmed' as const } : t
+        );
+        snapshotRef.current.tickets = JSON.stringify(next);
+        return next;
+      });
       notify('Payment approved! Ticket pass confirmed.');
       return true;
     } catch (err) {
@@ -514,9 +529,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         method: 'PATCH',
         body: JSON.stringify({ action: 'reject', rejectionReason: reason }),
       });
-      setPayments((prev) =>
-        prev.map((p) => (p.id === paymentId ? res.payment : p))
-      );
+      setPayments((prev) => {
+        const next = prev.map((p) => (p.id === paymentId ? res.payment : p));
+        snapshotRef.current.payments = JSON.stringify(next);
+        return next;
+      });
       notify('Payment rejected.');
       return true;
     } catch (err) {

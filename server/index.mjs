@@ -552,8 +552,8 @@ function saveDb(db) {
 }
 
 function sanitizeUser(u) {
-  const { passwordHash: _, ...safe } = u;
-  return safe;
+  const { passwordHash, ...safe } = u;
+  return { ...safe, hasPassword: Boolean(passwordHash) };
 }
 
 const ALLOWED_EVENT_FIELDS = [
@@ -1399,14 +1399,19 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && p === '/api/auth/set-password') {
       if (!authUser) return send(res, 401, { error: 'Unauthorized' });
-      const { password } = await readJson(req);
-      if (String(password || '').length < 8) {
-        return send(res, 400, { error: 'Password must be at least 8 characters' });
+      const { currentPassword, password } = await readJson(req);
+      if (authUser.passwordHash) {
+        if (!currentPassword || !verifyPassword(String(currentPassword), authUser.passwordHash)) {
+          return send(res, 401, { error: 'Current password is incorrect' });
+        }
+      }
+      if (String(password || '').length < 8 || String(password || '').length > 128) {
+        return send(res, 400, { error: 'New password must be between 8 and 128 characters' });
       }
       authUser.passwordHash = hashPassword(String(password));
       saveDb(db);
       persistToSupabase('users', 'upsert', authUser);
-      return send(res, 200, { ok: true });
+      return send(res, 200, { ok: true, user: sanitizeUser(authUser) });
     }
 
     if (req.method === 'POST' && p === '/api/auth/logout') {
@@ -1431,7 +1436,7 @@ const server = http.createServer(async (req, res) => {
       let scopedTickets = [];
       let scopedSubmissions = [];
       let scopedPayments = [];
-      if (isStaffPlus) {
+      if (isStaffPlus || isPaymentApprover) {
         scopedTickets = db.tickets;
         scopedSubmissions = db.submissions;
         scopedPayments = isPaymentApprover ? db.payments || [] : [];

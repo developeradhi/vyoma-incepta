@@ -226,10 +226,10 @@ export function SchedulePage() {
           <button
             key={cat}
             onClick={() => setFilterCat(cat)}
-            className={`px-3 py-1.5 rounded-lg border font-medium transition-colors ${
+            className={`px-3.5 py-1.5 rounded-lg border font-medium transition-colors ${
               filterCat === cat
-                ? 'bg-[#D94E28] border-[#D94E28] text-white'
-                : 'bg-white border-[#E4E0D8] text-[#4A4843] hover:border-[#141413]'
+                ? 'bg-[#E8C4B0] border-[#E8C4B0] text-[#07070A] font-bold'
+                : 'bg-[#101015] border-[#2A2229] text-[#B89AA2] hover:border-[#E8C4B0]/50 hover:text-[#F4E9E4]'
             }`}
           >
             {cat}
@@ -238,60 +238,60 @@ export function SchedulePage() {
       </div>
 
       {/* Timeline List */}
-      <div className="relative border-l-2 border-[#E4E0D8] ml-4 md:ml-6 pl-6 md:pl-8 space-y-6">
+      <div className="relative border-l-2 border-[#2A2229] ml-4 md:ml-6 pl-6 md:pl-8 space-y-6">
         {filteredItems.map((item) => {
           const liveEvent = item.eventId ? events.find((e) => e.id === item.eventId) : null;
           return (
             <div key={item.id} className="relative group">
               {/* Dot */}
-              <div className="absolute -left-[31px] md:-left-[39px] top-1.5 w-4 h-4 rounded-full border-2 border-[#141413] bg-[#FAF8F5] group-hover:bg-[#D94E28] group-hover:border-[#D94E28] transition-colors" />
+              <div className="absolute -left-[31px] md:-left-[39px] top-1.5 w-4 h-4 rounded-full border-2 border-[#2A2229] bg-[#07070A] group-hover:bg-[#E8C4B0] group-hover:border-[#E8C4B0] transition-colors" />
 
               {/* Card */}
-              <div className="bg-white border border-[#E4E0D8] p-5 rounded-2xl shadow-xs hover:shadow-md transition-shadow">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#FAF8F5]">
-                  <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#D94E28]">
+              <div className="bg-[#101015] border border-[#2A2229] p-5 rounded-2xl hover:border-[#E8C4B0]/40 transition-colors">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#2A2229]/80">
+                  <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#E8C4B0]">
                     <Clock className="w-3.5 h-3.5" />
                     <span>{item.timeSlot}</span>
                   </div>
 
                   <div className="flex items-center gap-2">
                     {item.prize && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 px-2.5 py-0.5 rounded-full">
                         <Trophy className="w-3 h-3" /> {item.prize}
                       </span>
                     )}
-                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-[#FAF8F5] text-[#6B6861] border border-[#E4E0D8] rounded">
+                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-[#18151D] text-[#C8B2B9] border border-[#2A2229] rounded">
                       {item.category}
                     </span>
                   </div>
                 </div>
 
                 <div className="mt-3">
-                  <h3 className="text-lg font-serif font-bold text-[#141413] group-hover:text-[#D94E28] transition-colors">
+                  <h3 className="text-lg font-serif font-bold text-[#F4E9E4] group-hover:text-[#E8C4B0] transition-colors">
                     {item.title}
                   </h3>
-                  <p className="mt-1 text-xs text-[#4A4843] leading-relaxed">
+                  <p className="mt-1 text-xs text-[#B89AA2] leading-relaxed">
                     {item.description}
                   </p>
                 </div>
 
                 {/* Badges & Actions */}
-                <div className="mt-4 pt-3 border-t border-[#E4E0D8]/60 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="mt-4 pt-3 border-t border-[#2A2229]/70 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="inline-flex items-center gap-1 text-stone-600 font-medium">
-                      <MapPin className="w-3.5 h-3.5 text-[#D94E28]" />
+                    <span className="inline-flex items-center gap-1.5 text-[#C8B2B9] font-medium">
+                      <MapPin className="w-3.5 h-3.5 text-[#E8C4B0]" />
                       <span>{item.venue}</span>
                     </span>
 
                     {item.providesKit && (
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
-                        <Gift className="w-3 h-3 text-amber-600" /> Welcome Kit
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#F2D9A6] bg-[#F2D9A6]/10 border border-[#F2D9A6]/25 px-2 py-0.5 rounded">
+                        <Gift className="w-3 h-3 text-[#F2D9A6]" /> Welcome Kit
                       </span>
                     )}
 
                     {item.providesMeal && (
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">
-                        <Utensils className="w-3 h-3 text-rose-600" /> Meal Token
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-rose-300 bg-rose-500/10 border border-rose-500/25 px-2 py-0.5 rounded">
+                        <Utensils className="w-3 h-3 text-rose-300" /> Meal Token
                       </span>
                     )}
                   </div>
@@ -299,7 +299,7 @@ export function SchedulePage() {
                   {liveEvent && (
                     <Link
                       to={`/event/${liveEvent.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#D94E28] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#E8C4B0] hover:text-[#F2D9A6] hover:underline"
                     >
                       Event Details <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
