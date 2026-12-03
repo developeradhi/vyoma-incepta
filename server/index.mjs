@@ -1,0 +1,1954 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import { fileURLToPath } from 'node:url';
+import { isSupabaseConfigured, syncFromSupabase, persistToSupabase } from './supabase.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Load server/.env if present
+const envPath = path.join(__dirname, '.env');
+if (fs.existsSync(envPath)) {
+  const content = fs.readFileSync(envPath, 'utf8');
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const idx = trimmed.indexOf('=');
+    if (idx > 0) {
+      const key = trimmed.slice(0, idx).trim();
+      const val = trimmed.slice(idx + 1).trim();
+      if (!process.env[key]) process.env[key] = val;
+    }
+  }
+}
+
+const DB_PATH = path.join(__dirname, 'db.json');
+const PORT = Number(process.env.PORT || 3001);
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || 'http://localhost:5173';
+const TOKEN_TTL_SEC = 24 * 60 * 60;
+const TOKEN_SECRET = (() => {
+  if (process.env.BIET_SECRET) return process.env.BIET_SECRET;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('BIET_SECRET environment variable must be set in production');
+  }
+  const secretPath = path.join(__dirname, '.dev-secret');
+  if (fs.existsSync(secretPath)) {
+    const saved = fs.readFileSync(secretPath, 'utf8').trim();
+    if (saved.length >= 32) return saved;
+  }
+  const generated = crypto.randomBytes(32).toString('hex');
+  fs.writeFileSync(secretPath, generated, { mode: 0o600 });
+  console.warn('[auth] BIET_SECRET not set; using persisted dev secret in server/.dev-secret');
+  return generated;
+})();
+
+const revokedTokens = new Set();
+const rateLimitStore = new Map();
+const otpStore = new Map();
+
+function hashOtp(email, otp) {
+  return crypto
+    .createHmac('sha256', TOKEN_SECRET)
+    .update(`${email.toLowerCase()}:${otp}`)
+    .digest('hex');
+}
+
+function isRateLimited(key, maxAttempts, windowMs) {
+  const now = Date.now();
+  const hits = (rateLimitStore.get(key) || []).filter((ts) => now - ts < windowMs);
+  if (hits.length >= maxAttempts) {
+    rateLimitStore.set(key, hits);
+    return true;
+  }
+  hits.push(now);
+  rateLimitStore.set(key, hits);
+  return false;
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  const [salt, expected] = String(stored || '').split(':');
+  if (!salt || !expected) return false;
+  const actual = crypto.scryptSync(password, salt, 64);
+  const expectedBuf = Buffer.from(expected, 'hex');
+  if (actual.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(actual, expectedBuf);
+}
+
+function signToken(payload) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const fullPayload = {
+    ...payload,
+    jti: crypto.randomUUID(),
+    iat: nowSec,
+    exp: nowSec + TOKEN_TTL_SEC,
+  };
+  const data = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', TOKEN_SECRET)
+    .update(data)
+    .digest('base64url');
+  return `${data}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (!token) return null;
+  const [data, sig] = token.split('.');
+  if (!data || !sig) return null;
+  const expected = crypto
+    .createHmac('sha256', TOKEN_SECRET)
+    .update(data)
+    .digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (typeof parsed.exp !== 'number' || parsed.exp <= nowSec) return null;
+    if (parsed.jti && revokedTokens.has(parsed.jti)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function createSeedDb() {
+  return {
+    users: [],
+    events: [
+      {
+        id: 'evt-hackbiet',
+        title: 'INCEPTA',
+        tagline: 'Flagship Campus Innovation & Tech Event Conducted by Vyoma',
+        description:
+          'Build a working software or hardware prototype around Campus Sustainability, EdTech, or FinTech — conducted by Vyoma at BIET Davangere.',
+        category: 'Hackathon',
+        date: '12 Dec, 9:30 AM',
+        time: '9:30 AM onwards',
+        deadline: '10 Dec, 6:00 PM',
+        startIso: '2026-12-12T09:30:00+05:30',
+        prize: 'To Be Announced',
+        venueId: 'v-ilab',
+        venueName: 'BIET Workshop',
+        teamMin: 3,
+        teamMax: 4,
+        capacity: 500,
+        studentFee: 129,
+        outsiderFee: 0,
+        status: 'live',
+        accentColor: '#D94E28',
+        leaderboardPublished: false,
+        providesKit: true,
+        providesMeal: true,
+        mealType: 'Dinner, Midnight Coffee & Breakfast',
+        certificateEnabled: true,
+        rounds: [
+          {
+            id: 'r-hb-1',
+            title: 'Round 1: Idea & Architecture',
+            type: 'Pitch',
+            durationMinutes: 45,
+            status: 'ended',
+            description: 'Submit your problem statement and system architecture.',
+            maxScore: 50,
+          },
+          {
+            id: 'r-hb-2',
+            title: 'Round 2: 24h Build Sprint',
+            type: 'Coding',
+            durationMinutes: 1440,
+            status: 'live',
+            description: 'Push your code to GitHub and submit your live demo link.',
+            maxScore: 100,
+          },
+          {
+            id: 'r-hb-3',
+            title: 'Round 3: Jury Demo',
+            type: 'Presentation',
+            durationMinutes: 60,
+            status: 'upcoming',
+            description: '5-minute live demo in BIET Administrative Block.',
+            maxScore: 100,
+          },
+        ],
+        announcements: [
+          {
+            id: 'ann-1',
+            title: 'Round 2 Submissions Open',
+            message: 'Submit your GitHub repository URL before 10:00 AM tomorrow.',
+            createdAt: '15 mins ago',
+          },
+        ],
+        faqs: [
+          { q: 'Are outsiders allowed?', a: 'Yes, external college students can book an Outsider Ticket (₹250/team).' },
+          { q: 'Is food provided?', a: 'Dinner, midnight coffee, and breakfast are included at BIET Road Plaza.' },
+        ],
+      },
+      {
+        id: 'evt-neon-beats',
+        title: 'Utsav: Battle of Bands',
+        tagline: 'Live Acoustic & Electric Band Showdown',
+        description:
+          'College bands compete on the Central Courtyard stage. Open to all students and external visitors.',
+        category: 'Cultural',
+        date: '13 Dec, 6:00 PM',
+        time: '6:00 PM',
+        deadline: '11 Dec, 8:00 PM',
+        startIso: '2026-12-13T18:00:00+05:30',
+        prize: '₹30,000 Pool',
+        venueId: 'v-oat',
+        venueName: 'Central Courtyard',
+        teamMin: 2,
+        teamMax: 6,
+        capacity: 400,
+        studentFee: 0,
+        outsiderFee: 150,
+        status: 'open',
+        accentColor: '#7C3AED',
+        leaderboardPublished: false,
+        rounds: [
+          {
+            id: 'r-nb-1',
+            title: 'Main Stage Performance',
+            type: 'Performance',
+            durationMinutes: 120,
+            status: 'upcoming',
+            description: '8-minute live set per band.',
+            maxScore: 100,
+          },
+        ],
+        announcements: [
+          {
+            id: 'ann-2',
+            title: 'Soundcheck Schedule',
+            message: 'Bands report at Central Courtyard backstage by 4:00 PM for line check.',
+            createdAt: '1 hr ago',
+          },
+        ],
+        faqs: [{ q: 'Can outsiders attend as audience?', a: 'Yes! Book a spectator ticket from the event page.' }],
+      },
+      {
+        id: 'evt-cipher-hunt',
+        title: 'Campus Cipher Hunt',
+        tagline: 'Decode 8 QR & Logic Checkpoints Across BIET',
+        description:
+          'A fast-paced physical treasure hunt across campus buildings. First 3 teams to crack the final vault win.',
+        category: 'Quiz',
+        date: '14 Dec, 11:00 AM',
+        time: '11:00 AM',
+        deadline: '13 Dec, 5:00 PM',
+        startIso: '2026-12-14T11:00:00+05:30',
+        prize: '₹15,000 Pool',
+        venueId: 'v-lawn',
+        venueName: 'BIET Road Plaza',
+        teamMin: 2,
+        teamMax: 3,
+        capacity: 80,
+        studentFee: 0,
+        outsiderFee: 100,
+        status: 'open',
+        accentColor: '#0D9488',
+        leaderboardPublished: false,
+        rounds: [
+          {
+            id: 'r-ch-1',
+            title: 'Cipher Trail',
+            type: 'Treasure Hunt',
+            durationMinutes: 90,
+            status: 'upcoming',
+            description: 'Scan QR codes at 8 campus landmarks.',
+            maxScore: 100,
+          },
+        ],
+        announcements: [
+          {
+            id: 'ann-3',
+            title: 'Rulebook Updated',
+            message: 'Only one smartphone per team is permitted for scanning QR clues.',
+            createdAt: '2 hrs ago',
+          },
+        ],
+        faqs: [],
+      },
+      {
+        id: 'evt-valorant',
+        title: 'BIET Valorant Cup',
+        tagline: '5v5 LAN Esports Tournament',
+        description: 'Single-elimination bracket in BIET Block with live spectator stream.',
+        category: 'Gaming',
+        date: '15 Dec, 2:00 PM',
+        time: '2:00 PM',
+        deadline: '14 Dec, 9:00 PM',
+        startIso: '2026-12-15T14:00:00+05:30',
+        prize: '₹20,000 Pool',
+        venueId: 'v-cs3',
+        venueName: 'BIET Block',
+        teamMin: 5,
+        teamMax: 5,
+        capacity: 32,
+        studentFee: 50,
+        outsiderFee: 200,
+        status: 'open',
+        accentColor: '#B45309',
+        leaderboardPublished: false,
+        rounds: [
+          {
+            id: 'r-val-1',
+            title: 'Knockout Brackets',
+            type: 'LAN Match',
+            durationMinutes: 180,
+            status: 'upcoming',
+            description: 'Best of 1 until Finals.',
+            maxScore: 100,
+          },
+        ],
+        announcements: [],
+        faqs: [],
+      },
+      {
+        id: 'evt-groove-fest',
+        title: 'StepUp: Street & Classical Dance',
+        tagline: 'Solo & Crew Choreography Face-Off',
+        description:
+          'High-energy dance showcase spanning hip-hop, contemporary, and classical fusion under the main stage lights.',
+        category: 'Dance',
+        date: '14 Dec, 5:30 PM',
+        time: '5:30 PM',
+        deadline: '12 Dec, 7:00 PM',
+        startIso: '2026-12-14T17:30:00+05:30',
+        prize: '₹25,000 Pool',
+        venueId: 'v-oat',
+        venueName: 'Central Courtyard',
+        teamMin: 1,
+        teamMax: 8,
+        capacity: 200,
+        studentFee: 0,
+        outsiderFee: 150,
+        status: 'open',
+        accentColor: '#DB2777',
+        leaderboardPublished: false,
+        rounds: [
+          {
+            id: 'r-gf-1',
+            title: 'Stage Showcase',
+            type: 'Choreography',
+            durationMinutes: 90,
+            status: 'upcoming',
+            description: '4-minute performance slot.',
+            maxScore: 100,
+          },
+        ],
+        announcements: [],
+        faqs: [],
+      },
+      {
+        id: 'evt-ai-workshop',
+        title: 'Build Local AI Agents Workshop',
+        tagline: 'Hands-on 3-Hour Engineering Lab',
+        description:
+          'Learn tool-calling, structured outputs, and RAG pipelines with live coding in BIET Administrative Block.',
+        category: 'Workshop',
+        date: '13 Dec, 10:00 AM',
+        time: '10:00 AM',
+        deadline: '11 Dec, 6:00 PM',
+        startIso: '2026-12-13T10:00:00+05:30',
+        prize: 'Certificates',
+        venueId: 'v-audi',
+        venueName: 'BIET Administrative Block',
+        teamMin: 1,
+        teamMax: 1,
+        capacity: 180,
+        studentFee: 0,
+        outsiderFee: 100,
+        status: 'open',
+        accentColor: '#1D4ED8',
+        leaderboardPublished: false,
+        rounds: [
+          {
+            id: 'r-ws-1',
+            title: 'Hands-on Lab',
+            type: 'Workshop',
+            durationMinutes: 180,
+            status: 'upcoming',
+            description: 'Bring your laptop with Node.js or Python installed.',
+            maxScore: 100,
+          },
+        ],
+        announcements: [],
+        faqs: [],
+      },
+    ],
+    tickets: [
+      {
+        id: 'tkt-1',
+        code: 'BIET-26-4091',
+        eventId: 'evt-hackbiet',
+        eventTitle: 'INCEPTA',
+        userId: 'u-stu-1',
+        userName: 'Diya Patel',
+        userEmail: 'diya@biet.edu',
+        visitorType: 'student',
+        teamName: 'Pixel Pioneers',
+        members: ['Diya Patel', 'Rohan Verma'],
+        status: 'confirmed',
+        bookedAt: '2026-11-24',
+      },
+      {
+        id: 'tkt-2',
+        code: 'BIET-26-7824',
+        eventId: 'evt-valorant',
+        eventTitle: 'BIET Valorant Cup',
+        userId: 'u-stu-1',
+        userName: 'Diya Patel',
+        userEmail: 'diya@biet.edu',
+        visitorType: 'student',
+        teamName: 'Clutch Five',
+        members: ['Diya Patel', 'Aarav', 'Kabir', 'Sneha', 'Vikram'],
+        status: 'confirmed',
+        bookedAt: '2026-11-25',
+      },
+      {
+        id: 'tkt-3',
+        code: 'BIET-26-5510',
+        eventId: 'evt-neon-beats',
+        eventTitle: 'Utsav: Battle of Bands',
+        userId: 'u-out-1',
+        userName: 'Rohan Kulkarni',
+        userEmail: 'rohan@gmail.com',
+        visitorType: 'outsider',
+        teamName: 'Echo Strings',
+        members: ['Rohan Kulkarni', 'Meera', 'Siddharth'],
+        status: 'confirmed',
+        bookedAt: '2026-11-26',
+      },
+    ],
+    submissions: [
+      {
+        id: 'sub-1',
+        eventId: 'evt-hackbiet',
+        roundId: 'r-hb-1',
+        userId: 'u-stu-1',
+        userName: 'Diya Patel',
+        teamName: 'Pixel Pioneers',
+        content: 'https://github.com/pixel-pioneers/campus-energy-tracker',
+        score: 46,
+        qualified: true,
+        submittedAt: '10:15 AM',
+      },
+    ],
+    payments: [],
+  };
+}
+
+let memoryDb = null;
+
+function loadDb() {
+  if (memoryDb) return memoryDb;
+  if (!fs.existsSync(DB_PATH)) {
+    const seed = createSeedDb();
+    fs.writeFileSync(DB_PATH, JSON.stringify(seed, null, 2));
+    memoryDb = seed;
+    return memoryDb;
+  }
+  const data = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+  let needsSave = false;
+  if (!data.events || data.events.length === 0) {
+    data.events = createSeedDb().events;
+    needsSave = true;
+  }
+  if (!data.users || data.users.length === 0) {
+    data.users = createSeedDb().users;
+    needsSave = true;
+  }
+  if (!data.payments) {
+    data.payments = [];
+    needsSave = true;
+  }
+  if (needsSave) {
+    fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
+  }
+  memoryDb = data;
+  return memoryDb;
+}
+
+function saveDb(db) {
+  memoryDb = db;
+  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
+}
+
+function sanitizeUser(u) {
+  const { passwordHash: _, ...safe } = u;
+  return safe;
+}
+
+const ALLOWED_EVENT_FIELDS = [
+  'title',
+  'tagline',
+  'description',
+  'category',
+  'date',
+  'time',
+  'deadline',
+  'startIso',
+  'prize',
+  'venueId',
+  'venueName',
+  'teamMin',
+  'teamMax',
+  'capacity',
+  'studentFee',
+  'outsiderFee',
+  'status',
+  'accentColor',
+  'rounds',
+  'announcements',
+  'faqs',
+  'providesKit',
+  'providesMeal',
+  'mealType',
+  'certificateEnabled',
+  'aboutHeading',
+  'prizesTracks',
+  'organizersList',
+  'googleSheetsWebhook',
+];
+
+function pickEventFields(body) {
+  const clean = {};
+  if (!body || typeof body !== 'object') return clean;
+  for (const key of ALLOWED_EVENT_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined) {
+      clean[key] = body[key];
+    }
+  }
+  return clean;
+}
+
+function forwardToGoogleSheets(ev, payload) {
+  const sheetsHook = ev?.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL;
+  if (!sheetsHook || typeof sheetsHook !== 'string') return;
+  try {
+    const parsedUrl = new URL(sheetsHook.trim());
+    if (
+      parsedUrl.protocol === 'https:' &&
+      (parsedUrl.hostname === 'script.google.com' ||
+        parsedUrl.hostname === 'script.googleusercontent.com')
+    ) {
+      fetch(parsedUrl.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch((err) => console.warn('[sheets] webhook failed:', err.message));
+    }
+  } catch {
+    // ignore invalid webhook URL
+  }
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    let bytes = 0;
+    req.on('data', (chunk) => {
+      bytes += chunk.length;
+      if (bytes > 1024 * 1024) {
+        reject(new Error('Payload too large'));
+        req.destroy();
+        return;
+      }
+      body += chunk;
+    });
+    req.on('end', () => {
+      if (!body) return resolve({});
+      try {
+        resolve(JSON.parse(body));
+      } catch {
+        reject(new Error('Invalid JSON'));
+      }
+    });
+  });
+}
+
+function isAllowedOrigin(origin) {
+  if (!origin) return false;
+  if (origin === ALLOWED_ORIGIN) return true;
+  if (/^https?:\/\/[a-z0-9-]+\.(ngrok-free\.dev|ngrok\.app|ngrok\.io)$/i.test(origin)) return true;
+  return /^http:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}):5173$/.test(origin);
+}
+
+function send(res, status, data) {
+  const durationMs = res.reqStart ? (performance.now() - res.reqStart).toFixed(2) : '0.00';
+  res.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': res.reqOrigin || ALLOWED_ORIGIN,
+    Vary: 'Origin',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+    'X-Response-Time': `${durationMs}ms`,
+  });
+  res.end(JSON.stringify(data));
+}
+
+function redirect(res, location) {
+  res.writeHead(302, {
+    Location: location,
+    'Cache-Control': 'no-cache, no-store',
+  });
+  res.end();
+}
+
+function getBaseUrl(req) {
+  if (process.env.OAUTH_REDIRECT_BASE) {
+    return process.env.OAUTH_REDIRECT_BASE.replace(/\/+$/, '');
+  }
+  const proto = req.headers['x-forwarded-proto'] || (req.socket.encrypted ? 'https' : 'http');
+  const host = req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`;
+  return `${proto}://${host}`;
+}
+
+const oauthStateStore = new Map();
+
+function pruneOauthStates() {
+  const cutoff = Date.now() - 10 * 60 * 1000;
+  for (const [st, info] of oauthStateStore.entries()) {
+    if (info.createdAt < cutoff) oauthStateStore.delete(st);
+  }
+}
+
+function getSafeNextPath(raw) {
+  const val = String(raw || '').trim();
+  if (val === '/register') return '/register';
+  return '/login';
+}
+
+function handleOAuthSuccess(res, baseUrl, { email, name, provider, nextPath }) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const isBiet = cleanEmail.endsWith('@bietdvg.edu') || cleanEmail.endsWith('@biet.edu');
+  const db = loadDb();
+  let user = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
+  const nowIso = new Date().toISOString();
+
+  if (!user) {
+    user = {
+      id: `u-${Date.now()}`,
+      name: name || cleanEmail.split('@')[0],
+      email: cleanEmail,
+      college: isBiet ? 'BIET' : 'External Participant',
+      role: isBiet ? 'student' : 'participant',
+      authProvider: provider,
+      createdAt: nowIso,
+      lastLoginAt: nowIso,
+    };
+    db.users.push(user);
+    saveDb(db);
+    persistToSupabase('users', 'insert', user);
+  } else {
+    user.authProvider = provider;
+    user.lastLoginAt = nowIso;
+    saveDb(db);
+    persistToSupabase('users', 'upsert', user);
+  }
+
+  const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+  forwardToGoogleSheets(mainEv, {
+    type: 'oauth_login',
+    provider,
+    userId: user.id,
+    userName: user.name,
+    userEmail: user.email,
+    college: user.college,
+    role: user.role,
+    timestamp: nowIso,
+  });
+
+  const tok = signToken({ id: user.id, role: user.role });
+  const targetPath = getSafeNextPath(nextPath);
+  return redirect(res, `${baseUrl}${targetPath}?oauth_token=${encodeURIComponent(tok)}`);
+}
+
+const server = http.createServer(async (req, res) => {
+  res.reqStart = performance.now();
+  const origin = req.headers.origin;
+  res.reqOrigin = isAllowedOrigin(origin) ? origin : ALLOWED_ORIGIN;
+  if (req.method === 'OPTIONS') return send(res, 204, {});
+
+  const url = new URL(req.url || '/', `http://localhost:${PORT}`);
+  const p = url.pathname;
+  const db = loadDb();
+
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  const session = verifyToken(token);
+  const authUser = session ? db.users.find((u) => u.id === session.id) : null;
+
+  const isPaymentApprover =
+    authUser && ['treasurer', 'organizer', 'admin', 'superadmin'].includes(authUser.role);
+  const isOrganizerPlus =
+    authUser && ['organizer', 'admin', 'superadmin'].includes(authUser.role);
+  const isJudgePlus =
+    authUser && ['judge', 'organizer', 'admin', 'superadmin'].includes(authUser.role);
+  const isStaffPlus =
+    authUser && ['volunteer', 'supervisor', 'judge', 'organizer', 'admin', 'superadmin'].includes(authUser.role);
+  const isAdminPlus =
+    authUser && ['admin', 'superadmin'].includes(authUser.role);
+
+  const clientIp = req.socket?.remoteAddress || 'unknown';
+
+  try {
+    // --- Google OAuth ---
+    if (req.method === 'GET' && p === '/api/auth/oauth/google') {
+      const state = crypto.randomBytes(24).toString('hex');
+      pruneOauthStates();
+      oauthStateStore.set(state, {
+        provider: 'google',
+        nextPath: getSafeNextPath(url.searchParams.get('next')),
+        createdAt: Date.now(),
+      });
+      const baseUrl = getBaseUrl(req);
+      const redirectUri = `${baseUrl}/api/auth/oauth/google/callback`;
+      const params = new URLSearchParams({
+        client_id: process.env.GOOGLE_CLIENT_ID || '',
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope: 'openid email profile',
+        state,
+        prompt: 'select_account',
+        access_type: 'online',
+      });
+      return redirect(res, `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+    }
+
+    if (req.method === 'GET' && p === '/api/auth/oauth/google/callback') {
+      const code = url.searchParams.get('code');
+      const state = url.searchParams.get('state');
+      const errParam = url.searchParams.get('error');
+      const baseUrl = getBaseUrl(req);
+
+      if (errParam) {
+        return redirect(res, `${baseUrl}/login?oauth_error=${encodeURIComponent(errParam)}`);
+      }
+      const stateInfo = oauthStateStore.get(state);
+      if (!state || !stateInfo || stateInfo.provider !== 'google') {
+        return redirect(res, `${baseUrl}/login?oauth_error=Invalid+or+expired+OAuth+state`);
+      }
+      oauthStateStore.delete(state);
+
+      try {
+        const redirectUri = `${baseUrl}/api/auth/oauth/google/callback`;
+        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            code: String(code || ''),
+            client_id: process.env.GOOGLE_CLIENT_ID || '',
+            client_secret: process.env.GOOGLE_CLIENT_SECRET || '',
+            redirect_uri: redirectUri,
+            grant_type: 'authorization_code',
+          }),
+        });
+        const tokenData = await tokenRes.json();
+        if (!tokenRes.ok || !tokenData.access_token) {
+          return redirect(
+            res,
+            `${baseUrl}/login?oauth_error=${encodeURIComponent(
+              tokenData.error_description || 'Failed to exchange Google token'
+            )}`
+          );
+        }
+
+        const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+        });
+        const profile = await userRes.json();
+        if (!userRes.ok || !profile.email) {
+          return redirect(res, `${baseUrl}/login?oauth_error=Failed+to+fetch+Google+profile`);
+        }
+
+        return handleOAuthSuccess(res, baseUrl, {
+          email: profile.email,
+          name: profile.name || profile.given_name,
+          provider: 'google',
+          nextPath: stateInfo.nextPath,
+        });
+      } catch (err) {
+        return redirect(
+          res,
+          `${baseUrl}/login?oauth_error=${encodeURIComponent(
+            err instanceof Error ? err.message : 'Google authentication failed'
+          )}`
+        );
+      }
+    }
+
+    // --- GitHub OAuth ---
+    if (req.method === 'GET' && p === '/api/auth/oauth/github') {
+      const state = crypto.randomBytes(24).toString('hex');
+      pruneOauthStates();
+      oauthStateStore.set(state, {
+        provider: 'github',
+        nextPath: getSafeNextPath(url.searchParams.get('next')),
+        createdAt: Date.now(),
+      });
+      const baseUrl = getBaseUrl(req);
+      const redirectUri = `${baseUrl}/api/auth/oauth/github/callback`;
+      const params = new URLSearchParams({
+        client_id: process.env.GITHUB_CLIENT_ID || '',
+        redirect_uri: redirectUri,
+        scope: 'read:user user:email',
+        state,
+      });
+      return redirect(res, `https://github.com/login/oauth/authorize?${params.toString()}`);
+    }
+
+    if (req.method === 'GET' && p === '/api/auth/oauth/github/callback') {
+      const code = url.searchParams.get('code');
+      const state = url.searchParams.get('state');
+      const errParam = url.searchParams.get('error');
+      const baseUrl = getBaseUrl(req);
+
+      if (errParam) {
+        return redirect(res, `${baseUrl}/login?oauth_error=${encodeURIComponent(errParam)}`);
+      }
+      const stateInfo = oauthStateStore.get(state);
+      if (!state || !stateInfo || stateInfo.provider !== 'github') {
+        return redirect(res, `${baseUrl}/login?oauth_error=Invalid+or+expired+OAuth+state`);
+      }
+      oauthStateStore.delete(state);
+
+      try {
+        const redirectUri = `${baseUrl}/api/auth/oauth/github/callback`;
+        const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            client_id: process.env.GITHUB_CLIENT_ID || '',
+            client_secret: process.env.GITHUB_CLIENT_SECRET || '',
+            code: String(code || ''),
+            redirect_uri: redirectUri,
+          }),
+        });
+        const tokenData = await tokenRes.json();
+        if (!tokenRes.ok || !tokenData.access_token) {
+          return redirect(
+            res,
+            `${baseUrl}/login?oauth_error=${encodeURIComponent(
+              tokenData.error_description || 'Failed to exchange GitHub token'
+            )}`
+          );
+        }
+
+        const userRes = await fetch('https://api.github.com/user', {
+          headers: {
+            Authorization: `Bearer ${tokenData.access_token}`,
+            'User-Agent': 'BIET-Events-App',
+          },
+        });
+        const ghUser = await userRes.json();
+        let email = ghUser.email;
+
+        if (!email) {
+          const emailsRes = await fetch('https://api.github.com/user/emails', {
+            headers: {
+              Authorization: `Bearer ${tokenData.access_token}`,
+              'User-Agent': 'BIET-Events-App',
+            },
+          });
+          if (emailsRes.ok) {
+            const list = await emailsRes.json();
+            const primary =
+              list.find((e) => e.primary && e.verified) || list.find((e) => e.verified) || list[0];
+            if (primary) email = primary.email;
+          }
+        }
+
+        if (!email) {
+          return redirect(
+            res,
+            `${baseUrl}/login?oauth_error=No+verified+email+found+on+GitHub+account`
+          );
+        }
+
+        return handleOAuthSuccess(res, baseUrl, {
+          email,
+          name: ghUser.name || ghUser.login,
+          provider: 'github',
+          nextPath: stateInfo.nextPath,
+        });
+      } catch (err) {
+        return redirect(
+          res,
+          `${baseUrl}/login?oauth_error=${encodeURIComponent(
+            err instanceof Error ? err.message : 'GitHub authentication failed'
+          )}`
+        );
+      }
+    }
+
+    // --- LinkedIn OAuth ---
+    if (req.method === 'GET' && p === '/api/auth/oauth/linkedin') {
+      const state = crypto.randomBytes(24).toString('hex');
+      pruneOauthStates();
+      oauthStateStore.set(state, {
+        provider: 'linkedin',
+        nextPath: getSafeNextPath(url.searchParams.get('next')),
+        createdAt: Date.now(),
+      });
+      const baseUrl = getBaseUrl(req);
+      const redirectUri = `${baseUrl}/api/auth/oauth/linkedin/callback`;
+      const params = new URLSearchParams({
+        response_type: 'code',
+        client_id: process.env.LINKEDIN_CLIENT_ID || '',
+        redirect_uri: redirectUri,
+        state,
+        scope: 'openid profile email',
+      });
+      return redirect(res, `https://www.linkedin.com/oauth/v2/authorization?${params.toString()}`);
+    }
+
+    if (req.method === 'GET' && p === '/api/auth/oauth/linkedin/callback') {
+      const code = url.searchParams.get('code');
+      const state = url.searchParams.get('state');
+      const errParam = url.searchParams.get('error');
+      const baseUrl = getBaseUrl(req);
+
+      if (errParam) {
+        return redirect(res, `${baseUrl}/login?oauth_error=${encodeURIComponent(errParam)}`);
+      }
+      const stateInfo = oauthStateStore.get(state);
+      if (!state || !stateInfo || stateInfo.provider !== 'linkedin') {
+        return redirect(res, `${baseUrl}/login?oauth_error=Invalid+or+expired+OAuth+state`);
+      }
+      oauthStateStore.delete(state);
+
+      try {
+        const redirectUri = `${baseUrl}/api/auth/oauth/linkedin/callback`;
+        const tokenRes = await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            grant_type: 'authorization_code',
+            code: String(code || ''),
+            redirect_uri: redirectUri,
+            client_id: process.env.LINKEDIN_CLIENT_ID || '',
+            client_secret: process.env.LINKEDIN_CLIENT_SECRET || '',
+          }).toString(),
+        });
+        const tokenData = await tokenRes.json();
+        if (!tokenRes.ok || !tokenData.access_token) {
+          return redirect(
+            res,
+            `${baseUrl}/login?oauth_error=${encodeURIComponent(
+              tokenData.error_description || 'Failed to exchange LinkedIn token'
+            )}`
+          );
+        }
+
+        const userRes = await fetch('https://api.linkedin.com/v2/userinfo', {
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+        });
+        const liUser = await userRes.json();
+        if (!userRes.ok || !liUser.email) {
+          return redirect(res, `${baseUrl}/login?oauth_error=Failed+to+fetch+LinkedIn+profile`);
+        }
+
+        return handleOAuthSuccess(res, baseUrl, {
+          email: liUser.email,
+          name: liUser.name || `${liUser.given_name || ''} ${liUser.family_name || ''}`.trim(),
+          provider: 'linkedin',
+          nextPath: stateInfo.nextPath,
+        });
+      } catch (err) {
+        return redirect(
+          res,
+          `${baseUrl}/login?oauth_error=${encodeURIComponent(
+            err instanceof Error ? err.message : 'LinkedIn authentication failed'
+          )}`
+        );
+      }
+    }
+
+    // AUTH
+    if (req.method === 'POST' && p === '/api/auth/login') {
+      if (isRateLimited(`login:${clientIp}`, 5, 60_000)) {
+        return send(res, 429, { error: 'Too many login attempts. Please wait a minute.' });
+      }
+      const { email, password } = await readJson(req);
+      const user = db.users.find(
+        (u) => u.email.toLowerCase() === String(email || '').toLowerCase()
+      );
+      if (!user || !verifyPassword(String(password || ''), user.passwordHash)) {
+        return send(res, 401, { error: 'Invalid email or password' });
+      }
+      const tok = signToken({ id: user.id, role: user.role });
+      return send(res, 200, { user: sanitizeUser(user), token: tok });
+    }
+
+    if (req.method === 'POST' && p === '/api/auth/send-otp') {
+      if (isRateLimited(`otp:${clientIp}`, 5, 60_000)) {
+        return send(res, 429, { error: 'Too many OTP requests. Please wait a minute.' });
+      }
+      const { email } = await readJson(req);
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return send(res, 400, { error: 'Valid email address is required' });
+      }
+      const otp = crypto.randomInt(100000, 1000000).toString();
+      otpStore.set(cleanEmail, {
+        otpHash: hashOtp(cleanEmail, otp),
+        expiresAt: Date.now() + 10 * 60_000,
+        attempts: 0,
+        verified: false,
+        verifiedUntil: 0,
+      });
+
+      // Hook for real email delivery (e.g. Resend API) when configured
+      if (process.env.RESEND_API_KEY && process.env.EMAIL_FROM) {
+        await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: process.env.EMAIL_FROM,
+            to: [cleanEmail],
+            subject: 'Your INCEPTA Verification OTP',
+            text: `Your INCEPTA verification code is ${otp}. It expires in 10 minutes.`,
+          }),
+        });
+        return send(res, 200, { ok: true });
+      }
+
+      console.log(`[otp] ${cleanEmail} -> ${otp}`);
+      return send(res, 200, {
+        ok: true,
+        ...(process.env.NODE_ENV !== 'production' ? { devOtp: otp } : {}),
+      });
+    }
+
+    if (req.method === 'POST' && p === '/api/auth/verify-otp') {
+      if (isRateLimited(`otp-verify:${clientIp}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many verification attempts. Please wait.' });
+      }
+      const { email, otp } = await readJson(req);
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const rec = otpStore.get(cleanEmail);
+      if (!rec || Date.now() > rec.expiresAt) {
+        return send(res, 400, { error: 'OTP expired or not requested' });
+      }
+      if (rec.attempts >= 5) {
+        otpStore.delete(cleanEmail);
+        return send(res, 429, { error: 'Too many wrong OTP attempts. Request a new code.' });
+      }
+      const expected = Buffer.from(rec.otpHash, 'hex');
+      const actual = Buffer.from(hashOtp(cleanEmail, String(otp || '').trim()), 'hex');
+      if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+        rec.attempts += 1;
+        return send(res, 400, { error: 'Invalid OTP code' });
+      }
+      rec.verified = true;
+      rec.verifiedUntil = Date.now() + 15 * 60_000;
+      return send(res, 200, { ok: true, verified: true });
+    }
+
+    if (req.method === 'POST' && p === '/api/auth/signup') {
+      if (isRateLimited(`signup:${clientIp}`, 5, 60_000)) {
+        return send(res, 429, { error: 'Too many signup attempts. Please wait a minute.' });
+      }
+      const { name, email, password, college, otp } = await readJson(req);
+      if (!name || !email || !password) {
+        return send(res, 400, { error: 'Name, email, and password are required' });
+      }
+      if (String(password).length < 8) {
+        return send(res, 400, { error: 'Password must be at least 8 characters' });
+      }
+      const cleanEmail = String(email).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return send(res, 400, { error: 'Valid email address is required' });
+      }
+      if (db.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+        return send(res, 409, { error: 'Email already registered' });
+      }
+      const isBiet = cleanEmail.endsWith('@bietdvg.edu') || cleanEmail.endsWith('@biet.edu');
+      const newUser = {
+        id: `u-${Date.now()}`,
+        name: String(name).trim(),
+        email: cleanEmail,
+        college: String(college || 'Not specified').trim(),
+        role: isBiet ? 'student' : 'participant',
+        authProvider: 'email',
+        passwordHash: hashPassword(password),
+        createdAt: new Date().toISOString(),
+      };
+      db.users.push(newUser);
+      saveDb(db);
+      persistToSupabase('users', 'insert', newUser);
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      forwardToGoogleSheets(mainEv, {
+        type: 'account_signup',
+        provider: 'email',
+        userId: newUser.id,
+        userName: newUser.name,
+        userEmail: newUser.email,
+        college: newUser.college,
+        role: newUser.role,
+        timestamp: newUser.createdAt,
+      });
+      const tok = signToken({ id: newUser.id, role: newUser.role });
+      return send(res, 201, { user: sanitizeUser(newUser), token: tok });
+    }
+
+    if (req.method === 'POST' && p === '/api/auth/register-leader') {
+      if (isRateLimited(`reg-leader:${clientIp}`, 5, 60_000)) {
+        return send(res, 429, { error: 'Too many registration attempts. Please wait a minute.' });
+      }
+      const { name, email, password, college } = await readJson(req);
+      const cleanName = String(name || '').trim();
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return send(res, 400, { error: 'Valid leader name and email are required' });
+      }
+      if (String(password || '').length < 8) {
+        return send(res, 400, { error: 'Password must be at least 8 characters' });
+      }
+      if (db.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+        return send(res, 409, { error: 'An account with this email already exists. Please sign in first.' });
+      }
+      const newUser = {
+        id: `u-${Date.now()}`,
+        name: cleanName,
+        email: cleanEmail,
+        college: String(college || 'BIET Davangere').trim(),
+        role: 'student',
+        authProvider: 'email',
+        passwordHash: hashPassword(String(password)),
+        createdAt: new Date().toISOString(),
+      };
+      db.users.push(newUser);
+      saveDb(db);
+      persistToSupabase('users', 'insert', newUser);
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      forwardToGoogleSheets(mainEv, {
+        type: 'account_signup',
+        provider: 'registration',
+        userId: newUser.id,
+        userName: newUser.name,
+        userEmail: newUser.email,
+        college: newUser.college,
+        role: newUser.role,
+        timestamp: newUser.createdAt,
+      });
+      const tok = signToken({ id: newUser.id, role: newUser.role });
+      return send(res, 201, { user: sanitizeUser(newUser), token: tok });
+    }
+
+    if (req.method === 'POST' && p === '/api/auth/set-password') {
+      if (!authUser) return send(res, 401, { error: 'Unauthorized' });
+      const { password } = await readJson(req);
+      if (String(password || '').length < 8) {
+        return send(res, 400, { error: 'Password must be at least 8 characters' });
+      }
+      authUser.passwordHash = hashPassword(String(password));
+      saveDb(db);
+      persistToSupabase('users', 'upsert', authUser);
+      return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'POST' && p === '/api/auth/logout') {
+      if (session?.jti) {
+        revokedTokens.add(session.jti);
+      }
+      return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'GET' && p === '/api/auth/me') {
+      if (!authUser) return send(res, 401, { error: 'Unauthorized' });
+      return send(res, 200, { user: sanitizeUser(authUser) });
+    }
+
+    // BOOTSTRAP
+    if (req.method === 'GET' && p === '/api/bootstrap') {
+      let scopedTickets = [];
+      let scopedSubmissions = [];
+      let scopedPayments = [];
+      if (isStaffPlus) {
+        scopedTickets = db.tickets;
+        scopedSubmissions = db.submissions;
+        scopedPayments = db.payments || [];
+      } else if (authUser) {
+        scopedTickets = db.tickets.filter(
+          (t) =>
+            t.userId === authUser.id ||
+            (t.userEmail && t.userEmail.toLowerCase() === authUser.email.toLowerCase())
+        );
+        scopedSubmissions = db.submissions.filter((s) => s.userId === authUser.id);
+        scopedPayments = (db.payments || []).filter(
+          (pay) =>
+            pay.userId === authUser.id ||
+            (pay.userEmail && pay.userEmail.toLowerCase() === authUser.email.toLowerCase())
+        );
+      }
+      return send(res, 200, {
+        user: authUser ? sanitizeUser(authUser) : null,
+        events: db.events,
+        tickets: scopedTickets,
+        submissions: scopedSubmissions,
+        payments: scopedPayments,
+      });
+    }
+
+    // USER MANAGEMENT & VOLUNTEER APPOINTMENTS
+    if (req.method === 'GET' && p === '/api/users') {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer or Admin access required' });
+      return send(res, 200, { users: db.users.map(sanitizeUser) });
+    }
+
+    if (req.method === 'POST' && p === '/api/users') {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer or Admin access required' });
+      const { name, email, password, college, role, assignedEventId, assignedRoom } = await readJson(req);
+      if (!name || !email || !password || !role) {
+        return send(res, 400, { error: 'All fields are required' });
+      }
+      if (String(password).length < 6) {
+        return send(res, 400, { error: 'Password must be at least 6 characters' });
+      }
+      // If organizer, only allowed to appoint volunteer, supervisor, judge or student
+      if (['admin', 'superadmin', 'organizer'].includes(role) && !isAdminPlus) {
+        return send(res, 403, { error: 'Organizers can only appoint volunteers, room supervisors, or judges' });
+      }
+      if (['admin', 'superadmin'].includes(role) && authUser.role !== 'superadmin') {
+        return send(res, 403, { error: 'Only superadmin can create admins' });
+      }
+      if (db.users.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
+        return send(res, 409, { error: 'Email already exists' });
+      }
+      const created = {
+        id: `u-${Date.now()}`,
+        name,
+        email: email.trim().toLowerCase(),
+        college: college || 'BIET',
+        role,
+        assignedEventId: assignedEventId || null,
+        assignedRoom: assignedRoom || null,
+        appointedBy: authUser.name,
+        passwordHash: hashPassword(password),
+        createdAt: new Date().toISOString(),
+      };
+      db.users.push(created);
+      saveDb(db);
+      persistToSupabase('users', 'insert', created);
+      return send(res, 201, { user: sanitizeUser(created) });
+    }
+
+    if (req.method === 'PATCH' && p.startsWith('/api/users/')) {
+      if (!isAdminPlus) return send(res, 403, { error: 'Administrator access required to update user roles' });
+      const targetId = p.split('/').pop();
+      const target = db.users.find((u) => u.id === targetId);
+      if (!target) return send(res, 404, { error: 'User not found' });
+
+      if (target.role === 'superadmin' && authUser.role !== 'superadmin') {
+        return send(res, 403, { error: 'Only superadmin can modify superadmin accounts' });
+      }
+
+      const body = await readJson(req);
+      const allowedRoles = ['participant', 'student', 'volunteer', 'supervisor', 'judge', 'organizer', 'admin'];
+      if (authUser.role === 'superadmin') allowedRoles.push('superadmin');
+
+      if (body.role !== undefined) {
+        if (!allowedRoles.includes(body.role)) {
+          return send(res, 400, { error: `Invalid role. Allowed roles: ${allowedRoles.join(', ')}` });
+        }
+        if (['admin', 'superadmin'].includes(body.role) && authUser.role !== 'superadmin') {
+          return send(res, 403, { error: 'Only superadmin can grant admin privileges' });
+        }
+        target.role = body.role;
+      }
+
+      if (body.name && typeof body.name === 'string') target.name = body.name.trim();
+      if (body.college && typeof body.college === 'string') target.college = body.college.trim();
+      if (body.assignedEventId !== undefined) target.assignedEventId = body.assignedEventId || null;
+      if (body.assignedRoom !== undefined) target.assignedRoom = body.assignedRoom || null;
+      target.updatedAt = new Date().toISOString();
+      target.appointedBy = authUser.name;
+
+      saveDb(db);
+      persistToSupabase('users', 'upsert', target);
+      return send(res, 200, { user: sanitizeUser(target) });
+    }
+
+    if (req.method === 'DELETE' && p.startsWith('/api/users/')) {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer or Admin access required' });
+      const targetId = p.split('/').pop();
+      const target = db.users.find((u) => u.id === targetId);
+      if (!target) return send(res, 404, { error: 'User not found' });
+      if (target.id === authUser.id) {
+        return send(res, 400, { error: 'Cannot remove your own account' });
+      }
+      if (['organizer', 'admin', 'superadmin'].includes(target.role) && !isAdminPlus) {
+        return send(res, 403, { error: 'Only administrators can remove organizers or admins' });
+      }
+      if (['admin', 'superadmin'].includes(target.role) && authUser.role !== 'superadmin') {
+        return send(res, 403, { error: 'Only superadmin can remove admins' });
+      }
+      db.users = db.users.filter((u) => u.id !== targetId);
+      saveDb(db);
+      persistToSupabase('users', 'delete', null, targetId);
+      return send(res, 200, { ok: true });
+    }
+
+    // EVENTS (Organizer+)
+    if (req.method === 'POST' && p === '/api/events') {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      const body = await readJson(req);
+      const clean = pickEventFields(body);
+      if (!clean.title || typeof clean.title !== 'string') {
+        return send(res, 400, { error: 'Event title is required' });
+      }
+      const created = {
+        ...clean,
+        id: `evt-${Date.now()}`,
+        rounds: Array.isArray(clean.rounds) ? clean.rounds : [],
+        announcements: Array.isArray(clean.announcements) ? clean.announcements : [],
+        faqs: Array.isArray(clean.faqs) ? clean.faqs : [],
+        leaderboardPublished: false,
+      };
+      db.events.unshift(created);
+      saveDb(db);
+      persistToSupabase('events', 'insert', created);
+      return send(res, 201, { event: created });
+    }
+
+    if (req.method === 'PUT' && p.match(/^\/api\/events\/[^/]+$/)) {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      const id = p.split('/').pop();
+      const body = await readJson(req);
+      const clean = pickEventFields(body);
+      db.events = db.events.map((e) => (e.id === id ? { ...e, ...clean, id } : e));
+      saveDb(db);
+      const updated = db.events.find((e) => e.id === id);
+      if (updated) persistToSupabase('events', 'upsert', updated);
+      return send(res, 200, { event: updated });
+    }
+
+    if (req.method === 'DELETE' && p.match(/^\/api\/events\/[^/]+$/)) {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      const id = p.split('/').pop();
+      db.events = db.events.filter((e) => e.id !== id);
+      saveDb(db);
+      persistToSupabase('events', 'delete', null, id);
+      return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/rounds$/)) {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      const id = p.split('/')[3];
+      const round = await readJson(req);
+      const newRound = { ...round, id: `r-${Date.now()}`, status: 'upcoming' };
+      db.events = db.events.map((e) =>
+        e.id === id ? { ...e, rounds: [...e.rounds, newRound] } : e
+      );
+      saveDb(db);
+      const updated = db.events.find((e) => e.id === id);
+      if (updated) persistToSupabase('events', 'upsert', updated);
+      return send(res, 201, { round: newRound });
+    }
+
+    if (req.method === 'PATCH' && p.match(/^\/api\/events\/[^/]+\/rounds\/[^/]+$/)) {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      const parts = p.split('/');
+      const eventId = parts[3];
+      const roundId = parts[5];
+      const { status } = await readJson(req);
+      db.events = db.events.map((e) => {
+        if (e.id !== eventId) return e;
+        const rounds = e.rounds.map((r) => (r.id === roundId ? { ...r, status } : r));
+        return {
+          ...e,
+          status: rounds.some((r) => r.status === 'live') ? 'live' : e.status,
+          rounds,
+        };
+      });
+      saveDb(db);
+      const updated = db.events.find((e) => e.id === eventId);
+      if (updated) persistToSupabase('events', 'upsert', updated);
+      return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/announcements$/)) {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      const eventId = p.split('/')[3];
+      const { title, message } = await readJson(req);
+      const ann = { id: `ann-${Date.now()}`, title, message, createdAt: 'Just now' };
+      db.events = db.events.map((e) =>
+        e.id === eventId ? { ...e, announcements: [ann, ...e.announcements] } : e
+      );
+      saveDb(db);
+      const updated = db.events.find((e) => e.id === eventId);
+      if (updated) persistToSupabase('events', 'upsert', updated);
+      return send(res, 201, { announcement: ann });
+    }
+
+    if (req.method === 'PATCH' && p.match(/^\/api\/events\/[^/]+\/leaderboard$/)) {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      const eventId = p.split('/')[3];
+      db.events = db.events.map((e) =>
+        e.id === eventId ? { ...e, leaderboardPublished: !e.leaderboardPublished } : e
+      );
+      saveDb(db);
+      const updated = db.events.find((e) => e.id === eventId);
+      if (updated) persistToSupabase('events', 'upsert', updated);
+      return send(res, 200, { ok: true });
+    }
+
+    // TICKETS
+    if (req.method === 'POST' && p === '/api/tickets') {
+      if (isRateLimited(`tickets:${clientIp}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many ticket requests. Please wait a minute.' });
+      }
+      const { eventId, teamName, members, visitorType, guestName, guestEmail, leaderPhone, memberEmails, code: requestedCode } = await readJson(req);
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+      if (!authUser) {
+        return send(res, 401, {
+          error: 'Please sign in to book a pass.',
+        });
+      }
+      const cleanReqCode = String(requestedCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      const ticketCode =
+        cleanReqCode && cleanReqCode.length >= 5 && !db.tickets.some((t) => t.code === cleanReqCode)
+          ? cleanReqCode
+          : `INC-${Math.floor(1000 + Math.random() * 9000)}`;
+      const fee = (visitorType || 'student') === 'outsider' ? (ev.outsiderFee || 0) : (ev.studentFee || 0);
+      const ticket = {
+        id: `tkt-${Date.now()}`,
+        code: ticketCode,
+        eventId,
+        eventTitle: ev.title,
+        userId: authUser?.id ?? `guest-${Date.now()}`,
+        userName: guestName || authUser?.name || 'Guest',
+        userEmail: guestEmail || authUser?.email || 'guest@example.com',
+        leaderPhone: String(leaderPhone || '').trim(),
+        visitorType: visitorType || 'student',
+        teamName: teamName || guestName || authUser?.name || 'Solo',
+        members: members?.length ? members : [guestName || authUser?.name || 'Guest'],
+        memberEmails: Array.isArray(memberEmails) ? memberEmails : [],
+        status: fee > 0 ? 'pending' : 'confirmed',
+        bookedAt: new Date().toISOString().slice(0, 10),
+      };
+      db.tickets.unshift(ticket);
+      saveDb(db);
+      persistToSupabase('tickets', 'insert', ticket);
+
+      forwardToGoogleSheets(ev, {
+        type: 'registration',
+        code: ticket.code,
+        eventTitle: ticket.eventTitle,
+        teamName: ticket.teamName,
+        userName: ticket.userName,
+        userEmail: ticket.userEmail,
+        leaderPhone: ticket.leaderPhone,
+        membersText: Array.isArray(ticket.members) ? ticket.members.join(', ') : '',
+        memberEmailsText: Array.isArray(ticket.memberEmails) ? ticket.memberEmails.join(', ') : '',
+        status: ticket.status,
+        day1CheckedIn: 'NO',
+        day2CheckedIn: 'NO',
+        day3CheckedIn: 'NO',
+        assignedRoom: ticket.assignedRoom || '',
+        seatNumber: ticket.seatNumber || '',
+        bookedAt: ticket.bookedAt,
+      });
+
+      return send(res, 201, { ticket });
+    }
+
+    if (req.method === 'PATCH' && p.match(/^\/api\/tickets\/[^/]+$/)) {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      const id = p.split('/').pop();
+      const { status } = await readJson(req);
+      db.tickets = db.tickets.map((t) => (t.id === id ? { ...t, status } : t));
+      saveDb(db);
+      const updatedTkt = db.tickets.find((t) => t.id === id);
+      if (updatedTkt) persistToSupabase('tickets', 'upsert', updatedTkt);
+      return send(res, 200, { ok: true });
+    }
+
+    // TICKET QR VERIFY
+    if (req.method === 'POST' && p === '/api/tickets/verify') {
+      if (!isStaffPlus) return send(res, 403, { error: 'Staff access required for ticket verification' });
+      const { code } = await readJson(req);
+      const cleanCode = String(code || '').trim();
+      let ticket = db.tickets.find((t) => t.code.toUpperCase() === cleanCode.toUpperCase() || t.id === cleanCode);
+
+      if (!ticket && cleanCode.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(cleanCode);
+          if (parsed.code) {
+            ticket = db.tickets.find((t) => t.code.toUpperCase() === parsed.code.toUpperCase() || t.id === parsed.code);
+          }
+        } catch {}
+      }
+
+      if (!ticket) {
+        return send(res, 404, { error: 'Invalid QR Code: Ticket not found in BIET registry.' });
+      }
+
+      const ev = db.events.find((e) => e.id === ticket.eventId);
+      return send(res, 200, {
+        valid: ticket.status === 'confirmed',
+        ticket,
+        event: ev,
+      });
+    }
+
+    // TICKET CHECK-IN (ADMIT)
+    if (req.method === 'POST' && p === '/api/tickets/check-in') {
+      if (!isStaffPlus) return send(res, 403, { error: 'Staff access required to admit attendees' });
+      const { code, ticketId, kitCollected, foodRedeemed, day, presentMembers } = await readJson(req);
+      const cleanCode = String(code || ticketId || '').trim();
+      const checkDay = day === 2 || day === 3 ? day : 1;
+      const dayKey = `day${checkDay}CheckedIn`;
+      const dayAtKey = `day${checkDay}CheckedInAt`;
+      const dayByKey = `day${checkDay}CheckedInBy`;
+
+      let ticket = db.tickets.find((t) => t.code.toUpperCase() === cleanCode.toUpperCase() || t.id === cleanCode);
+      if (!ticket && cleanCode.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(cleanCode);
+          if (parsed.code) {
+            ticket = db.tickets.find((t) => t.code.toUpperCase() === parsed.code.toUpperCase() || t.id === parsed.code);
+          }
+        } catch {}
+      }
+
+      if (!ticket) {
+        return send(res, 404, { error: 'Ticket not found.' });
+      }
+
+      if (ticket.status !== 'confirmed') {
+        return send(res, 400, {
+          error: `Cannot check in: Ticket registration is ${ticket.status.toUpperCase()} (Payment not approved).`,
+          ticket,
+        });
+      }
+
+      if (ticket[dayKey]) {
+        return send(res, 409, {
+          error: `ALREADY CHECKED IN FOR DAY ${checkDay} at ${new Date(ticket[dayAtKey]).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} by ${ticket[dayByKey] || 'Staff'}!`,
+          alreadyCheckedIn: true,
+          ticket,
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      const teamMembers = Array.isArray(ticket.members) ? ticket.members : [];
+      const cleanPresent = Array.isArray(presentMembers)
+        ? presentMembers.map((m) => String(m).trim()).filter((m) => m && teamMembers.includes(m))
+        : teamMembers;
+      ticket[dayKey] = true;
+      ticket[dayAtKey] = nowIso;
+      ticket[dayByKey] = authUser.name;
+      ticket[`day${checkDay}PresentMembers`] = cleanPresent;
+      ticket.presentMembers = cleanPresent;
+      ticket.checkedIn = true;
+      ticket.checkedInAt = nowIso;
+      ticket.checkedInBy = authUser.name;
+      if (kitCollected !== undefined) {
+        ticket.kitCollected = Boolean(kitCollected);
+        ticket.kitCollectedAt = ticket.kitCollected ? new Date().toISOString() : null;
+      }
+      if (foodRedeemed !== undefined) {
+        ticket.foodRedeemed = Boolean(foodRedeemed);
+        ticket.foodRedeemedAt = ticket.foodRedeemed ? new Date().toISOString() : null;
+      }
+      saveDb(db);
+      persistToSupabase('tickets', 'upsert', ticket);
+
+      const ev = db.events.find((e) => e.id === ticket.eventId);
+      forwardToGoogleSheets(ev, {
+        type: 'attendance',
+        day: checkDay,
+        code: ticket.code,
+        eventTitle: ticket.eventTitle,
+        teamName: ticket.teamName,
+        userName: ticket.userName,
+        presentMembersText: cleanPresent.join(', '),
+        presentCount: `${cleanPresent.length}/${teamMembers.length}`,
+        assignedRoom: ticket.assignedRoom || '',
+        seatNumber: ticket.seatNumber || '',
+        status: 'CHECKED IN',
+        checkedInAt: nowIso,
+        checkedInBy: authUser.name,
+      });
+
+      return send(res, 200, {
+        ok: true,
+        message: `Day ${checkDay} check-in complete! Welcome ${ticket.teamName}.`,
+        ticket,
+        event: ev,
+      });
+    }
+
+    // TICKET PERKS (KIT / FOOD REDEMPTION)
+    if (req.method === 'POST' && p === '/api/tickets/perks') {
+      if (!isStaffPlus) return send(res, 403, { error: 'Staff access required' });
+      const { ticketId, perk, value } = await readJson(req);
+      const ticket = db.tickets.find((t) => t.id === ticketId || t.code === ticketId);
+      if (!ticket) return send(res, 404, { error: 'Ticket not found' });
+      if (perk === 'kit') {
+        ticket.kitCollected = value !== undefined ? Boolean(value) : !ticket.kitCollected;
+        ticket.kitCollectedAt = ticket.kitCollected ? new Date().toISOString() : null;
+      } else if (perk === 'food') {
+        ticket.foodRedeemed = value !== undefined ? Boolean(value) : !ticket.foodRedeemed;
+        ticket.foodRedeemedAt = ticket.foodRedeemed ? new Date().toISOString() : null;
+      }
+      saveDb(db);
+      persistToSupabase('tickets', 'upsert', ticket);
+      return send(res, 200, { ok: true, ticket });
+    }
+
+    // TICKET SEAT / ROOM ALLOCATION (SUPERVISOR / ORGANIZER)
+    if (req.method === 'PATCH' && p.match(/^\/api\/tickets\/[^/]+\/seat$/)) {
+      if (!isStaffPlus) return send(res, 403, { error: 'Staff access required' });
+      const id = p.split('/')[3];
+      const { assignedRoom, seatNumber } = await readJson(req);
+      const ticket = db.tickets.find((t) => t.id === id || t.code === id);
+      if (!ticket) return send(res, 404, { error: 'Ticket not found' });
+      if (assignedRoom !== undefined) ticket.assignedRoom = assignedRoom;
+      if (seatNumber !== undefined) ticket.seatNumber = seatNumber;
+      saveDb(db);
+      persistToSupabase('tickets', 'upsert', ticket);
+      return send(res, 200, { ok: true, ticket });
+    }
+
+    // SUBMISSIONS
+    if (req.method === 'POST' && p === '/api/submissions') {
+      if (!authUser) return send(res, 401, { error: 'Sign in required' });
+      const { eventId, roundId, content } = await readJson(req);
+      const myTicket = db.tickets.find(
+        (t) => t.eventId === eventId && t.userId === authUser.id
+      );
+      const sub = {
+        id: `sub-${Date.now()}`,
+        eventId,
+        roundId,
+        userId: authUser.id,
+        userName: authUser.name,
+        teamName: myTicket?.teamName ?? authUser.name,
+        content,
+        submittedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+      db.submissions.unshift(sub);
+      saveDb(db);
+      persistToSupabase('submissions', 'insert', sub);
+      return send(res, 201, { submission: sub });
+    }
+
+    if (req.method === 'POST' && p === '/api/submissions/grade-team') {
+      if (!isJudgePlus) return send(res, 403, { error: 'Judge or Organizer access required to evaluate teams' });
+      const { eventId, roundId, userId, userName, teamName, score, qualified, rubric, feedback } = await readJson(req);
+      if (!eventId || !teamName) {
+        return send(res, 400, { error: 'eventId and teamName are required' });
+      }
+      const ev = db.events.find((e) => e.id === eventId);
+      const nowIso = new Date().toISOString();
+      let sub = db.submissions.find(
+        (s) =>
+          s.eventId === eventId &&
+          ((userId && s.userId === userId) || s.teamName.toLowerCase() === String(teamName).toLowerCase())
+      );
+      if (sub) {
+        sub = {
+          ...sub,
+          score,
+          qualified: Boolean(qualified),
+          rubric: rubric || sub.rubric || {},
+          feedback: feedback !== undefined ? feedback : sub.feedback || '',
+          evaluatedBy: authUser.name,
+          evaluatedAt: nowIso,
+        };
+        db.submissions = db.submissions.map((s) => (s.id === sub.id ? sub : s));
+      } else {
+        sub = {
+          id: `sub-${Date.now()}`,
+          eventId,
+          roundId: roundId || ev?.rounds?.[0]?.id || 'r-eval',
+          userId: userId || `team-${Date.now()}`,
+          userName: userName || teamName,
+          teamName,
+          content: 'Direct Jury Evaluation',
+          score,
+          qualified: Boolean(qualified),
+          rubric: rubric || {},
+          feedback: feedback || '',
+          evaluatedBy: authUser.name,
+          evaluatedAt: nowIso,
+          submittedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        };
+        db.submissions.unshift(sub);
+      }
+      saveDb(db);
+      persistToSupabase('submissions', 'upsert', sub);
+      forwardToGoogleSheets(ev, {
+        type: 'jury_score',
+        eventTitle: ev?.title || eventId,
+        teamName: sub.teamName,
+        userName: sub.userName,
+        score: sub.score,
+        qualified: sub.qualified ? 'YES' : 'NO',
+        innovation: sub.rubric?.innovation ?? '',
+        technical: sub.rubric?.technical ?? '',
+        design: sub.rubric?.design ?? '',
+        presentation: sub.rubric?.presentation ?? '',
+        feedback: sub.feedback || '',
+        evaluatedBy: authUser.name,
+        evaluatedAt: nowIso,
+      });
+      return send(res, 200, { ok: true, submission: sub });
+    }
+
+    if (req.method === 'PATCH' && p.startsWith('/api/submissions/')) {
+      if (!isJudgePlus) return send(res, 403, { error: 'Judge or Organizer access required to evaluate submissions' });
+      const id = p.split('/').pop();
+      const { score, qualified, rubric, feedback } = await readJson(req);
+      db.submissions = db.submissions.map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              score: score !== undefined ? score : s.score,
+              qualified: qualified !== undefined ? qualified : s.qualified,
+              rubric: rubric !== undefined ? rubric : s.rubric,
+              feedback: feedback !== undefined ? feedback : s.feedback,
+              evaluatedBy: authUser.name,
+              evaluatedAt: new Date().toISOString(),
+            }
+          : s
+      );
+      saveDb(db);
+      const updatedSub = db.submissions.find((s) => s.id === id);
+      if (updatedSub) persistToSupabase('submissions', 'upsert', updatedSub);
+      return send(res, 200, { ok: true, submission: updatedSub });
+    }
+
+    // UPI CONFIG
+    if (req.method === 'GET' && p === '/api/config/upi') {
+      return send(res, 200, {
+        upiId: process.env.BIET_UPI_ID || 'adityagobbur@ptaxis',
+        upiName: process.env.BIET_UPI_NAME || 'INCEPTA',
+      });
+    }
+
+    // PAYMENTS
+    if (req.method === 'POST' && p === '/api/payments') {
+      if (!authUser) return send(res, 401, { error: 'Authentication required' });
+      if (isRateLimited(`payment:${clientIp}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many payment submissions. Please wait a minute.' });
+      }
+      const { ticketId, utrNumber } = await readJson(req);
+      const cleanUtr = String(utrNumber || '').trim();
+      if (!ticketId || !cleanUtr) {
+        return send(res, 400, { error: 'Ticket ID and UTR / Reference number are required' });
+      }
+      if (cleanUtr.length < 6 || cleanUtr.length > 50) {
+        return send(res, 400, { error: 'Invalid UTR / Transaction ID (must be between 6 and 50 characters)' });
+      }
+
+      const ticket = db.tickets.find((t) => t.id === ticketId);
+      if (!ticket) return send(res, 404, { error: 'Ticket not found' });
+      if (
+        ticket.userId !== authUser.id &&
+        (!ticket.userEmail || ticket.userEmail.toLowerCase() !== authUser.email.toLowerCase())
+      ) {
+        return send(res, 403, { error: 'You do not own this ticket' });
+      }
+
+      const ev = db.events.find((e) => e.id === ticket.eventId);
+      const fee = ticket.visitorType === 'outsider' ? (ev?.outsiderFee || 0) : (ev?.studentFee || 0);
+      if (fee <= 0) {
+        return send(res, 400, { error: 'This ticket does not require payment' });
+      }
+
+      const existing = (db.payments || []).find(
+        (pay) => pay.ticketId === ticketId && (pay.status === 'pending' || pay.status === 'approved')
+      );
+      if (existing) {
+        return send(res, 409, {
+          error:
+            existing.status === 'approved'
+              ? 'Payment for this ticket has already been approved'
+              : 'A payment verification request is already pending approval for this ticket',
+        });
+      }
+
+      const payment = {
+        id: `pay-${Date.now()}`,
+        ticketId: ticket.id,
+        eventId: ticket.eventId,
+        eventTitle: ticket.eventTitle,
+        userId: authUser.id,
+        userName: authUser.name,
+        userEmail: authUser.email,
+        teamName: ticket.teamName,
+        amount: fee,
+        utrNumber: cleanUtr,
+        status: 'pending',
+        submittedAt: new Date().toISOString(),
+      };
+
+      if (!db.payments) db.payments = [];
+      db.payments.unshift(payment);
+      saveDb(db);
+      persistToSupabase('payments', 'insert', payment);
+      forwardToGoogleSheets(ev, {
+        type: 'payment',
+        paymentId: payment.id,
+        ticketId: payment.ticketId,
+        code: ticket.code,
+        eventTitle: payment.eventTitle,
+        teamName: payment.teamName,
+        userName: payment.userName,
+        userEmail: payment.userEmail,
+        amount: payment.amount,
+        utrNumber: payment.utrNumber,
+        status: payment.status,
+        submittedAt: payment.submittedAt,
+      });
+      return send(res, 201, { payment });
+    }
+
+    if (req.method === 'GET' && p === '/api/payments') {
+      if (!isPaymentApprover) return send(res, 403, { error: 'Payment Approver, Organizer, or Admin access required' });
+      return send(res, 200, { payments: db.payments || [] });
+    }
+
+    if (req.method === 'PATCH' && p.startsWith('/api/payments/')) {
+      if (!isPaymentApprover) return send(res, 403, { error: 'Payment Approver, Organizer, or Admin access required' });
+      const id = p.split('/').pop();
+      const { action, rejectionReason } = await readJson(req);
+      const payment = (db.payments || []).find((pay) => pay.id === id);
+      if (!payment) return send(res, 404, { error: 'Payment not found' });
+
+      if (action === 'approve') {
+        payment.status = 'approved';
+        payment.reviewedAt = new Date().toISOString();
+        payment.reviewedBy = authUser.name;
+        delete payment.rejectionReason;
+
+        // Auto-confirm the corresponding ticket
+        const tkt = db.tickets.find((t) => t.id === payment.ticketId);
+        if (tkt) {
+          tkt.status = 'confirmed';
+          persistToSupabase('tickets', 'upsert', tkt);
+        }
+        saveDb(db);
+        persistToSupabase('payments', 'upsert', payment);
+        const ev = db.events.find((e) => e.id === payment.eventId);
+        forwardToGoogleSheets(ev, {
+          type: 'payment_review',
+          paymentId: payment.id,
+          code: tkt?.code || '',
+          eventTitle: payment.eventTitle,
+          teamName: payment.teamName,
+          userName: payment.userName,
+          userEmail: payment.userEmail,
+          amount: payment.amount,
+          utrNumber: payment.utrNumber,
+          status: payment.status,
+          reviewedBy: payment.reviewedBy,
+          reviewedAt: payment.reviewedAt,
+        });
+        return send(res, 200, { ok: true, payment });
+      }
+
+      if (action === 'reject') {
+        payment.status = 'rejected';
+        payment.reviewedAt = new Date().toISOString();
+        payment.reviewedBy = authUser.name;
+        payment.rejectionReason = rejectionReason || 'Payment verification failed';
+        saveDb(db);
+        persistToSupabase('payments', 'upsert', payment);
+        const ev = db.events.find((e) => e.id === payment.eventId);
+        forwardToGoogleSheets(ev, {
+          type: 'payment_review',
+          paymentId: payment.id,
+          eventTitle: payment.eventTitle,
+          teamName: payment.teamName,
+          userName: payment.userName,
+          userEmail: payment.userEmail,
+          amount: payment.amount,
+          utrNumber: payment.utrNumber,
+          status: payment.status,
+          reviewedBy: payment.reviewedBy,
+          reviewedAt: payment.reviewedAt,
+          rejectionReason: payment.rejectionReason,
+        });
+        return send(res, 200, { ok: true, payment });
+      }
+
+      return send(res, 400, { error: 'Invalid action. Must be approve or reject' });
+    }
+
+    return send(res, 404, { error: 'Not found' });
+  } catch (err) {
+    return send(res, 400, { error: err.message || 'Bad request' });
+  }
+});
+
+(async () => {
+  const db = loadDb();
+  if (isSupabaseConfigured) {
+    try {
+      await syncFromSupabase(db);
+      saveDb(db);
+    } catch (e) {
+      console.warn('[supabase] Initial sync failed, continuing with local store:', e.message);
+    }
+  }
+
+  const bootEmail = String(process.env.BOOTSTRAP_ADMIN_EMAIL || '').trim().toLowerCase();
+  const bootHash = String(process.env.BOOTSTRAP_ADMIN_PASSWORD_HASH || '').trim();
+  const bootName = String(process.env.BOOTSTRAP_ADMIN_NAME || 'Superadmin').trim();
+  if (bootEmail && bootHash.includes(':')) {
+    let adminUser = db.users.find((u) => u.email.toLowerCase() === bootEmail);
+    if (!adminUser) {
+      adminUser = {
+        id: 'u-super-bootstrap',
+        name: bootName,
+        email: bootEmail,
+        college: 'Vyoma / BIET',
+        role: 'superadmin',
+        passwordHash: bootHash,
+        authProvider: 'email',
+        createdAt: new Date().toISOString(),
+      };
+      db.users.push(adminUser);
+    } else {
+      adminUser.name = bootName;
+      adminUser.role = 'superadmin';
+      adminUser.passwordHash = bootHash;
+    }
+    saveDb(db);
+    persistToSupabase('users', 'upsert', adminUser);
+    console.log(`[auth] Bootstrap superadmin ready: ${bootEmail}`);
+  }
+
+  server.listen(PORT, () => {
+    console.log(`INCEPTA API running on http://localhost:${PORT}`);
+  });
+})();

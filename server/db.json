@@ -1,0 +1,65 @@
+{
+  "users": [],
+  "events": [
+    {
+      "id": "evt-hackbiet",
+      "title": "INCEPTA",
+      "tagline": "Flagship Campus Innovation & Tech Event Conducted by Vyoma",
+      "description": "Build a working software or hardware prototype around Campus Sustainability, EdTech, or FinTech — conducted by Vyoma at BIET Davangere.",
+      "category": "Hackathon",
+      "date": "08 Dec, 02:00 PM",
+      "time": "9:30 AM onwards",
+      "deadline": "10 Dec, 6:00 PM",
+      "startIso": "2026-12-08T09:30:00+05:30",
+      "prize": "To Be Announced",
+      "venueId": "v-ilab",
+      "venueName": "SSM Seminar Hall",
+      "teamMin": 3,
+      "teamMax": 4,
+      "capacity": 450,
+      "studentFee": 129,
+      "outsiderFee": 0,
+      "status": "live",
+      "accentColor": "#D94E28",
+      "leaderboardPublished": false,
+      "rounds": [
+        {
+          "id": "r-hb-1",
+          "type": "Pitch",
+          "title": "Round 1: Idea & Architecture",
+          "status": "upcoming",
+          "maxScore": 50,
+          "description": "Initial problem-solution pitch & architecture review.",
+          "durationMinutes": 45
+        },
+        {
+          "id": "r-hb-2",
+          "type": "Build",
+          "title": "Round 2: Working Prototype",
+          "status": "upcoming",
+          "maxScore": 100,
+          "description": "Live prototype demonstration and technical review.",
+          "durationMinutes": 90
+        },
+        {
+          "id": "r-hb-3",
+          "type": "Demo",
+          "title": "Round 3: Final Jury Pitch",
+          "status": "upcoming",
+          "maxScore": 100,
+          "description": "Final 5-minute live demo to the judging panel.",
+          "durationMinutes": 30
+        }
+      ],
+      "announcements": [],
+      "faqs": [],
+      "providesKit": true,
+      "providesMeal": true,
+      "mealType": "Dinner, Midnight Coffee & Breakfast",
+      "certificateEnabled": true
+    }
+  ],
+  "tickets": [],
+  "submissions": [],
+  "payments": []
+}
