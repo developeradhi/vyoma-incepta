@@ -1954,6 +1954,51 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, ticket });
     }
 
+    if (req.method === 'PATCH' && p.startsWith('/api/tickets/')) {
+      if (!isOrganizerPlus) {
+        return send(res, 403, { error: 'Organizer or Admin access required to update ticket status' });
+      }
+      const targetId = p.split('/').pop();
+      const ticket = db.tickets.find((t) => t.id === targetId);
+      if (!ticket) return send(res, 404, { error: 'Ticket not found' });
+
+      const { status } = await readJson(req);
+      const allowedStatuses = ['pending', 'confirmed', 'waitlisted', 'cancelled'];
+      if (!allowedStatuses.includes(status)) {
+        return send(res, 400, { error: `Invalid status. Allowed: ${allowedStatuses.join(', ')}` });
+      }
+
+      const prevStatus = ticket.status;
+      ticket.status = status;
+      saveDb(db);
+      persistToSupabase('tickets', 'upsert', ticket);
+
+      const ev = db.events.find((e) => e.id === ticket.eventId);
+      forwardToGoogleSheets(ev, {
+        type: 'registration',
+        code: ticket.code,
+        eventTitle: ticket.eventTitle,
+        teamName: ticket.teamName,
+        userName: ticket.userName,
+        userEmail: ticket.userEmail,
+        leaderPhone: ticket.leaderPhone || '',
+        membersText: Array.isArray(ticket.members) ? ticket.members.join(', ') : '',
+        memberEmailsText: Array.isArray(ticket.memberEmails) ? ticket.memberEmails.join(', ') : '',
+        status: ticket.status,
+        day1CheckedIn: ticket.day1CheckedIn ? 'YES' : 'NO',
+        day2CheckedIn: ticket.day2CheckedIn ? 'YES' : 'NO',
+        day3CheckedIn: ticket.day3CheckedIn ? 'YES' : 'NO',
+        assignedRoom: ticket.assignedRoom || '',
+        seatNumber: ticket.seatNumber || '',
+        bookedAt: ticket.bookedAt,
+      });
+
+      if (status === 'confirmed' && prevStatus !== 'confirmed' && ev) {
+        void sendIndividualPassesForTicket(ev, ticket);
+      }
+      return send(res, 200, { ok: true, ticket });
+    }
+
     // SUBMISSIONS
     if (req.method === 'POST' && p === '/api/submissions') {
       if (!authUser) return send(res, 401, { error: 'Sign in required' });

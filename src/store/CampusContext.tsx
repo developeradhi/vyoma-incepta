@@ -721,9 +721,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
-      setTickets((prev) =>
-        prev.map((t) => (t.id === ticketId ? { ...t, status } : t))
-      );
+      setTickets((prev) => {
+        const next = prev.map((t) => (t.id === ticketId ? { ...t, status } : t));
+        snapshotRef.current.tickets = JSON.stringify(next);
+        return next;
+      });
       notify(`Ticket marked ${status}`);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Update failed');
