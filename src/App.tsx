@@ -123,6 +123,13 @@ function AppShell({
               </p>
               <div className="mt-2 flex flex-wrap items-center justify-center gap-3 sm:justify-end">
                 <a
+                  href="mailto:incepta@bietdvg.edu"
+                  aria-label="Email INCEPTA"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#2A2229] bg-[#101015] px-3 py-1 font-mono text-[11px] text-[#F4E9E4] transition-colors hover:border-[#E8C4B0] hover:text-[#E8C4B0]"
+                >
+                  incepta@bietdvg.edu
+                </a>
+                <a
                   href="https://www.instagram.com/vyoma._official/"
                   target="_blank"
                   rel="noopener noreferrer"
