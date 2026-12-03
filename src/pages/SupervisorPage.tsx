@@ -191,17 +191,17 @@ export function SupervisorPage() {
       </div>
 
       {/* Hall Attendee Roster */}
-      <div className="mt-8 rounded-2xl border border-[#E4E0D8] bg-white shadow-xs overflow-hidden">
+      <div className="mt-8 rounded-2xl border border-[#2A2229] bg-[#101015] shadow-xs overflow-hidden">
         {/* Controls Bar */}
-        <div className="border-b border-[#E4E0D8] p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#FAF8F5]/60">
+        <div className="border-b border-[#2A2229] p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#07070A]">
           <div className="relative w-full sm:w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B6861]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#B89AA2]" />
             <input
               type="text"
               placeholder="Search team, pass code, or member..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-white border border-[#E4E0D8] rounded-xl text-xs text-[#141413] focus:outline-none focus:border-[#D94E28]"
+              className="w-full pl-9 pr-4 py-2 bg-[#101015] border border-[#2A2229] rounded-xl text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] focus:outline-none focus:border-[#E8C4B0]"
             />
           </div>
 
@@ -212,8 +212,8 @@ export function SupervisorPage() {
                 onClick={() => setFilterStatus(st)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors duration-150 ease-out active:scale-[0.98] ${
                   filterStatus === st
-                    ? 'bg-[#141413] text-white shadow-xs'
-                    : 'bg-white border border-[#E4E0D8] text-[#6B6861] hover:text-[#141413]'
+                    ? 'bg-[#E8C4B0] text-[#07070A] font-bold shadow-xs'
+                    : 'bg-[#101015] border border-[#2A2229] text-[#B89AA2] hover:text-[#F4E9E4] hover:border-[#E8C4B0]/50'
                 }`}
               >
                 {st}
@@ -223,44 +223,44 @@ export function SupervisorPage() {
         </div>
 
         {/* Table List */}
-        <div className="divide-y divide-[#E4E0D8]">
+        <div className="divide-y divide-[#2A2229]">
           {relevantTickets.length === 0 ? (
-            <div className="p-12 text-center text-[#6B6861]">
-              <Users className="mx-auto h-8 w-8 text-[#6B6861]" />
+            <div className="p-12 text-center text-[#B89AA2]">
+              <Users className="mx-auto h-8 w-8 text-[#8A6B73]" />
               <p className="mt-2 text-sm font-medium">No teams match your search or filter</p>
             </div>
           ) : (
             relevantTickets.map((t) => (
               <div
                 key={t.id}
-                className="p-4 sm:p-5 hover:bg-[#FAF8F5]/80 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="p-4 sm:p-5 hover:bg-[#18141B] transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
                 <div>
                   <div className="flex items-center flex-wrap gap-2">
-                    <span className="font-bold text-sm text-[#141413]">{t.teamName}</span>
-                    <span className="font-mono text-xs text-[#6B6861] bg-[#FAF8F5] border border-[#E4E0D8] px-2 py-0.5 rounded">
+                    <span className="font-bold text-sm text-[#F4E9E4]">{t.teamName}</span>
+                    <span className="font-mono text-xs text-[#E8C4B0] bg-[#07070A] border border-[#2A2229] px-2 py-0.5 rounded">
                       {t.code}
                     </span>
                     <span
-                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
                         t.visitorType === 'outsider'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-emerald-100 text-emerald-800'
+                          ? 'bg-[#F2D9A6]/10 border-[#F2D9A6]/30 text-[#F2D9A6]'
+                          : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                       }`}
                     >
                       {t.visitorType === 'outsider' ? 'Guest College' : 'BIET Student'}
                     </span>
                     {t.checkedIn ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">
                         <CheckCircle2 className="h-3 w-3" /> Admitted
                       </span>
                     ) : (
-                      <span className="text-[10px] font-bold uppercase text-[#52504A] bg-stone-100 px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] font-bold uppercase text-[#B89AA2] bg-[#18151D] border border-[#2A2229] px-2 py-0.5 rounded-full">
                         Not Checked In
                       </span>
                     )}
                   </div>
-                  <div className="mt-1.5 flex items-center gap-3 text-xs text-[#6B6861]">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#B89AA2]">
                     <span>Lead: {t.userName}</span>
                     <span>•</span>
                     <span>Members: {t.members.join(', ')}</span>
@@ -276,18 +276,18 @@ export function SupervisorPage() {
                         placeholder="e.g. Desk 14"
                         value={seatInput}
                         onChange={(e) => setSeatInput(e.target.value)}
-                        className="w-28 px-2 py-1 text-xs border border-[#141413] rounded focus:outline-none"
+                        className="w-28 px-2.5 py-1 text-xs bg-[#07070A] text-[#F4E9E4] border border-[#E8C4B0] rounded focus:outline-none"
                         autoFocus
                       />
                       <button
                         onClick={() => handleSaveSeat(t.id)}
-                        className="bg-[#141413] text-white px-2.5 py-1 text-xs font-bold rounded"
+                        className="bg-[#E8C4B0] text-[#07070A] hover:bg-[#F2D9A6] px-2.5 py-1 text-xs font-bold rounded"
                       >
                         Save
                       </button>
                       <button
                         onClick={() => setEditingSeatId(null)}
-                        className="text-[#52504A] text-xs hover:underline"
+                        className="text-[#B89AA2] hover:text-[#F4E9E4] text-xs px-1.5 py-1 hover:underline"
                       >
                         Cancel
                       </button>
@@ -300,8 +300,8 @@ export function SupervisorPage() {
                       }}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                         t.seatNumber
-                          ? 'bg-amber-50 border-amber-300 text-amber-900 font-mono'
-                          : 'bg-white border-dashed border-[#E4E0D8] text-[#6B6861] hover:border-[#141413]'
+                          ? 'bg-[#F2D9A6]/10 border-[#F2D9A6]/35 text-[#F2D9A6] font-mono'
+                          : 'bg-[#07070A] border-dashed border-[#2A2229] text-[#B89AA2] hover:border-[#E8C4B0] hover:text-[#F4E9E4]'
                       }`}
                     >
                       <Layers className="h-3.5 w-3.5" />
@@ -315,8 +315,8 @@ export function SupervisorPage() {
                       onClick={() => toggleTicketPerk(t.id, 'kit')}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
                         t.kitCollected
-                          ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
-                          : 'bg-white border-[#E4E0D8] text-[#52504A] hover:text-stone-700'
+                          ? 'bg-indigo-500/15 border-indigo-400/40 text-indigo-300'
+                          : 'bg-[#07070A] border-[#2A2229] text-[#B89AA2] hover:border-[#E8C4B0]/50 hover:text-[#F4E9E4]'
                       }`}
                     >
                       <Gift className="h-3.5 w-3.5" />
@@ -330,8 +330,8 @@ export function SupervisorPage() {
                       onClick={() => toggleTicketPerk(t.id, 'food')}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
                         t.foodRedeemed
-                          ? 'bg-rose-50 border-rose-200 text-rose-700'
-                          : 'bg-white border-[#E4E0D8] text-[#52504A] hover:text-stone-700'
+                          ? 'bg-rose-500/15 border-rose-400/40 text-rose-300'
+                          : 'bg-[#07070A] border-[#2A2229] text-[#B89AA2] hover:border-[#E8C4B0]/50 hover:text-[#F4E9E4]'
                       }`}
                     >
                       <Utensils className="h-3.5 w-3.5" />
