@@ -616,6 +616,15 @@ function sanitizeSheetPayload(obj) {
   return out;
 }
 
+function getEventFee(ev, visitorType) {
+  const studentFee = Number(ev?.studentFee || 0);
+  const outsiderFee = Number(ev?.outsiderFee || 0);
+  if (visitorType === 'outsider') {
+    return outsiderFee > 0 ? outsiderFee : studentFee;
+  }
+  return studentFee > 0 ? studentFee : outsiderFee;
+}
+
 function sanitizeEvent(ev, includeSecrets = false) {
   if (!ev || includeSecrets) return ev;
   const { googleSheetsWebhook: _, ...safe } = ev;
@@ -1725,7 +1734,7 @@ const server = http.createServer(async (req, res) => {
         }
       }
       const serverVisitorType = authUser.role === 'student' ? 'student' : 'outsider';
-      const fee = serverVisitorType === 'outsider' ? (ev.outsiderFee || 0) : (ev.studentFee || 0);
+      const fee = getEventFee(ev, serverVisitorType);
       const maxMembers = Math.max(Number(ev.teamMax) || 4, 1);
       const cleanMembers = Array.isArray(members)
         ? members.map((m) => String(m || '').trim()).filter(Boolean).slice(0, maxMembers)
@@ -2097,7 +2106,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const ev = db.events.find((e) => e.id === ticket.eventId);
-      const fee = ticket.visitorType === 'outsider' ? (ev?.outsiderFee || 0) : (ev?.studentFee || 0);
+      const fee = getEventFee(ev, ticket.visitorType);
       if (fee <= 0) {
         return send(res, 400, { error: 'This ticket does not require payment' });
       }
@@ -2177,6 +2186,9 @@ const server = http.createServer(async (req, res) => {
         saveDb(db);
         persistToSupabase('payments', 'upsert', payment);
         const ev = db.events.find((e) => e.id === payment.eventId);
+        if (ev && tkt) {
+          void sendIndividualPassesForTicket(ev, tkt);
+        }
         forwardToGoogleSheets(ev, {
           type: 'payment_review',
           paymentId: payment.id,

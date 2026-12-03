@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Download, FileText, QrCode, Users } from 'lucide-react';
+import { Download, FileText, Lock, QrCode, Users } from 'lucide-react';
 import type { EventItem, Ticket } from '../types';
 import { BietEmblem, UnicsLogo, VyomaLogo } from './BrandLogos';
 
@@ -63,6 +63,7 @@ function createSingleImagePdfBlob(jpegDataUrl: string, widthPx: number, heightPx
 
 export function TeamQrTicket({ ticket, event, compact = false }: TeamQrTicketProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const isConfirmed = ticket.status === 'confirmed';
 
   const qrPayload = JSON.stringify({
     code: ticket.code,
@@ -74,6 +75,10 @@ export function TeamQrTicket({ ticket, event, compact = false }: TeamQrTicketPro
   });
 
   useEffect(() => {
+    if (!isConfirmed) {
+      setQrDataUrl('');
+      return;
+    }
     let active = true;
     QRCode.toDataURL(qrPayload, {
       width: 240,
@@ -87,7 +92,7 @@ export function TeamQrTicket({ ticket, event, compact = false }: TeamQrTicketPro
     return () => {
       active = false;
     };
-  }, [qrPayload]);
+  }, [qrPayload, isConfirmed]);
 
   const renderCanvas = async () => {
     const canvas = document.createElement('canvas');
@@ -248,20 +253,36 @@ export function TeamQrTicket({ ticket, event, compact = false }: TeamQrTicketPro
 
       <div className="p-4">
         <div className={`flex items-center gap-4 ${compact ? 'flex-row' : 'flex-col sm:flex-row'}`}>
-          {/* Clear white-margined QR */}
-          <div className="qr-light-box shrink-0 rounded-xl border-2 border-[#E8C4B0] bg-white p-2">
-            {qrDataUrl ? (
-              <img
-                src={qrDataUrl}
-                alt={`QR code for ${ticket.code}`}
-                className={compact ? 'h-24 w-24' : 'h-32 w-32'}
-              />
-            ) : (
-              <div className="flex h-24 w-24 items-center justify-center text-[#07070A]">
-                <QrCode className="h-8 w-8" />
-              </div>
-            )}
-          </div>
+          {/* Clear white-margined QR (locked until payment confirmed) */}
+          {isConfirmed ? (
+            <div className="qr-light-box shrink-0 rounded-xl border-2 border-[#E8C4B0] bg-white p-2">
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={`QR code for ${ticket.code}`}
+                  className={compact ? 'h-24 w-24' : 'h-32 w-32'}
+                />
+              ) : (
+                <div className="flex h-24 w-24 items-center justify-center text-[#07070A]">
+                  <QrCode className="h-8 w-8" />
+                </div>
+              )}
+            </div>
+          ) : (
+            <div
+              className={`shrink-0 rounded-xl border border-dashed border-[#E8C4B0]/40 bg-[#07070A] p-3 flex flex-col items-center justify-center text-center ${
+                compact ? 'h-28 w-28' : 'h-36 w-36'
+              }`}
+            >
+              <Lock className="h-6 w-6 text-[#F2D9A6] mb-1.5" />
+              <span className="font-mono text-[10px] font-bold uppercase text-[#F2D9A6]">
+                {ticket.status === 'waitlisted' ? 'Waitlisted' : 'QR Locked'}
+              </span>
+              <span className="mt-0.5 text-[10px] text-[#B89AA2] leading-tight">
+                QR will be sent to mail soon
+              </span>
+            </div>
+          )}
 
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -289,22 +310,28 @@ export function TeamQrTicket({ ticket, event, compact = false }: TeamQrTicketPro
               ))}
             </div>
 
-            <div className="flex flex-wrap gap-2 pt-1">
-              <button
-                type="button"
-                onClick={handleDownloadPng}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8C4B0] px-3 py-1.5 text-[11px] font-bold text-[#07070A] transition-colors hover:bg-[#F2D9A6]"
-              >
-                <Download className="h-3.5 w-3.5" /> PNG Pass
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadPdf}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E8C4B0]/50 bg-[#07070A] px-3 py-1.5 text-[11px] font-bold text-[#E8C4B0] transition-colors hover:border-[#E8C4B0]"
-              >
-                <FileText className="h-3.5 w-3.5" /> PDF Pass
-              </button>
-            </div>
+            {isConfirmed ? (
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleDownloadPng}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8C4B0] px-3 py-1.5 text-[11px] font-bold text-[#07070A] transition-colors hover:bg-[#F2D9A6]"
+                >
+                  <Download className="h-3.5 w-3.5" /> PNG Pass
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E8C4B0]/50 bg-[#07070A] px-3 py-1.5 text-[11px] font-bold text-[#E8C4B0] transition-colors hover:border-[#E8C4B0]"
+                >
+                  <FileText className="h-3.5 w-3.5" /> PDF Pass
+                </button>
+              </div>
+            ) : (
+              <div className="pt-1 text-[11px] text-[#F2D9A6] font-medium">
+                Payment verification pending — your QR pass will be sent to your registered email soon once approved.
+              </div>
+            )}
           </div>
         </div>
       </div>

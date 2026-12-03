@@ -298,8 +298,10 @@ export function RegisterPage() {
             </div>
           </div>
           <p className="mt-2 text-xs text-[#B89AA2]">
-            Your pass code is <span className="font-mono font-bold text-[#F2D9A6]">{createdTicket.code}</span>.
-            Download your PNG or PDF pass below.
+            Your pass code is <span className="font-mono font-bold text-[#F2D9A6]">{createdTicket.code}</span>.{' '}
+            {createdTicket.status === 'confirmed'
+              ? 'Download your PNG or PDF pass below.'
+              : 'Your QR pass will be sent to your email soon once your UPI payment is verified.'}
           </p>
           <div className="mt-6">
             <TeamQrTicket ticket={createdTicket} event={selectedEvent} />
