@@ -1,0 +1,217 @@
+import { useEffect, useState, lazy, Suspense } from 'react';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { MotionConfig, motion } from 'framer-motion';
+import { CampusProvider } from './store/CampusContext';
+import { Navbar } from './components/Navbar';
+import { CampusBroadcastTicker } from './components/CampusBroadcastTicker';
+import { PwaInstallPrompt } from './components/PwaInstallPrompt';
+import { ToastContainer } from './components/ToastContainer';
+import { BietEmblem, UnicsLogo, VyomaLogo } from './components/BrandLogos';
+import { CodeRain } from './components/CodeRain';
+import { ConsoleLayout } from './components/ConsoleLayout';
+import { HomePage } from './pages/HomePage';
+import { EventDetailPage } from './pages/EventDetailPage';
+import { SchedulePage } from './pages/SchedulePage';
+import { TicketsAndSubmissionsPage } from './pages/TicketsAndSubmissionsPage';
+import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
+import { LiveLeaderboardPage } from './pages/LiveLeaderboardPage';
+
+const OrganizerPage = lazy(() => import('./pages/OrganizerPage').then((m) => ({ default: m.OrganizerPage })));
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const PaymentsPage = lazy(() => import('./pages/PaymentsPage').then((m) => ({ default: m.PaymentsPage })));
+const SupervisorPage = lazy(() => import('./pages/SupervisorPage').then((m) => ({ default: m.SupervisorPage })));
+const JudgePage = lazy(() => import('./pages/JudgePage').then((m) => ({ default: m.JudgePage })));
+const QrScannerPage = lazy(() => import('./pages/QrScannerPage').then((m) => ({ default: m.QrScannerPage })));
+
+function RouteFallback() {
+  return (
+    <div className="flex h-64 items-center justify-center">
+      <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#E8C4B0] border-t-transparent" />
+    </div>
+  );
+}
+
+function PrivacyPage() {
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+      <h1 className="font-serif text-3xl font-bold text-[#F4E9E4]">Privacy &amp; Portal Notice</h1>
+      <p className="mt-4 text-sm leading-relaxed text-[#B89AA2]">
+        INCEPTA collects participant names, college affiliations, email addresses, and UPI transaction references solely for event registration, pass verification, and campus operations at Bapuji Institute of Engineering &amp; Technology, Davangere.
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-[#B89AA2]">
+        Ambient code rain tribute: names shown in the background animation honor pioneering computer scientists, engineers, and builders.
+      </p>
+      <Link to="/" className="mt-6 inline-block font-mono text-xs text-[#E8C4B0] hover:underline">
+        ← Back to INCEPTA
+      </Link>
+    </div>
+  );
+}
+
+const CODE_RAIN_ROUTES = new Set(['/', '/login', '/register', '/tickets']);
+const CONSOLE_ROUTES = new Set(['/admin', '/organizer', '/judge', '/supervisor', '/scanner']);
+
+function AppShell({
+  effectsEnabled,
+  onToggleEffects,
+  lightTheme,
+  onToggleTheme,
+}: {
+  effectsEnabled: boolean;
+  onToggleEffects: () => void;
+  lightTheme: boolean;
+  onToggleTheme: () => void;
+}) {
+  const { pathname } = useLocation();
+  const [tabHidden, setTabHidden] = useState(false);
+
+  useEffect(() => {
+    const onVis = () => setTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  const showCodeRain = effectsEnabled && CODE_RAIN_ROUTES.has(pathname);
+  const isConsole = CONSOLE_ROUTES.has(pathname);
+
+  return (
+    <div className={`relative flex min-h-screen flex-col bg-[#07070A] text-[#F4E9E4] ${tabHidden ? 'tab-hidden' : ''}`}>
+      <CodeRain enabled={showCodeRain} />
+      <CampusBroadcastTicker />
+      <Navbar
+        effectsEnabled={effectsEnabled}
+        onToggleEffects={onToggleEffects}
+        lightTheme={lightTheme}
+        onToggleTheme={onToggleTheme}
+      />
+      <motion.main
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.25 }}
+        className="relative z-10 flex-1"
+      >
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/schedule" element={<SchedulePage />} />
+            <Route path="/live" element={<LiveLeaderboardPage />} />
+            <Route path="/event/:id" element={<EventDetailPage />} />
+            <Route path="/tickets" element={<TicketsAndSubmissionsPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/organizer" element={<ConsoleLayout><OrganizerPage /></ConsoleLayout>} />
+            <Route path="/payments" element={<ConsoleLayout><PaymentsPage /></ConsoleLayout>} />
+            <Route path="/judge" element={<ConsoleLayout><JudgePage /></ConsoleLayout>} />
+            <Route path="/supervisor" element={<ConsoleLayout><SupervisorPage /></ConsoleLayout>} />
+            <Route path="/admin" element={<ConsoleLayout><AdminPage /></ConsoleLayout>} />
+            <Route path="/scanner" element={<ConsoleLayout><QrScannerPage /></ConsoleLayout>} />
+          </Routes>
+        </Suspense>
+      </motion.main>
+
+      {!isConsole && (
+        <footer className="relative z-10 mt-12 border-t border-[#2A2229] bg-[#07070A] py-8 pb-24 md:pb-8">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3.5">
+              <BietEmblem className="h-9 w-auto" />
+              <span className="h-6 w-px bg-[#2A2229]" aria-hidden="true" />
+              <UnicsLogo className="h-9 w-auto" />
+              <span className="h-6 w-px bg-[#2A2229]" aria-hidden="true" />
+              <VyomaLogo className="h-11 w-auto" />
+            </div>
+            <div className="text-center sm:text-right">
+              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#E8C4B0]">
+                Organized by Vyoma
+              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-3 sm:justify-end">
+                <a
+                  href="https://www.instagram.com/vyoma._official/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Vyoma Instagram"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#2A2229] bg-[#101015] px-3 py-1 font-mono text-[11px] text-[#F4E9E4] transition-colors hover:border-[#E8C4B0] hover:text-[#E8C4B0]"
+                >
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                  </svg>
+                  Instagram
+                </a>
+                <a
+                  href="https://www.linkedin.com/company/vyoma-official/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Vyoma LinkedIn"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#2A2229] bg-[#101015] px-3 py-1 font-mono text-[11px] text-[#F4E9E4] transition-colors hover:border-[#E8C4B0] hover:text-[#E8C4B0]"
+                >
+                  <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.45c-.89 0-1.61.72-1.61 1.61s.72 1.61 1.61 1.61 1.61-.72 1.61-1.61-.72-1.61-1.61-1.61Z" />
+                  </svg>
+                  LinkedIn
+                </a>
+              </div>
+              <p className="mt-2 text-[11px] text-[#B89AA2]">
+                <Link to="/privacy" className="underline decoration-[#8A6B73] hover:text-[#E8C4B0]">
+                  Privacy Policy
+                </Link>{' '}
+                &bull; Ambient code rain honors pioneering engineers and builders.
+              </p>
+            </div>
+          </div>
+        </footer>
+      )}
+
+      <PwaInstallPrompt />
+      <ToastContainer />
+    </div>
+  );
+}
+
+export default function App() {
+  const [effectsEnabled, setEffectsEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('vyoma_effects') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [lightTheme, setLightTheme] = useState(false);
+
+  const toggleEffects = () => {
+    setEffectsEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('vyoma_effects', next ? 'on' : 'off');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const toggleTheme = () => {
+    setLightTheme((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle('light-theme', next);
+      return next;
+    });
+  };
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <CampusProvider>
+        <BrowserRouter>
+          <AppShell
+            effectsEnabled={effectsEnabled}
+            onToggleEffects={toggleEffects}
+            lightTheme={lightTheme}
+            onToggleTheme={toggleTheme}
+          />
+        </BrowserRouter>
+      </CampusProvider>
+    </MotionConfig>
+  );
+}

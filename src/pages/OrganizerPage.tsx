@@ -1,0 +1,1196 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Plus, Play, Pause, Square, Trash2, Save, CheckCircle, XCircle, Copy, Check, UserCheck, UserPlus, QrCode, Download, Gavel, Trophy, ExternalLink, Sliders } from 'lucide-react';
+import { CAMPUS_VENUES, CATEGORY_THEME } from '../data/seed';
+import { useCampus } from '../store/CampusContext';
+import type { EventCategory } from '../types';
+
+const ALL_CATEGORIES: EventCategory[] = [
+  'Hackathon',
+  'Cultural',
+  'Dance',
+  'Quiz',
+  'Gaming',
+  'Workshop',
+  'Sports',
+];
+
+export function OrganizerPage() {
+  const {
+    currentUser,
+    events,
+    tickets,
+    submissions,
+    payments,
+    users,
+    fetchUsers,
+    fetchPayments,
+    approvePayment,
+    rejectPayment,
+    appointStaff,
+    removeUser,
+    createEvent,
+    updateEvent,
+    deleteEvent,
+    addRound,
+    updateRoundStatus,
+    updateTicketStatus,
+    gradeSubmission,
+    addAnnouncement,
+    toggleLeaderboard,
+  } = useCampus();
+
+  const authorized =
+    currentUser &&
+    ['organizer', 'admin', 'superadmin'].includes(currentUser.role);
+
+  const [selectedId, setSelectedId] = useState(events[0]?.id ?? '');
+  const [tab, setTab] = useState<'details' | 'rounds' | 'tickets' | 'payments' | 'staff' | 'scoring' | 'notices'>('details');
+  const [showCreate, setShowCreate] = useState(false);
+  const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
+
+  // Appoint Volunteer / Room Supervisor form state
+  const [staffName, setStaffName] = useState('');
+  const [staffEmail, setStaffEmail] = useState('');
+  const [staffPassword, setStaffPassword] = useState('');
+  const [staffRole, setStaffRole] = useState<'volunteer' | 'supervisor'>('supervisor');
+  const [staffRoom, setStaffRoom] = useState('');
+  const [appointing, setAppointing] = useState(false);
+  const [updatingRoundId, setUpdatingRoundId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (authorized) {
+      fetchPayments();
+      fetchUsers();
+
+      // Real-time auto-refresh: sync payments periodically
+      const timer = setInterval(() => {
+        if (!document.hidden) {
+          fetchPayments();
+        }
+      }, 8000);
+      return () => clearInterval(timer);
+    }
+  }, [authorized]);
+
+  // Full Event Form State (used for Create & Edit)
+  const [title, setTitle] = useState('');
+  const [tagline, setTagline] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState<EventCategory>('Hackathon');
+  const [date, setDate] = useState('15 Dec, 10:00 AM');
+  const [time, setTime] = useState('10:00 AM');
+  const [deadline, setDeadline] = useState('14 Dec, 6:00 PM');
+  const [startIso, setStartIso] = useState('2026-12-15T10:00:00+05:30');
+  const [venueId, setVenueId] = useState(CAMPUS_VENUES[0].id);
+  const [teamMin, setTeamMin] = useState(1);
+  const [teamMax, setTeamMax] = useState(4);
+  const [capacity, setCapacity] = useState(120);
+  const [studentFee, setStudentFee] = useState(0);
+  const [outsiderFee, setOutsiderFee] = useState(150);
+  const [prize, setPrize] = useState('₹25,000 Pool');
+
+  // Edit active event fields
+  const active = events.find((e) => e.id === selectedId) ?? events[0];
+  const [editForm, setEditForm] = useState({
+    title: '',
+    tagline: '',
+    description: '',
+    category: 'Hackathon' as EventCategory,
+    date: '',
+    time: '',
+    deadline: '',
+    startIso: '',
+    venueId: CAMPUS_VENUES[0].id,
+    teamMin: 1,
+    teamMax: 4,
+    capacity: 100,
+    studentFee: 0,
+    outsiderFee: 150,
+    prize: '',
+    providesKit: false,
+    providesMeal: false,
+    mealType: '',
+  });
+
+  useEffect(() => {
+    if (!active) return;
+    setEditForm({
+      title: active.title,
+      tagline: active.tagline,
+      description: active.description,
+      category: active.category,
+      date: active.date,
+      time: active.time,
+      deadline: active.deadline,
+      startIso: active.startIso,
+      venueId: active.venueId,
+      teamMin: active.teamMin,
+      teamMax: active.teamMax,
+      capacity: active.capacity,
+      studentFee: active.studentFee,
+      outsiderFee: active.outsiderFee,
+      prize: active.prize ?? '',
+      providesKit: Boolean(active.providesKit),
+      providesMeal: Boolean(active.providesMeal),
+      mealType: active.mealType ?? '',
+    });
+  }, [active?.id]);
+
+  // Add Round
+  const [roundTitle, setRoundTitle] = useState('');
+  const [roundType, setRoundType] = useState('Coding');
+  const [roundMins, setRoundMins] = useState(60);
+
+  // Announcement
+  const [annTitle, setAnnTitle] = useState('');
+  const [annMsg, setAnnMsg] = useState('');
+
+  // Scores
+  const [scores, setScores] = useState<Record<string, string | number>>({});
+
+  const downloadAttendeesCsv = () => {
+    if (!active) return;
+    const headers = [
+      'Ticket Code',
+      'Team Name',
+      'Lead Name',
+      'Email',
+      'Visitor Type',
+      'Members',
+      'Status',
+      'Checked In',
+      'Kit Collected',
+      'Meal Redeemed',
+      'Assigned Room',
+      'Seat Number',
+      'Booked At',
+    ];
+    const rows = evTickets.map((t) => [
+      t.code,
+      `"${t.teamName.replace(/"/g, '""')}"`,
+      `"${t.userName.replace(/"/g, '""')}"`,
+      t.userEmail,
+      t.visitorType,
+      `"${t.members.join('; ').replace(/"/g, '""')}"`,
+      t.status,
+      t.checkedIn ? 'YES' : 'NO',
+      t.kitCollected ? 'YES' : 'NO',
+      t.foodRedeemed ? 'YES' : 'NO',
+      t.assignedRoom || '',
+      t.seatNumber || '',
+      t.bookedAt,
+    ]);
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute(
+      'download',
+      `${active.title.replace(/\s+/g, '_')}_Attendees_${new Date().toISOString().slice(0, 10)}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  if (!authorized) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+        <div className="rounded-2xl border-2 border-[#141413] bg-white p-10">
+          <h1 className="font-serif text-2xl font-bold text-[#141413]">
+            Organizer Authorization Required
+          </h1>
+          <p className="mt-1.5 text-sm text-[#6B6861]">
+            Sign in with an Organizer, Admin, or Superadmin account to manage events.
+          </p>
+          <Link
+            to="/login"
+            className="mt-5 inline-block rounded-lg bg-[#141413] px-6 py-2.5 text-xs font-semibold text-white"
+          >
+            Sign In
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const evTickets = tickets.filter((t) => t.eventId === active?.id);
+  const evSubs = submissions.filter((s) => s.eventId === active?.id);
+  const evPayments = payments.filter((p) => p.eventId === active?.id);
+  const evPendingPayments = evPayments.filter((p) => p.status === 'pending');
+  const evStaff = users.filter(
+    (u) =>
+      ['volunteer', 'supervisor'].includes(u.role) &&
+      (!u.assignedEventId || u.assignedEventId === active?.id)
+  );
+
+  const handleAppointStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!staffName || !staffEmail || !staffPassword) return;
+    setAppointing(true);
+    const ok = await appointStaff({
+      name: staffName.trim(),
+      email: staffEmail.trim(),
+      password: staffPassword,
+      role: staffRole,
+      assignedEventId: active?.id,
+      assignedRoom: staffRoom.trim() || undefined,
+    });
+    setAppointing(false);
+    if (ok) {
+      setStaffName('');
+      setStaffEmail('');
+      setStaffPassword('');
+      setStaffRoom('');
+    }
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const venue = CAMPUS_VENUES.find((v) => v.id === venueId) ?? CAMPUS_VENUES[0];
+    const created = await createEvent({
+      title,
+      tagline,
+      description: description || tagline,
+      category,
+      date,
+      time,
+      deadline,
+      startIso,
+      prize,
+      venueId: venue.id,
+      venueName: venue.name,
+      teamMin,
+      teamMax,
+      capacity,
+      studentFee,
+      outsiderFee,
+      status: 'open',
+      accentColor: CATEGORY_THEME[category]?.color ?? '#D94E28',
+      rounds: [
+        {
+          id: `r-${Date.now()}`,
+          title: 'Round 1: Qualifier',
+          type: 'Coding',
+          durationMinutes: 60,
+          status: 'upcoming',
+          description: 'Initial screening round.',
+          maxScore: 100,
+        },
+      ],
+      faqs: [],
+    });
+    if (created) {
+      setSelectedId(created.id);
+      setTitle('');
+      setTagline('');
+      setDescription('');
+      setShowCreate(false);
+    }
+  };
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!active) return;
+    const venue =
+      CAMPUS_VENUES.find((v) => v.id === editForm.venueId) ?? CAMPUS_VENUES[0];
+    await updateEvent(active.id, {
+      ...editForm,
+      venueName: venue.name,
+      accentColor: CATEGORY_THEME[editForm.category]?.color ?? '#D94E28',
+    });
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 animate-fade-up">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#2A2229] pb-6">
+        <div>
+          <span className="font-mono text-xs uppercase tracking-wider text-[#E8C4B0]">
+            INCEPTA Operations • {currentUser.name} ({currentUser.role})
+          </span>
+          <h1 className="mt-1 font-serif text-3xl font-bold text-[#F4E9E4] sm:text-4xl">
+            Organizer Desk
+          </h1>
+        </div>
+        <button
+          onClick={() => setShowCreate(!showCreate)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#E8C4B0] px-4 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
+        >
+          <Plus className="h-4 w-4" /> New Event
+        </button>
+      </div>
+
+      {/* Create Event Full Form */}
+      {showCreate && (
+        <form
+          onSubmit={handleCreate}
+          className="mt-6 grid gap-3 rounded-2xl border-2 border-[#141413] bg-white p-6 sm:grid-cols-3"
+        >
+          <div className="sm:col-span-3 font-serif text-xl font-bold">
+            Create New Event (All Fields)
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Event Title</label>
+            <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. INCEPTA" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Short Tagline</label>
+            <input required value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="e.g. Flagship Campus Tech Event" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Category</label>
+            <select value={category} onChange={(e) => setCategory(e.target.value as EventCategory)} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm">
+              {ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div className="sm:col-span-3">
+            <label className="text-[11px] font-semibold text-[#6B6861]">Description &amp; Rules</label>
+            <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Full event description & rules..." className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Display Date</label>
+            <input value={date} onChange={(e) => setDate(e.target.value)} placeholder="e.g. 15 Dec, 10:00 AM" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Start Time</label>
+            <input value={time} onChange={(e) => setTime(e.target.value)} placeholder="e.g. 10:00 AM" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Registration Deadline</label>
+            <input value={deadline} onChange={(e) => setDeadline(e.target.value)} placeholder="e.g. 14 Dec, 6:00 PM" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Countdown Start (ISO 8601)</label>
+            <input value={startIso} onChange={(e) => setStartIso(e.target.value)} placeholder="2026-12-15T10:00:00+05:30" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 font-mono text-xs" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Campus Venue</label>
+            <select value={venueId} onChange={(e) => setVenueId(e.target.value)} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm">
+              {CAMPUS_VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Prize Pool</label>
+            <input value={prize} onChange={(e) => setPrize(e.target.value)} placeholder="e.g. ₹25,000 Pool" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Min Team Size</label>
+            <input type="number" min={1} value={teamMin} onChange={(e) => setTeamMin(Number(e.target.value))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Max Team Size</label>
+            <input type="number" min={1} value={teamMax} onChange={(e) => setTeamMax(Number(e.target.value))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Max Capacity (Seats)</label>
+            <input type="number" min={1} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">BIET Student Fee (₹)</label>
+            <input type="number" min={0} value={studentFee} onChange={(e) => setStudentFee(Number(e.target.value))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Outsider Fee (₹)</label>
+            <input type="number" min={0} value={outsiderFee} onChange={(e) => setOutsiderFee(Number(e.target.value))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+          </div>
+          <button type="submit" className="sm:col-span-3 bg-[#D94E28] py-2.5 text-xs font-bold uppercase tracking-wider text-white">
+            Publish Event
+          </button>
+        </form>
+      )}
+
+      {/* Event Switcher */}
+      <div className="mt-6 flex flex-wrap gap-2">
+        {events.map((ev) => (
+          <button
+            key={ev.id}
+            onClick={() => setSelectedId(ev.id)}
+            className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+              active?.id === ev.id
+                ? 'border-[#E8C4B0] bg-[#E8C4B0] text-[#07070A]'
+                : 'border-[#2A2229] bg-[#101015] text-[#F4E9E4] hover:border-[#E8C4B0]/60'
+            }`}
+          >
+            {ev.title}
+          </button>
+        ))}
+      </div>
+
+      {events.length === 0 ? (
+        <div className="mt-8 border border-dashed border-[#C7C1B5] bg-white p-10 text-center">
+          <p className="font-serif text-xl font-bold text-[#141413]">No events created yet</p>
+          <p className="mt-1 text-sm text-[#6B6861]">Click &ldquo;New Event&rdquo; above to publish your first college event.</p>
+        </div>
+      ) : active && (
+        <div className="mt-6 border border-[#E4E0D8] bg-white">
+          <div className="flex flex-wrap items-center justify-between border-b border-[#E4E0D8] px-4">
+            <div className="flex flex-wrap">
+              {(
+                [
+                  ['details', 'Event Details'],
+                  ['rounds', 'Rounds & Live Control'],
+                  ['tickets', `Tickets (${evTickets.length})`],
+                  [
+                    'payments',
+                    `Payments (${
+                      evPendingPayments.length ? `${evPendingPayments.length} pending` : evPayments.length
+                    })`,
+                  ],
+                  ['staff', `Staff & Volunteers (${evStaff.length})`],
+                  ['scoring', `Submissions (${evSubs.length})`],
+                  ['notices', 'Notices & Leaderboard'],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  onClick={() => setTab(k)}
+                  className={`border-b-2 px-4 py-3 text-xs font-semibold ${
+                    tab === k
+                      ? 'border-[#D94E28] text-[#141413]'
+                      : 'border-transparent text-[#6B6861] hover:text-[#141413]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => deleteEvent(active.id)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#DC2626] hover:underline"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete Event
+            </button>
+          </div>
+
+          <div className="p-6">
+            {tab === 'details' && (
+              <form onSubmit={handleUpdate} className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Title</label>
+                  <input required value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Tagline</label>
+                  <input required value={editForm.tagline} onChange={(e) => setEditForm({ ...editForm, tagline: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Category</label>
+                  <select value={editForm.category} onChange={(e) => setEditForm({ ...editForm, category: e.target.value as EventCategory })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm">
+                    {ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Description</label>
+                  <textarea rows={3} value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Date</label>
+                  <input value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Time</label>
+                  <input value={editForm.time} onChange={(e) => setEditForm({ ...editForm, time: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Registration Deadline</label>
+                  <input value={editForm.deadline} onChange={(e) => setEditForm({ ...editForm, deadline: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Countdown Start (ISO)</label>
+                  <input value={editForm.startIso} onChange={(e) => setEditForm({ ...editForm, startIso: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 font-mono text-xs" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Venue</label>
+                  <select value={editForm.venueId} onChange={(e) => setEditForm({ ...editForm, venueId: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm">
+                    {CAMPUS_VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Prize Pool</label>
+                  <input value={editForm.prize} onChange={(e) => setEditForm({ ...editForm, prize: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Team Min / Max</label>
+                  <div className="mt-1 flex gap-2">
+                    <input type="number" min={1} value={editForm.teamMin} onChange={(e) => setEditForm({ ...editForm, teamMin: Number(e.target.value) })} className="w-1/2 border border-[#E4E0D8] px-3 py-2 text-sm" />
+                    <input type="number" min={1} value={editForm.teamMax} onChange={(e) => setEditForm({ ...editForm, teamMax: Number(e.target.value) })} className="w-1/2 border border-[#E4E0D8] px-3 py-2 text-sm" />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Capacity</label>
+                  <input type="number" min={1} value={editForm.capacity} onChange={(e) => setEditForm({ ...editForm, capacity: Number(e.target.value) })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B6861]">Student Fee / Outsider Fee (₹)</label>
+                  <div className="mt-1 flex gap-2">
+                    <input type="number" min={0} value={editForm.studentFee} onChange={(e) => setEditForm({ ...editForm, studentFee: Number(e.target.value) })} className="w-1/2 border border-[#E4E0D8] px-3 py-2 text-sm" />
+                    <input type="number" min={0} value={editForm.outsiderFee} onChange={(e) => setEditForm({ ...editForm, outsiderFee: Number(e.target.value) })} className="w-1/2 border border-[#E4E0D8] px-3 py-2 text-sm" />
+                  </div>
+                </div>
+
+                <div className="sm:col-span-3 border-t border-[#E4E0D8] pt-3">
+                  <span className="text-[11px] font-semibold text-[#6B6861] block mb-2">Event Perks &amp; Provisions</span>
+                  <div className="flex flex-wrap items-center gap-6 text-xs">
+                    <label className="flex items-center gap-2 cursor-pointer font-medium text-[#141413]">
+                      <input
+                        type="checkbox"
+                        checked={editForm.providesKit}
+                        onChange={(e) => setEditForm({ ...editForm, providesKit: e.target.checked })}
+                        className="rounded border-[#E4E0D8]"
+                      />
+                      <span>Provides Welcome Kit</span>
+                    </label>
+
+                    <label className="flex items-center gap-2 cursor-pointer font-medium text-[#141413]">
+                      <input
+                        type="checkbox"
+                        checked={editForm.providesMeal}
+                        onChange={(e) => setEditForm({ ...editForm, providesMeal: e.target.checked })}
+                        className="rounded border-[#E4E0D8]"
+                      />
+                      <span>Provides Meal / Food Token</span>
+                    </label>
+
+                    {editForm.providesMeal && (
+                      <input
+                        type="text"
+                        placeholder="Meal Details (e.g. Lunch &amp; Midnight Coffee)"
+                        value={editForm.mealType}
+                        onChange={(e) => setEditForm({ ...editForm, mealType: e.target.value })}
+                        className="border border-[#E4E0D8] px-3 py-1.5 text-xs w-64 rounded bg-white"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div className="sm:col-span-3">
+                  <button type="submit" className="inline-flex items-center gap-1.5 bg-[#141413] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#D94E28]">
+                    <Save className="h-3.5 w-3.5" /> Save Event Changes
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {tab === 'rounds' && (
+              <div className="space-y-4">
+                {active.rounds.map((r) => {
+                  const isBusy = updatingRoundId === r.id;
+                  const statusStyles: Record<string, string> = {
+                    live: 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7]',
+                    paused: 'bg-[#FFFBEB] text-[#92400E] border-[#FCD34D]',
+                    ended: 'bg-[#F3F4F6] text-[#1F2937] border-[#D1D5DB]',
+                    upcoming: 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]',
+                  };
+                  const handleRoundChange = async (nextStatus: 'live' | 'paused' | 'ended') => {
+                    setUpdatingRoundId(r.id);
+                    await updateRoundStatus(active.id, r.id, nextStatus);
+                    setUpdatingRoundId(null);
+                  };
+                  return (
+                    <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E4E0D8] bg-white p-4">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[#141413]">{r.title}</span>
+                          <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${statusStyles[r.status] ?? statusStyles.upcoming}`}>
+                            {r.status}
+                          </span>
+                        </div>
+                        <div className="mt-1 font-mono text-[11px] uppercase text-[#52504A]">{r.type} • {r.durationMinutes} min</div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {r.status !== 'live' && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleRoundChange('live')}
+                            className="inline-flex items-center gap-1 rounded bg-[#15803D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#166534] disabled:opacity-50"
+                          >
+                            <Play className="h-3 w-3" /> {r.status === 'paused' ? 'Resume' : r.status === 'ended' ? 'Reopen' : 'Start'}
+                          </button>
+                        )}
+                        {r.status === 'live' && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleRoundChange('paused')}
+                            className="inline-flex items-center gap-1 rounded bg-[#B45309] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#92400E] disabled:opacity-50"
+                          >
+                            <Pause className="h-3 w-3" /> Pause
+                          </button>
+                        )}
+                        {r.status !== 'ended' && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleRoundChange('ended')}
+                            className="inline-flex items-center gap-1 rounded bg-[#141413] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#33312E] disabled:opacity-50"
+                          >
+                            <Square className="h-3 w-3" /> End
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!roundTitle.trim()) return;
+                    await addRound(active.id, {
+                      title: roundTitle,
+                      type: roundType,
+                      durationMinutes: roundMins,
+                      description: `${roundType} round`,
+                      maxScore: 100,
+                    });
+                    setRoundTitle('');
+                  }}
+                  className="flex flex-wrap gap-2 bg-[#FAF8F5] p-3"
+                >
+                  <input value={roundTitle} onChange={(e) => setRoundTitle(e.target.value)} placeholder="New round title..." className="flex-1 border border-[#E4E0D8] bg-white px-3 py-1.5 text-xs outline-none" />
+                  <input value={roundType} onChange={(e) => setRoundType(e.target.value)} placeholder="Type" className="w-28 border border-[#E4E0D8] bg-white px-3 py-1.5 text-xs outline-none" />
+                  <input type="number" min={5} value={roundMins} onChange={(e) => setRoundMins(Number(e.target.value))} className="w-20 border border-[#E4E0D8] bg-white px-3 py-1.5 text-xs" />
+                  <button type="submit" className="bg-[#141413] px-4 py-1.5 text-xs font-semibold text-white">+ Add Round</button>
+                </form>
+              </div>
+            )}
+
+            {tab === 'tickets' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E4E0D8]">
+                  <div className="flex items-center gap-3 text-xs">
+                    <span className="font-semibold text-[#141413]">
+                      Total: {evTickets.length} teams
+                    </span>
+                    <span className="text-emerald-700 font-medium">
+                      Confirmed: {evTickets.filter((t) => t.status === 'confirmed').length}
+                    </span>
+                    <span className="text-[#52504A] font-medium">
+                      Admitted: {evTickets.filter((t) => t.checkedIn).length}
+                    </span>
+                  </div>
+                  {evTickets.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={downloadAttendeesCsv}
+                      className="inline-flex items-center gap-1.5 border border-[#141413] bg-white px-3 py-1.5 text-xs font-semibold text-[#141413] hover:bg-[#FAF8F5] transition-colors rounded shadow-xs"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[#D94E28]" /> Export Roster CSV
+                    </button>
+                  )}
+                </div>
+
+                <div className="divide-y divide-[#E4E0D8]">
+                  {evTickets.length === 0 ? (
+                    <p className="py-4 text-xs text-[#6B6861]">No tickets booked for this event yet.</p>
+                  ) : (
+                    evTickets.map((t) => (
+                      <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
+                        <div>
+                          <span className="font-mono font-bold">{t.code}</span> •{' '}
+                          <span className="font-semibold">{t.teamName}</span> ({t.visitorType})
+                          {t.assignedRoom && (
+                            <span className="ml-2 font-mono text-[10px] bg-amber-50 text-amber-800 px-1.5 py-0.5 rounded border border-amber-200">
+                              {t.assignedRoom}
+                            </span>
+                          )}
+                          {t.checkedIn && (
+                            <span className="ml-2 text-[10px] text-emerald-700 font-bold uppercase">
+                              ✓ Admitted
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={t.status === 'confirmed'}
+                            onClick={() => updateTicketStatus(t.id, 'confirmed')}
+                            className={`rounded border px-2.5 py-1 font-semibold transition-colors ${
+                              t.status === 'confirmed'
+                                ? 'border-[#15803D] bg-[#15803D] text-white cursor-default'
+                                : 'border-[#15803D] bg-white text-[#15803D] hover:bg-[#ECFDF5]'
+                            }`}
+                          >
+                            {t.status === 'confirmed' ? '✓ Confirmed' : 'Confirm'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={t.status === 'waitlisted'}
+                            onClick={() => updateTicketStatus(t.id, 'waitlisted')}
+                            className={`rounded border px-2.5 py-1 font-semibold transition-colors ${
+                              t.status === 'waitlisted'
+                                ? 'border-[#B45309] bg-[#B45309] text-white cursor-default'
+                                : 'border-[#B45309] bg-white text-[#B45309] hover:bg-[#FFFBEB]'
+                            }`}
+                          >
+                            {t.status === 'waitlisted' ? 'Waitlisted' : 'Waitlist'}
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {tab === 'payments' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-[#E4E0D8]">
+                  <div className="text-xs text-[#6B6861]">
+                    Showing UPI payments submitted for <strong>{active.title}</strong>
+                  </div>
+                  <button
+                    onClick={() => fetchPayments()}
+                    className="text-xs font-semibold underline text-[#141413]"
+                  >
+                    Refresh Payments
+                  </button>
+                </div>
+
+                {evPayments.length === 0 ? (
+                  <p className="py-6 text-xs text-[#6B6861] text-center">
+                    No payment submissions for this event yet.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#E4E0D8]">
+                    {evPayments.map((p) => {
+                      const isPending = p.status === 'pending';
+                      const isApproved = p.status === 'approved';
+                      return (
+                        <div
+                          key={p.id}
+                          className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-xs"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  isPending
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : isApproved
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-red-100 text-red-800'
+                                }`}
+                              >
+                                {p.status}
+                              </span>
+                              <span className="font-semibold text-[#141413]">{p.teamName}</span>
+                              <span className="text-[#6B6861]">({p.userName} &bull; {p.userEmail})</span>
+                            </div>
+
+                            <div className="flex items-center gap-2 font-mono">
+                              <span className="text-[#6B6861]">UTR:</span>
+                              <span className="font-bold text-[#D94E28]">{p.utrNumber}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(p.utrNumber);
+                                  setCopiedUtr(p.utrNumber);
+                                  setTimeout(() => setCopiedUtr(null), 2000);
+                                }}
+                                className="text-[#6B6861] hover:text-[#141413]"
+                              >
+                                {copiedUtr === p.utrNumber ? (
+                                  <Check className="h-3 w-3 text-emerald-600 inline" />
+                                ) : (
+                                  <Copy className="h-3 w-3 inline" />
+                                )}
+                              </button>
+                              <span className="rounded bg-[#141413] px-1.5 py-0.2 text-[10px] font-bold text-white">
+                                ₹{p.amount}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {isPending ? (
+                              <>
+                                <button
+                                  onClick={() => approvePayment(p.id)}
+                                  className="inline-flex items-center gap-1 rounded bg-emerald-700 px-3 py-1.5 font-bold uppercase text-white hover:bg-emerald-800 text-[11px]"
+                                >
+                                  <CheckCircle className="h-3.5 w-3.5" /> Approve
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    const reason = prompt('Rejection reason (shown to participant):', 'UTR not found in statement');
+                                    if (reason !== null) rejectPayment(p.id, reason);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded border border-red-300 bg-red-50 px-3 py-1.5 font-bold uppercase text-red-700 hover:bg-red-100 text-[11px]"
+                                >
+                                  <XCircle className="h-3.5 w-3.5" /> Reject
+                                </button>
+                              </>
+                            ) : isApproved ? (
+                              <span className="text-emerald-700 font-semibold inline-flex items-center gap-1">
+                                <CheckCircle className="h-3.5 w-3.5" /> Confirmed
+                              </span>
+                            ) : (
+                              <span className="text-red-700 font-semibold inline-flex items-center gap-1">
+                                <XCircle className="h-3.5 w-3.5" /> Rejected
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'staff' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E4E0D8]">
+                  <div>
+                    <h3 className="font-serif text-lg font-bold text-[#141413]">
+                      Room Supervisors &amp; Event Volunteers
+                    </h3>
+                    <p className="text-xs text-[#6B6861]">
+                      Appoint trusted students or coordinators to scan passes, monitor hall rooms, and manage check-ins for <strong>{active.title}</strong>.
+                    </p>
+                  </div>
+
+                  <Link
+                    to="/scanner"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#141413] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#D94E28] transition-colors"
+                  >
+                    <QrCode className="h-3.5 w-3.5" /> Launch QR Scanner Desk →
+                  </Link>
+                </div>
+
+                {/* Appoint Staff Form */}
+                <form
+                  onSubmit={handleAppointStaff}
+                  className="rounded-xl border-2 border-[#141413] bg-[#FAF8F5] p-5 space-y-3"
+                >
+                  <div className="font-mono text-xs font-bold uppercase tracking-wider text-[#D94E28] flex items-center gap-1.5">
+                    <UserPlus className="h-3.5 w-3.5" /> Appoint New Staff / Hall Supervisor
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-5">
+                    <input
+                      required
+                      value={staffName}
+                      onChange={(e) => setStaffName(e.target.value)}
+                      placeholder="Staff Member Name"
+                      className="border border-[#E4E0D8] bg-white px-3 py-2 text-xs rounded-sm focus:border-[#141413] focus:outline-none"
+                    />
+
+                    <input
+                      required
+                      type="email"
+                      value={staffEmail}
+                      onChange={(e) => setStaffEmail(e.target.value)}
+                      placeholder="Email Address"
+                      className="border border-[#E4E0D8] bg-white px-3 py-2 text-xs rounded-sm focus:border-[#141413] focus:outline-none"
+                    />
+
+                    <input
+                      required
+                      type="password"
+                      value={staffPassword}
+                      onChange={(e) => setStaffPassword(e.target.value)}
+                      placeholder="Login Password"
+                      className="border border-[#E4E0D8] bg-white px-3 py-2 text-xs rounded-sm focus:border-[#141413] focus:outline-none"
+                    />
+
+                    <select
+                      value={staffRole}
+                      onChange={(e) => setStaffRole(e.target.value as 'volunteer' | 'supervisor')}
+                      className="border border-[#E4E0D8] bg-white px-3 py-2 text-xs rounded-sm capitalize focus:border-[#141413] focus:outline-none font-semibold"
+                    >
+                      <option value="supervisor">Room Supervisor</option>
+                      <option value="volunteer">Event Volunteer</option>
+                    </select>
+
+                    <input
+                      value={staffRoom}
+                      onChange={(e) => setStaffRoom(e.target.value)}
+                      placeholder="Assigned Room / Door (e.g. Hall 1)"
+                      className="border border-[#E4E0D8] bg-white px-3 py-2 text-xs rounded-sm focus:border-[#141413] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="submit"
+                      disabled={appointing}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#D94E28] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#bf4321] disabled:opacity-50"
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      {appointing ? 'Appointing...' : 'Appoint Staff Member'}
+                    </button>
+                  </div>
+                </form>
+
+                {/* Appointed Staff Roster */}
+                <div className="rounded-xl border border-[#E4E0D8] bg-white overflow-hidden shadow-xs">
+                  <div className="bg-[#FAF8F5] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#6B6861] border-b border-[#E4E0D8]">
+                    Appointed Roster ({evStaff.length})
+                  </div>
+
+                  {evStaff.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-[#6B6861]">
+                      No supervisors or volunteers appointed for this event yet. Use the form above to add hall supervisors or volunteers.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#E4E0D8]">
+                      {evStaff.map((s) => (
+                        <div
+                          key={s.id}
+                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs hover:bg-[#FAF8F5]"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-[#141413]">{s.name}</span>
+                              <span
+                                className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                                  s.role === 'supervisor'
+                                    ? 'bg-purple-100 text-purple-800 border border-purple-200'
+                                    : 'bg-blue-100 text-blue-800 border border-blue-200'
+                                }`}
+                              >
+                                {s.role === 'supervisor' ? 'Room Supervisor' : 'Volunteer'}
+                              </span>
+                              {s.assignedRoom && (
+                                <span className="rounded bg-[#141413] text-white px-2 py-0.5 text-[10px] font-mono">
+                                  {s.assignedRoom}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[#6B6861] font-mono text-[11px]">
+                              {s.email} {s.appointedBy ? `• Appointed by ${s.appointedBy}` : ''}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <Link
+                              to="/scanner"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#141413] hover:underline"
+                            >
+                              <QrCode className="h-3 w-3" /> Scanner Terminal
+                            </Link>
+
+                            <button
+                              onClick={() => removeUser(s.id)}
+                              className="text-red-600 hover:text-red-800 text-xs font-semibold"
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {tab === 'scoring' && (
+              <div className="space-y-6">
+                {/* Standardized Scoring Criteria Banner */}
+                <div className="rounded-xl border border-[#D94E28] bg-orange-50/40 p-4 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase font-bold text-[#D94E28] tracking-wider flex items-center gap-1.5">
+                      <Sliders className="w-3.5 h-3.5" /> Official 4-Part Evaluation Criteria (100 pts total)
+                    </span>
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#141413]">
+                      <span>💡 <strong>Innovation:</strong> 25 pts</span>
+                      <span>⚙️ <strong>Technical Complexity:</strong> 25 pts</span>
+                      <span>🎨 <strong>UI/UX Design:</strong> 25 pts</span>
+                      <span>🎤 <strong>Presentation &amp; Defense:</strong> 25 pts</span>
+                    </div>
+                  </div>
+
+                  <Link
+                    to="/judge"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#141413] hover:bg-[#D94E28] px-4 py-2 text-xs font-bold text-white transition-colors shadow-xs"
+                  >
+                    <Gavel className="w-3.5 h-3.5" /> Open Full Jury Desk →
+                  </Link>
+                </div>
+
+                {evSubs.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-[#6B6861]">
+                    No submissions received for this event yet.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {evSubs.map((s) => {
+                      const currentVal = scores[s.id] !== undefined ? scores[s.id] : (s.score !== undefined ? s.score : '');
+                      const hasRubric = Boolean(s.rubric && (s.rubric.innovation !== undefined || s.rubric.technical !== undefined));
+
+                      return (
+                        <div
+                          key={s.id}
+                          className="rounded-xl border border-[#E4E0D8] bg-white p-5 space-y-4 shadow-xs"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#FAF8F5] pb-3">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-serif text-base font-bold text-[#141413]">
+                                  {s.teamName}
+                                </span>
+                                {s.qualified && (
+                                  <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                    <Trophy className="w-3 h-3 text-amber-600" /> Shortlisted Finalist
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-[#6B6861] mt-0.5">
+                                Submitter: {s.userName} • Round ID: {s.roundId} • Time: {s.submittedAt}
+                              </div>
+                            </div>
+
+                            {/* Project Deliverable Link */}
+                            <a
+                              href={s.content.startsWith('http') ? s.content : `https://${s.content}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E0D8] bg-[#FAF8F5] px-3 py-1.5 text-xs font-mono font-bold text-[#D94E28] hover:border-[#141413] transition-colors"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span className="max-w-[200px] truncate">{s.content}</span>
+                            </a>
+                          </div>
+
+                          {/* 4-Criteria Breakdown Badges */}
+                          {hasRubric && s.rubric ? (
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#FAF8F5] p-3 rounded-xl border border-[#E4E0D8]/60 text-xs">
+                              <div className="p-2 bg-white rounded-lg border border-[#E4E0D8]">
+                                <span className="text-[10px] font-mono text-[#6B6861] block">💡 Innovation</span>
+                                <span className="font-bold font-mono text-[#141413]">{s.rubric.innovation ?? '—'} / 25</span>
+                              </div>
+                              <div className="p-2 bg-white rounded-lg border border-[#E4E0D8]">
+                                <span className="text-[10px] font-mono text-[#6B6861] block">⚙️ Technical</span>
+                                <span className="font-bold font-mono text-[#141413]">{s.rubric.technical ?? '—'} / 25</span>
+                              </div>
+                              <div className="p-2 bg-white rounded-lg border border-[#E4E0D8]">
+                                <span className="text-[10px] font-mono text-[#6B6861] block">🎨 UI / UX</span>
+                                <span className="font-bold font-mono text-[#141413]">{s.rubric.design ?? '—'} / 25</span>
+                              </div>
+                              <div className="p-2 bg-white rounded-lg border border-[#E4E0D8]">
+                                <span className="text-[10px] font-mono text-[#6B6861] block">🎤 Presentation</span>
+                                <span className="font-bold font-mono text-[#141413]">{s.rubric.presentation ?? '—'} / 25</span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="text-[11px] text-[#6B6861] italic bg-[#FAF8F5] px-3 py-2 rounded-lg">
+                              Criteria pending evaluation by jury panel (Use Jury Desk to score individual rubrics).
+                            </div>
+                          )}
+
+                          {/* Feedback & Evaluator Info */}
+                          {s.feedback && (
+                            <div className="text-xs bg-amber-50/60 border border-amber-200/60 p-3 rounded-lg text-amber-950">
+                              <span className="font-bold block text-[10px] uppercase tracking-wider text-amber-800">
+                                Judge Feedback ({s.evaluatedBy || 'Evaluator'}):
+                              </span>
+                              <p className="mt-0.5 italic">"{s.feedback}"</p>
+                            </div>
+                          )}
+
+                          {/* Quick Score & Shortlist Action */}
+                          <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[#FAF8F5]">
+                            <div className="flex items-center gap-2">
+                              <label className="text-xs font-bold text-[#141413]">
+                                Cumulative Total Marks:
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  value={currentVal}
+                                  placeholder="0-100"
+                                  onChange={(e) => {
+                                    const raw = e.target.value.replace(/[^0-9]/g, '');
+                                    const num = raw === '' ? '' : Math.min(100, Math.max(0, parseInt(raw, 10)));
+                                    setScores((p) => ({ ...p, [s.id]: num }));
+                                  }}
+                                  className="w-20 border-2 border-[#141413] rounded-lg px-2.5 py-1 font-mono font-bold text-center text-sm focus:border-[#D94E28] outline-none bg-white"
+                                />
+                                <span className="font-mono text-xs text-[#6B6861]">/ 100</span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const finalScore = Number(currentVal) || 0;
+                                  gradeSubmission(s.id, finalScore, false, s.rubric, s.feedback);
+                                }}
+                                className="rounded-lg border border-[#E4E0D8] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#141413] hover:bg-[#FAF8F5] transition-colors"
+                              >
+                                Save Score
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const finalScore = Number(currentVal) || 0;
+                                  gradeSubmission(s.id, finalScore, true, s.rubric, s.feedback);
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#141413] hover:bg-[#D94E28] px-4 py-1.5 text-xs font-bold text-white transition-colors shadow-xs"
+                              >
+                                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                                Save &amp; Shortlist Finalist
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'notices' && (
+              <div className="grid gap-6 md:grid-cols-2">
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!annTitle.trim()) return;
+                    await addAnnouncement(active.id, annTitle, annMsg);
+                    setAnnTitle('');
+                    setAnnMsg('');
+                  }}
+                  className="space-y-3 border border-[#E4E0D8] p-4"
+                >
+                  <div className="font-serif text-lg font-bold">Post Announcement</div>
+                  <input required value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} placeholder="Title" className="w-full border border-[#E4E0D8] px-3 py-2 text-xs" />
+                  <textarea required rows={3} value={annMsg} onChange={(e) => setAnnMsg(e.target.value)} placeholder="Message..." className="w-full border border-[#E4E0D8] px-3 py-2 text-xs" />
+                  <button type="submit" className="bg-[#D94E28] px-4 py-2 text-xs font-semibold text-white">Post Notice</button>
+                </form>
+
+                <div className="flex flex-col justify-between border border-[#E4E0D8] p-4">
+                  <div>
+                    <div className="font-serif text-lg font-bold">Leaderboard Visibility</div>
+                    <p className="mt-1 text-xs text-[#4A4843]">Publish or hide the live leaderboard on the event page.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleLeaderboard(active.id)}
+                    className={`mt-4 rounded border py-2.5 text-xs font-semibold text-white transition-colors ${
+                      active.leaderboardPublished
+                        ? 'border-[#15803D] bg-[#15803D] hover:bg-[#166534]'
+                        : 'border-[#141413] bg-[#141413] hover:bg-[#33312E]'
+                    }`}
+                  >
+                    {active.leaderboardPublished ? 'Published (Click to Hide)' : 'Hidden (Click to Publish)'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

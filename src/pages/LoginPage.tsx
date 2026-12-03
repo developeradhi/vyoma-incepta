@@ -1,0 +1,250 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCampus } from '../store/CampusContext';
+import { BietEmblem, UnicsLogo, VyomaLogo } from '../components/BrandLogos';
+
+export function LoginPage() {
+  const { currentUser, login, loginWithOAuthToken, signup, logout, notify } =
+    useCampus();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [name, setName] = useState('');
+  const [college, setCollege] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const routeByRole = (role: string) => {
+    if (role === 'superadmin' || role === 'admin') return '/admin';
+    if (role === 'organizer') return '/organizer';
+    if (role === 'treasurer') return '/payments';
+    if (role === 'judge') return '/judge';
+    if (role === 'supervisor') return '/supervisor';
+    if (role === 'volunteer') return '/scanner';
+    return '/tickets';
+  };
+
+  // Handle incoming OAuth redirect token or error
+  useEffect(() => {
+    const oauthToken = searchParams.get('oauth_token');
+    const oauthError = searchParams.get('oauth_error');
+
+    if (oauthToken) {
+      setBusy(true);
+      loginWithOAuthToken(oauthToken).then((u) => {
+        setBusy(false);
+        setSearchParams({}, { replace: true });
+        if (u) {
+          navigate(routeByRole(u.role));
+        }
+      });
+    } else if (oauthError) {
+      notify(`OAuth error: ${decodeURIComponent(oauthError)}`);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, loginWithOAuthToken, navigate, notify]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    setBusy(true);
+    const user =
+      mode === 'login'
+        ? await login(email, password)
+        : await signup(name, email, password, college);
+    setBusy(false);
+    if (user) {
+      navigate(routeByRole(user.role));
+    } else {
+      setFormError(
+        mode === 'login'
+          ? 'Sign in failed. Check your email and password and try again.'
+          : 'Could not create account. Please check your details (password min 8 chars).'
+      );
+    }
+  };
+
+  return (
+    <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md items-center px-4 py-12">
+      <div className="w-full rounded-2xl border border-[#2A2229] bg-[#101016] p-8 shadow-xl">
+        <div className="mb-5 flex items-center justify-between border-b border-[#2A2229] pb-4">
+          <BietEmblem className="h-9 w-auto opacity-95" />
+          <UnicsLogo className="h-9 w-auto opacity-95" />
+          <VyomaLogo className="h-11 w-auto" />
+        </div>
+        <span className="font-mono text-[11px] uppercase tracking-wider text-[#E8C4B0]">
+          INCEPTA &bull; Account Access
+        </span>
+        <h1 className="mt-1 font-serif text-3xl font-bold text-[#F4E9E4]">
+          {mode === 'login' ? 'Sign In' : 'Create Account'}
+        </h1>
+        <p className="mt-1 text-xs text-[#B89AA2]">
+          {mode === 'login'
+            ? 'Enter your email and password, or use quick social login.'
+            : 'Create your INCEPTA account using your email, college name, and password.'}
+        </p>
+
+        {/* Social Logins */}
+        <div className="mt-6 space-y-2">
+          <a
+            href="/api/auth/oauth/google"
+            className="flex w-full items-center justify-center gap-3 rounded-lg border border-[#2A2229] bg-[#07070A] px-4 py-2 text-xs font-semibold text-[#F4E9E4] transition hover:border-[#E8C4B0]"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24">
+              <path
+                fill="#4285F4"
+                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+              />
+            </svg>
+            Continue with Google
+          </a>
+
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href="/api/auth/oauth/github"
+              className="flex items-center justify-center gap-2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs font-semibold text-[#F4E9E4] transition hover:border-[#E8C4B0]"
+            >
+              <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+                <path
+                  fillRule="evenodd"
+                  clipRule="evenodd"
+                  d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+                />
+              </svg>
+              GitHub
+            </a>
+
+            <a
+              href="/api/auth/oauth/linkedin"
+              className="flex items-center justify-center gap-2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs font-semibold text-[#F4E9E4] transition hover:border-[#E8C4B0]"
+            >
+              <svg className="h-4 w-4 fill-[#0A66C2]" viewBox="0 0 24 24">
+                <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.45c-.89 0-1.61.72-1.61 1.61s.72 1.61 1.61 1.61 1.61-.72 1.61-1.61-.72-1.61-1.61-1.61Z" />
+              </svg>
+              LinkedIn
+            </a>
+          </div>
+        </div>
+
+        <div className="relative my-6 text-center">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-[#2A2229]"></div>
+          </div>
+          <span className="relative bg-[#101016] px-3 text-[11px] uppercase tracking-wider text-[#B89AA2]">
+            Or continue with email
+          </span>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === 'signup' && (
+            <>
+              <div>
+                <label className="text-xs font-semibold text-[#E8C4B0]">Full Name</label>
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Your full name"
+                  className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] placeholder:text-[#B89AA2] outline-none focus:border-[#E8C4B0]"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-[#E8C4B0]">College Name</label>
+                <input
+                  required
+                  value={college}
+                  onChange={(e) => setCollege(e.target.value)}
+                  placeholder="Enter your college name"
+                  className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] placeholder:text-[#B89AA2] outline-none focus:border-[#E8C4B0]"
+                />
+              </div>
+            </>
+          )}
+
+          <div>
+            <label className="text-xs font-semibold text-[#E8C4B0]">Email</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="mail@mail.com"
+              className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] placeholder:text-[#B89AA2] outline-none focus:border-[#E8C4B0]"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-[#E8C4B0]">Password</label>
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] placeholder:text-[#B89AA2] outline-none focus:border-[#E8C4B0]"
+            />
+          </div>
+
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-500/60 bg-rose-950/60 px-3 py-2 text-xs font-medium text-rose-200"
+            >
+              {formError}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full rounded-lg bg-[#E8C4B0] py-2.5 text-xs font-bold uppercase tracking-wider text-[#07070A] transition-colors hover:bg-[#F2D9A6] disabled:opacity-60"
+          >
+            {busy ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
+          </button>
+
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                navigate('/');
+              }}
+              className="w-full rounded-lg border border-[#2A2229] bg-[#07070A] py-2 text-xs font-semibold text-[#F4E9E4] transition-colors hover:border-[#E8C4B0]"
+            >
+              Sign Out ({currentUser.name} • {currentUser.role})
+            </button>
+          )}
+        </form>
+
+        <p className="mt-4 text-center text-xs text-[#B89AA2]">
+          {mode === 'login' ? "Don't have an account?" : 'Already registered?'}{' '}
+          <button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setMode(mode === 'login' ? 'signup' : 'login');
+            }}
+            className="font-semibold text-[#E8C4B0] hover:underline"
+          >
+            {mode === 'login' ? 'Sign up' : 'Sign in'}
+          </button>
+        </p>
+      </div>
+    </div>
+  );
+}

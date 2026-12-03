@@ -1,0 +1,528 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { motion, useScroll } from 'framer-motion';
+import {
+  ArrowRight,
+  Calendar,
+  ChevronDown,
+  Clock,
+  Edit3,
+  MapPin,
+  Radio,
+  Sparkles,
+  Trophy,
+  Users,
+} from 'lucide-react';
+import { useCampus } from '../store/CampusContext';
+import { BietEmblem, UnicsLogo, VyomaLogo } from '../components/BrandLogos';
+import { LandingContentEditor } from '../components/LandingContentEditor';
+import {
+  canEditSiteContent,
+  DEFAULT_ABOUT_HEADING,
+  getSiteOverrides,
+} from '../utils/siteContent';
+
+function useCountdown(targetIso: string) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const diff = Math.max(0, new Date(targetIso).getTime() - now);
+  const d = Math.floor(diff / 86400000);
+  const h = Math.floor((diff % 86400000) / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  const s = Math.floor((diff % 60000) / 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return { d: pad(d), h: pad(h), m: pad(m), s: pad(s) };
+}
+
+export function HomePage() {
+  const { currentUser, events, tickets, submissions, updateEvent, notify } = useCampus();
+  const { scrollYProgress } = useScroll();
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [editorTab, setEditorTab] = useState<'hero' | 'prizes' | 'organizers' | 'faqs' | null>(null);
+
+  const canEdit = canEditSiteContent(currentUser);
+
+  const rawMainEvent = useMemo(
+    () => events.find((e) => e.id === 'evt-hackbiet') ?? events[0],
+    [events]
+  );
+
+  const mainEvent = useMemo(() => {
+    if (!rawMainEvent) return undefined;
+    return { ...getSiteOverrides(rawMainEvent.id), ...rawMainEvent };
+  }, [rawMainEvent]);
+
+  const siteTitle =
+    mainEvent?.title && !/hack\s*biet/i.test(mainEvent.title) ? mainEvent.title : 'INCEPTA';
+  const aboutHeading = mainEvent?.aboutHeading || DEFAULT_ABOUT_HEADING;
+
+  const countdown = useCountdown(mainEvent?.startIso ?? '2026-12-12T09:30:00+05:30');
+
+  const mainBooked = useMemo(
+    () => (mainEvent ? tickets.filter((t) => t.eventId === mainEvent.id).length : 0),
+    [tickets, mainEvent]
+  );
+  const capacityLeft = Math.max(0, (mainEvent?.capacity ?? 60) - mainBooked);
+
+  const notices = useMemo(
+    () =>
+      events.flatMap((e) =>
+        e.announcements.map((a) => ({ ...a, eventTitle: e.title, eventId: e.id }))
+      ),
+    [events]
+  );
+
+  const topFive = useMemo(() => {
+    return [...submissions]
+      .filter((s) => !mainEvent || s.eventId === mainEvent.id)
+      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+      .slice(0, 5);
+  }, [submissions, mainEvent]);
+
+  const faqs = useMemo(() => {
+    if (mainEvent?.faqs && mainEvent.faqs.length > 0) return mainEvent.faqs;
+    return [
+      {
+        q: 'Who can participate in INCEPTA?',
+        a: 'Students from BIET Davangere and external engineering/degree colleges with a valid college ID card.',
+      },
+      {
+        q: 'How are passes verified at the venue?',
+        a: 'Every confirmed team receives a QR pass card with P1–P4 member badges. Volunteers scan it at entry alongside your college ID.',
+      },
+      {
+        q: 'Can we edit team members after registering?',
+        a: 'You can save your registration draft at any step before UPI submission, or contact the Organizer Desk for post-approval edits.',
+      },
+    ];
+  }, [mainEvent]);
+
+  // Editor state is managed via editorTab + LandingContentEditor
+
+  return (
+    <div className="relative z-10 pb-20 md:pb-8">
+      {/* Scroll Progress */}
+      <motion.div
+        style={{ scaleX: scrollYProgress }}
+        className="fixed left-0 right-0 top-0 z-50 h-0.5 origin-left bg-[#E8C4B0]"
+        aria-hidden="true"
+      />
+
+      {/* 1. FULL-SCREEN HERO */}
+      <section className="relative flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center overflow-hidden border-b border-[#2A2229] px-4 py-12 text-center sm:px-6 lg:px-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/4 h-72 w-80 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(232,196,176,0.18)_0%,rgba(201,139,155,0.08)_45%,transparent_72%)] blur-3xl sm:h-96 sm:w-[38rem]"
+        />
+
+        <span className="relative inline-flex items-center gap-2 rounded-full border border-[#E8C4B0]/30 bg-[#101015]/80 px-4 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F2D9A6]">
+          <Sparkles className="h-3 w-3" /> BIET Davangere &bull; Presented By UniCS
+        </span>
+
+        <h1 className="relative mt-4 font-serif text-5xl font-bold tracking-[0.14em] text-[#F4E9E4] sm:text-7xl lg:text-8xl">
+          {siteTitle}
+        </h1>
+
+        <div className="vyoma-hero-logo relative mt-3 flex justify-center">
+          <VyomaLogo className="w-[62vw] max-w-[520px] h-auto" />
+        </div>
+
+        <p className="relative mt-3 max-w-2xl text-sm leading-relaxed text-[#B89AA2] sm:text-base">
+          {mainEvent?.tagline ??
+            'Flagship Campus Innovation & Tech Event Conducted by Vyoma'}
+        </p>
+
+        {/* Plain-text Date + Venue Chips */}
+        <div className="relative mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2A2229] bg-[#101015] px-3.5 py-1.5 font-mono text-xs text-[#F4E9E4]">
+            <Calendar className="h-3.5 w-3.5 text-[#E8C4B0]" />
+            {mainEvent?.date ?? '12 Dec, 9:30 AM'}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2A2229] bg-[#101015] px-3.5 py-1.5 font-mono text-xs text-[#F4E9E4]">
+            <MapPin className="h-3.5 w-3.5 text-[#C98B9B]" />
+            {mainEvent?.venueName ?? 'BIET Administrative Block'}, BIET Davangere
+          </span>
+        </div>
+
+        {/* Countdown Tiles */}
+        <div
+          aria-label="Event countdown"
+          className="relative mt-7 grid grid-cols-4 gap-2.5 sm:gap-4"
+        >
+          {[
+            { val: countdown.d, label: 'Days' },
+            { val: countdown.h, label: 'Hours' },
+            { val: countdown.m, label: 'Min' },
+            { val: countdown.s, label: 'Sec' },
+          ].map((tile) => (
+            <div
+              key={tile.label}
+              className="flex min-w-[66px] flex-col items-center rounded-xl border border-[#2A2229] bg-[#101015]/90 px-3 py-2.5 sm:min-w-[84px] sm:py-3"
+            >
+              <span className="font-mono text-2xl font-bold text-[#F2D9A6] sm:text-3xl">
+                {tile.val}
+              </span>
+              <span className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">
+                {tile.label}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {/* Primary CTA */}
+        <div className="relative mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            to="/register"
+            className="inline-flex items-center gap-2 rounded-full bg-[#E8C4B0] px-7 py-3 text-sm font-bold text-[#07070A] shadow-lg transition-all hover:-translate-y-0.5 hover:bg-[#F2D9A6]"
+          >
+            Register for {siteTitle} <ArrowRight className="h-4 w-4" />
+          </Link>
+          <a
+            href="#timeline-heading"
+            className="inline-flex items-center gap-2 rounded-full border border-[#2A2229] bg-[#101015] px-6 py-3 text-sm font-semibold text-[#F4E9E4] transition-colors hover:border-[#E8C4B0]"
+          >
+            Rounds &amp; Timeline
+          </a>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => setEditorTab(editorTab === 'hero' ? null : 'hero')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E8C4B0]/50 bg-[#101015] px-5 py-3 text-xs font-semibold text-[#E8C4B0] hover:bg-[#E8C4B0] hover:text-[#07070A]"
+            >
+              <Edit3 className="h-3.5 w-3.5" /> Edit Hero &amp; About
+            </button>
+          )}
+        </div>
+
+        {/* 1st College Logo, 2nd Forum Logo, 3rd Team Logo Strip */}
+        <div className="relative mt-10 flex flex-wrap items-center justify-center gap-4 rounded-2xl border border-[#2A2229] bg-[#101015]/75 px-6 py-4">
+          <BietEmblem className="h-20 w-20 shrink-0 sm:h-24 sm:w-24" />
+          <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
+          <UnicsLogo className="h-20 w-20 shrink-0 sm:h-24 sm:w-24" />
+          <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
+          <VyomaLogo className="h-16 w-auto shrink-0 sm:h-20" />
+          <div className="w-full text-center pt-1">
+            <span className="block font-mono text-[10px] uppercase tracking-wider text-[#C98B9B]">
+              BIET Davangere &bull; UniCS Forum (Beyond Academics) &bull; Team Vyoma
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-6xl space-y-20 px-4 pt-16 sm:px-6 lg:px-8">
+        {canEdit && editorTab && mainEvent && (
+          <LandingContentEditor
+            event={mainEvent}
+            initialTab={editorTab}
+            onSave={updateEvent}
+            onClose={() => setEditorTab(null)}
+            notify={notify}
+          />
+        )}
+
+        {/* 2. ABOUT INCEPTA (Two-column block + key facts) */}
+        <section aria-labelledby="about-heading" className="grid gap-8 lg:grid-cols-12 lg:items-center">
+          <div className="lg:col-span-6 space-y-4">
+            <span className="font-mono text-xs uppercase tracking-widest text-[#C98B9B]">
+              About {siteTitle}
+            </span>
+            <h2 id="about-heading" className="font-serif text-3xl font-bold text-[#F4E9E4] sm:text-4xl">
+              {aboutHeading}
+            </h2>
+            <p className="text-sm leading-relaxed text-[#B89AA2]">
+              {mainEvent?.description ??
+                'Build a working software or hardware prototype around Campus Sustainability, EdTech, or FinTech — conducted by Vyoma at BIET Davangere.'}
+            </p>
+            <p className="font-mono text-xs text-[#E8C4B0]">
+              Venue: {mainEvent?.venueName ?? 'BIET Workshop'} &bull; BIET Campus, Shamanur Road, Davangere
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 lg:col-span-6">
+            {[
+              {
+                label: 'Team Size',
+                value: `${mainEvent?.teamMin ?? 2}–${mainEvent?.teamMax ?? 4} Members`,
+                icon: Users,
+              },
+              {
+                label: 'Registration Fee',
+                value:
+                  (mainEvent?.studentFee ?? 0) === 0
+                    ? 'Open to All Colleges (Free)'
+                    : `₹${mainEvent?.studentFee} / Team`,
+                icon: Sparkles,
+              },
+              {
+                label: 'Prize Pool',
+                value: mainEvent?.prize ?? '₹35,000',
+                icon: Trophy,
+              },
+              {
+                label: 'Capacity Left',
+                value: `${capacityLeft} / ${mainEvent?.capacity ?? 60} Teams`,
+                icon: Clock,
+              },
+            ].map((fact) => (
+              <div
+                key={fact.label}
+                className="rounded-2xl border border-[#2A2229] bg-[#101015] p-5"
+              >
+                <fact.icon className="h-5 w-5 text-[#E8C4B0]" />
+                <div className="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">
+                  {fact.label}
+                </div>
+                <div className="mt-1 font-serif text-xl font-bold text-[#F4E9E4]">
+                  {fact.value}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 3. VERTICAL TIMELINE FOR ROUNDS */}
+        <section aria-labelledby="timeline-heading">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#2A2229] pb-4">
+            <div>
+              <span className="font-mono text-xs uppercase tracking-widest text-[#C98B9B]">
+                Competition Flow
+              </span>
+              <h2 id="timeline-heading" className="mt-1 font-serif text-3xl font-bold text-[#F4E9E4]">
+                Rounds &amp; Milestones
+              </h2>
+            </div>
+            <Link to="/schedule" className="font-mono text-xs text-[#E8C4B0] hover:underline">
+              Full Fest Schedule →
+            </Link>
+          </div>
+
+          <ol className="relative mt-8 ml-3 space-y-6 border-l border-[#2A2229] pl-7">
+            {(mainEvent?.rounds ?? []).map((r, idx) => {
+              const isLive = r.status === 'live';
+              const isDone = r.status === 'ended';
+              return (
+                <li key={r.id} className="relative rounded-2xl border border-[#2A2229] bg-[#101015] p-5">
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -left-[35px] top-6 h-3.5 w-3.5 rounded-full border-2 border-[#07070A] ${
+                      isLive
+                        ? 'bg-[#F2D9A6] shadow-[0_0_12px_rgba(242,217,166,0.7)]'
+                        : isDone
+                          ? 'bg-[#E8C4B0]'
+                          : 'bg-[#8A6B73]'
+                    }`}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold uppercase text-[#E8C4B0]">
+                      Round 0{idx + 1} &bull; {r.type}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                        isLive
+                          ? 'bg-[#F2D9A6] text-[#07070A]'
+                          : isDone
+                            ? 'border border-[#E8C4B0]/40 text-[#E8C4B0]'
+                            : 'border border-[#2A2229] text-[#B89AA2]'
+                      }`}
+                    >
+                      {isDone ? 'Done' : r.status}
+                    </span>
+                  </div>
+                  <h3 className="mt-2 font-serif text-xl font-bold text-[#F4E9E4]">
+                    {r.title}
+                  </h3>
+                  <p className="mt-1 text-xs text-[#B89AA2]">{r.description}</p>
+                  <div className="mt-3 font-mono text-[11px] text-[#F2D9A6]">
+                    Duration: {r.durationMinutes} mins &bull; Max Score: {r.maxScore}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        {/* 5. ANNOUNCEMENTS (Live ticker + list) */}
+        <section aria-labelledby="announcements-heading">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <span className="font-mono text-xs uppercase tracking-widest text-[#C98B9B]">
+                Live Feed
+              </span>
+              <h2 id="announcements-heading" className="mt-1 font-serif text-3xl font-bold text-[#F4E9E4]">
+                Announcements
+              </h2>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E8C4B0]/30 bg-[#101015] px-3 py-1 font-mono text-[10px] uppercase text-[#F2D9A6]">
+              <Radio className="h-3 w-3 animate-pulse" /> {notices.length} Updates
+            </span>
+          </div>
+
+          <div className="mt-4 overflow-hidden rounded-xl border border-[#2A2229] bg-[#101015] py-2.5">
+            <div className="marquee-track flex gap-10 whitespace-nowrap font-mono text-xs text-[#E8C4B0]">
+              {(notices.length > 0 ? notices : [{ id: '0', eventTitle: 'INCEPTA', message: 'Registrations open at BIET Davangere.' }]).map((n, idx) => (
+                <span key={`${n.id}-${idx}`}>
+                  &#10022; [{n.eventTitle}] {n.message}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {notices.slice(0, 4).map((n) => (
+              <div
+                key={n.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2A2229] bg-[#101015] px-5 py-3.5"
+              >
+                <div>
+                  <span className="font-mono text-[10px] uppercase text-[#F2D9A6]">
+                    {n.eventTitle} &bull; {n.createdAt}
+                  </span>
+                  <p className="text-sm font-medium text-[#F4E9E4]">{n.title} — {n.message}</p>
+                </div>
+                <Link
+                  to={`/event/${n.eventId}`}
+                  className="font-mono text-xs text-[#E8C4B0] hover:underline"
+                >
+                  Details →
+                </Link>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 6. LIVE LEADERBOARD PREVIEW (Top 5) */}
+        <section aria-labelledby="leaderboard-heading">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="font-mono text-xs uppercase tracking-widest text-[#C98B9B]">
+                Standings
+              </span>
+              <h2 id="leaderboard-heading" className="mt-1 font-serif text-3xl font-bold text-[#F4E9E4]">
+                Live Leaderboard Preview
+              </h2>
+            </div>
+            <Link
+              to="/live"
+              className="rounded-full border border-[#E8C4B0]/40 bg-[#101015] px-4 py-1.5 font-mono text-xs text-[#E8C4B0] hover:bg-[#E8C4B0] hover:text-[#07070A]"
+            >
+              Open Full /live Board →
+            </Link>
+          </div>
+
+          <div className="mt-5 overflow-hidden rounded-2xl border border-[#2A2229] bg-[#101015]">
+            {!mainEvent?.leaderboardPublished ? (
+              <p className="p-8 text-center text-xs text-[#B89AA2]">
+                Results will appear here once published by the Superadmin.
+              </p>
+            ) : topFive.length === 0 ? (
+              <p className="p-8 text-center text-xs text-[#B89AA2]">
+                Submissions will appear here once jury scoring begins.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[#2A2229]">
+                {topFive.map((s, idx) => (
+                  <li key={s.id} className="flex items-center justify-between px-5 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-xs font-bold text-[#F2D9A6]">
+                        0{idx + 1}
+                      </span>
+                      <span className="font-medium text-[#F4E9E4]">{s.teamName}</span>
+                    </div>
+                    <span className="font-mono text-sm font-bold text-[#E8C4B0]">
+                      {s.score ?? 0} pts
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        {/* THE ORGANIZERS */}
+        {/* 7. FAQ ACCORDION (with inline Admin/Organizer editor) */}
+        <section aria-labelledby="faq-heading">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="font-mono text-xs uppercase tracking-widest text-[#C98B9B]">
+                Questions
+              </span>
+              <h2 id="faq-heading" className="mt-1 font-serif text-3xl font-bold text-[#F4E9E4]">
+                Frequently Asked
+              </h2>
+            </div>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setEditorTab('faqs')}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E8C4B0]/50 bg-[#101015] px-4 py-1.5 font-mono text-xs font-semibold text-[#E8C4B0] hover:bg-[#E8C4B0] hover:text-[#07070A]"
+              >
+                <Edit3 className="h-3.5 w-3.5" /> Edit FAQs
+              </button>
+            )}
+          </div>
+
+          <div className="mt-5 space-y-3">
+            {faqs.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={`${item.q}-${idx}`}
+                  className="rounded-xl border border-[#2A2229] bg-[#101015]"
+                >
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-[#F4E9E4]"
+                  >
+                    <span>{item.q}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#E8C4B0] transition-transform ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="border-t border-[#2A2229] px-5 py-3.5 text-xs leading-relaxed text-[#B89AA2]">
+                      {item.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 8. FINAL BIG REGISTER CTA STRIP */}
+        <section className="rounded-3xl border border-[#E8C4B0]/30 bg-gradient-to-r from-[#101015] via-[#18131A] to-[#101015] p-8 text-center sm:p-12">
+          <span className="font-mono text-xs uppercase tracking-widest text-[#F2D9A6]">
+            Limited Team Slots
+          </span>
+          <h2 className="mt-2 font-serif text-3xl font-bold text-[#F4E9E4] sm:text-5xl">
+            Ready to build at {siteTitle}?
+          </h2>
+          <p className="mx-auto mt-3 max-w-lg text-xs text-[#B89AA2] sm:text-sm">
+            Complete the 4-step team registration, pay via UPI, and download your QR pass card.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-2 rounded-full bg-[#E8C4B0] px-8 py-3.5 text-sm font-bold text-[#07070A] transition-transform hover:-translate-y-0.5 hover:bg-[#F2D9A6]"
+            >
+              Start Registration <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              to="/tickets"
+              className="inline-flex items-center gap-2 rounded-full border border-[#2A2229] bg-[#07070A] px-6 py-3.5 text-sm font-semibold text-[#F4E9E4] hover:border-[#E8C4B0]"
+            >
+              View My Pass
+            </Link>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

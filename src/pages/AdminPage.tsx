@@ -1,0 +1,807 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  UserPlus,
+  Trash2,
+  Shield,
+  CreditCard,
+  CheckCircle,
+  XCircle,
+  Clock,
+  Copy,
+  Check,
+  AlertCircle,
+  RefreshCw,
+  Download,
+  Radio,
+} from 'lucide-react';
+import { useCampus } from '../store/CampusContext';
+import type { UserRole } from '../types';
+import { LandingContentEditor } from '../components/LandingContentEditor';
+
+export function AdminPage() {
+  const {
+    currentUser,
+    users,
+    payments,
+    tickets,
+    events,
+    fetchUsers,
+    fetchPayments,
+    approvePayment,
+    rejectPayment,
+    addUser,
+    removeUser,
+    updateUserRole,
+    updateEvent,
+    addAnnouncement,
+    toggleLeaderboard,
+    notify,
+  } = useCampus();
+
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [role, setRole] = useState<UserRole>('organizer');
+
+  // Payment management states
+  const [paymentFilter, setPaymentFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [isProcessing, setIsProcessing] = useState<string | null>(null);
+
+  // Campus Emergency Broadcast Dispatcher state
+  const [broadcastTarget, setBroadcastTarget] = useState<'all' | string>('all');
+  const [broadcastTitle, setBroadcastTitle] = useState('');
+  const [broadcastMessage, setBroadcastMessage] = useState('');
+  const [broadcasting, setBroadcasting] = useState(false);
+  const [broadcastSent, setBroadcastSent] = useState(false);
+
+  const isAdminPlus =
+    currentUser && ['admin', 'superadmin'].includes(currentUser.role);
+
+  useEffect(() => {
+    if (isAdminPlus) {
+      fetchUsers();
+      fetchPayments();
+
+      // Real-time auto-refresh: sync pending payments periodically
+      const timer = setInterval(() => {
+        if (!document.hidden) {
+          fetchPayments();
+        }
+      }, 8000);
+      return () => clearInterval(timer);
+    }
+  }, [isAdminPlus]);
+
+  if (!isAdminPlus) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+        <div className="rounded-2xl border border-[#2A2229] bg-[#101015] p-10 text-[#F4E9E4]">
+          <h1 className="font-serif text-2xl font-bold text-[#F4E9E4]">
+            Admin Access Required
+          </h1>
+          <p className="mt-1.5 text-sm text-[#B89AA2]">
+            Sign in as Superadmin or an authorized Admin to manage site content, roles, and payments.
+          </p>
+          <Link
+            to="/login"
+            className="mt-5 inline-block rounded-full bg-[#E8C4B0] px-6 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
+          >
+            Sign In
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const allowedRoles: UserRole[] =
+    currentUser.role === 'superadmin'
+      ? ['treasurer', 'organizer', 'judge', 'supervisor', 'volunteer', 'admin', 'participant', 'student']
+      : ['treasurer', 'organizer', 'judge', 'supervisor', 'volunteer', 'participant', 'student'];
+
+  const handleAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const slug = name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '.')
+      .replace(/^\.+|\.+$/g, '') || `staff.${Date.now()}`;
+    const internalId = `${slug}.${Date.now().toString().slice(-4)}@staff.incepta.local`;
+    const ok = await addUser({ name, email: internalId, password, college: 'BIET', role });
+    if (ok) {
+      setName('');
+      setPassword('');
+    }
+  };
+
+  const handleCopyUtr = (utr: string) => {
+    navigator.clipboard.writeText(utr);
+    setCopiedUtr(utr);
+    setTimeout(() => setCopiedUtr(null), 2000);
+  };
+
+  const handleApprove = async (id: string) => {
+    setIsProcessing(id);
+    await approvePayment(id);
+    setIsProcessing(null);
+  };
+
+  const handleConfirmReject = async (id: string) => {
+    setIsProcessing(id);
+    await rejectPayment(id, rejectionReason.trim() || 'Payment could not be verified in bank statement');
+    setRejectingId(null);
+    setRejectionReason('');
+    setIsProcessing(null);
+  };
+
+  const downloadPaymentsCsv = () => {
+    const headers = [
+      'Payment ID',
+      'Ticket ID',
+      'Event',
+      'Team Name',
+      'User Name',
+      'Email',
+      'Amount (INR)',
+      'UTR Number',
+      'Status',
+      'Submitted At',
+      'Reviewed By',
+    ];
+    const rows = payments.map((p) => [
+      p.id,
+      p.ticketId,
+      `"${p.eventTitle.replace(/"/g, '""')}"`,
+      `"${p.teamName.replace(/"/g, '""')}"`,
+      `"${p.userName.replace(/"/g, '""')}"`,
+      p.userEmail,
+      p.amount,
+      p.utrNumber,
+      p.status,
+      p.submittedAt,
+      p.reviewedBy || '',
+    ]);
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute(
+      'download',
+      `BIET_Payments_Audit_${new Date().toISOString().slice(0, 10)}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const downloadAllTicketsCsv = () => {
+    const headers = [
+      'Pass Code',
+      'Event Title',
+      'Team Name',
+      'Primary Contact',
+      'Email',
+      'Status',
+      'Day 1 Check-In',
+      'Day 2 Check-In',
+      'Day 3 Check-In',
+      'Checked In At',
+      'Assigned Room',
+      'Seat Number',
+      'Booked At',
+    ];
+    const rows = tickets.map((t) => [
+      t.code,
+      `"${t.eventTitle.replace(/"/g, '""')}"`,
+      `"${t.teamName.replace(/"/g, '""')}"`,
+      `"${t.userName.replace(/"/g, '""')}"`,
+      t.userEmail,
+      t.status,
+      t.day1CheckedIn || t.checkedIn ? 'YES' : 'NO',
+      t.day2CheckedIn ? 'YES' : 'NO',
+      t.day3CheckedIn ? 'YES' : 'NO',
+      t.checkedInAt || '',
+      t.assignedRoom || '',
+      t.seatNumber || '',
+      t.bookedAt,
+    ]);
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute(
+      'download',
+      `BIET_All_Fest_Passes_${new Date().toISOString().slice(0, 10)}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const pendingPayments = payments.filter((p) => p.status === 'pending');
+  const filteredPayments =
+    paymentFilter === 'all'
+      ? payments
+      : payments.filter((p) => p.status === paymentFilter);
+
+  const mainEvent = events.find((e) => e.id === 'evt-hackbiet') ?? events[0];
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 animate-fade-up space-y-12">
+      {/* Top Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#2A2229] pb-6">
+        <div>
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-[#E8C4B0]">
+            <Shield className="h-3.5 w-3.5" /> {currentUser.role} Console
+          </span>
+          <h1 className="mt-1 font-serif text-3xl font-bold text-[#F4E9E4] sm:text-4xl">
+            Admin Operations &amp; Content Control
+          </h1>
+          <p className="mt-1 text-sm text-[#B89AA2]">
+            Full access for Superadmin &amp; authorized Admins/Organizers to edit Hero, About, Prizes &amp; Tracks, FAQs, payments, and roles.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {mainEvent && (
+            <button
+              type="button"
+              onClick={() => toggleLeaderboard(mainEvent.id)}
+              className={`inline-flex items-center gap-1.5 rounded border px-3 py-2 text-xs font-bold transition-colors shadow-xs ${
+                mainEvent.leaderboardPublished
+                  ? 'border-[#15803D] bg-[#15803D] text-white hover:bg-[#166534]'
+                  : 'border-[#F2D9A6] bg-[#F2D9A6] text-[#07070A] hover:bg-[#E8C4B0]'
+              }`}
+            >
+              <Radio className="h-3.5 w-3.5" />
+              {mainEvent.leaderboardPublished ? 'Results Live (Click to Hide)' : 'Publish Results Now'}
+            </button>
+          )}
+          <button
+            onClick={downloadAllTicketsCsv}
+            className="inline-flex items-center gap-1.5 rounded border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] transition-colors"
+          >
+            <Download className="h-3.5 w-3.5 text-emerald-400" /> Export Attendees CSV
+          </button>
+          <button
+            onClick={downloadPaymentsCsv}
+            className="inline-flex items-center gap-1.5 rounded border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] transition-colors"
+          >
+            <Download className="h-3.5 w-3.5 text-[#E8C4B0]" /> Export Audit CSV
+          </button>
+          <button
+            onClick={() => {
+              fetchPayments();
+              fetchUsers();
+            }}
+            className="inline-flex items-center gap-1.5 rounded border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] transition-colors"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-[#F2D9A6]" /> Refresh Data
+          </button>
+          <Link
+            to="/organizer"
+            className="rounded border border-[#E8C4B0]/50 bg-[#101015] px-4 py-2 text-xs font-semibold text-[#F4E9E4] hover:bg-[#E8C4B0] hover:text-[#07070A] transition-colors"
+          >
+            Open Organizer Desk →
+          </Link>
+        </div>
+      </div>
+
+      {/* SECTION 0: FULL LANDING CONTENT EDITOR */}
+      {mainEvent && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
+              INCEPTA Landing Content Editor
+            </h2>
+            <span className="font-mono text-[11px] text-[#F2D9A6]">
+              Full Access: Superadmin &amp; Authorized Admins / Organizers
+            </span>
+          </div>
+          <LandingContentEditor event={mainEvent} onSave={updateEvent} notify={notify} />
+        </section>
+      )}
+
+      {/* SECTION 1: PAYMENT APPROVAL DESK */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-[#E8C4B0]" />
+              <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
+                UPI Payment Verifications
+              </h2>
+              {pendingPayments.length > 0 && (
+                <span className="ml-2 rounded-full bg-[#C98B9B] px-2.5 py-0.5 text-xs font-bold text-[#07070A] animate-pulse">
+                  {pendingPayments.length} Pending
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-[#B89AA2] mt-0.5">
+              Review submitted UTR/reference numbers against the BIET college account. Approving confirms the participant's pass and enables their entry QR.
+            </p>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="flex items-center rounded-xl border border-[#2A2229] bg-[#101015] p-1 text-xs">
+            {(['all', 'pending', 'approved', 'rejected'] as const).map((status) => (
+              <button
+                key={status}
+                onClick={() => setPaymentFilter(status)}
+                className={`rounded-lg px-3 py-1 font-semibold uppercase tracking-wider capitalize transition-all ${
+                  paymentFilter === status
+                    ? 'bg-[#E8C4B0] text-[#07070A] shadow-xs'
+                    : 'text-[#D0BCC2] hover:text-[#F4E9E4]'
+                }`}
+              >
+                {status} {status === 'pending' && pendingPayments.length > 0 && `(${pendingPayments.length})`}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Payments List */}
+        {filteredPayments.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[#2A2229] bg-[#101015] p-12 text-center text-sm text-[#D0BCC2]">
+            <Clock className="mx-auto h-8 w-8 text-[#E8C4B0] mb-2" />
+            No {paymentFilter !== 'all' ? paymentFilter : ''} payment submissions found.
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-[#2A2229] bg-[#101015] shadow-sm">
+            <div className="divide-y divide-[#2A2229]">
+              {filteredPayments.map((p) => {
+                const isPending = p.status === 'pending';
+                const isApproved = p.status === 'approved';
+                const isRejected = p.status === 'rejected';
+
+                return (
+                  <div
+                    key={p.id}
+                    className="p-5 transition-colors hover:bg-[#07070A]/40 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  >
+                    {/* Left: Details */}
+                    <div className="space-y-1.5 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${
+                            isPending
+                              ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60'
+                              : isApproved
+                              ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60'
+                              : 'bg-rose-950/80 text-rose-300 border border-rose-700/60'
+                          }`}
+                        >
+                          {p.status}
+                        </span>
+                        <span className="font-serif text-base font-bold text-[#F4E9E4]">
+                          {p.eventTitle}
+                        </span>
+                        <span className="font-mono text-xs text-[#D0BCC2]">
+                          &bull; Team: <strong className="text-[#F2D9A6]">{p.teamName}</strong>
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#D0BCC2]">
+                        <span>
+                          Payer: <strong className="text-[#F4E9E4]">{p.userName}</strong> ({p.userEmail})
+                        </span>
+                        <span>&bull;</span>
+                        <span>
+                          Submitted: {new Date(p.submittedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                        </span>
+                        {p.reviewedBy && (
+                          <>
+                            <span>&bull;</span>
+                            <span className="italic">
+                              Reviewed by {p.reviewedBy}
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      {/* UTR Copy Bar & Amount */}
+                      <div className="pt-1 flex flex-wrap items-center gap-3">
+                        <div className="inline-flex items-center gap-2 rounded border border-[#2A2229] bg-[#07070A] px-2.5 py-1 font-mono text-xs">
+                          <span className="text-[#D0BCC2]">UTR / Ref:</span>
+                          <span className="font-bold text-[#E8C4B0]">{p.utrNumber}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyUtr(p.utrNumber)}
+                            className="text-[#D0BCC2] hover:text-[#F4E9E4]"
+                            title="Copy UTR to verify in bank"
+                          >
+                            {copiedUtr === p.utrNumber ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </div>
+
+                        <span className="rounded bg-[#E8C4B0] px-2 py-0.5 font-mono text-xs font-bold text-[#07070A]">
+                          ₹{p.amount}
+                        </span>
+
+                        {isRejected && p.rejectionReason && (
+                          <span className="text-xs text-red-600 font-medium">
+                            Reason: {p.rejectionReason}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Right: Actions */}
+                    <div className="flex items-center gap-2 md:self-center shrink-0">
+                      {isPending ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isProcessing === p.id}
+                            onClick={() => handleApprove(p.id)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors"
+                          >
+                            <CheckCircle className="h-3.5 w-3.5" />
+                            Approve
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isProcessing === p.id}
+                            onClick={() => {
+                              setRejectingId(p.id);
+                              setRejectionReason('');
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-red-700 hover:bg-red-100 disabled:opacity-50 transition-colors"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            Reject
+                          </button>
+                        </>
+                      ) : isApproved ? (
+                        <div className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                          <CheckCircle className="h-4 w-4" /> Pass Confirmed
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1 text-xs font-semibold text-red-700">
+                          <XCircle className="h-4 w-4" /> Rejected
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Reject Reason Modal Dialog */}
+        {rejectingId && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-fade-in">
+            <div className="w-full max-w-md rounded-2xl border-2 border-[#141413] bg-white p-6 shadow-2xl">
+              <div className="flex items-center gap-2 text-red-700 font-serif text-xl font-bold">
+                <AlertCircle className="h-5 w-5" /> Reject Payment Verification
+              </div>
+              <p className="mt-1 text-xs text-[#6B6861]">
+                Specify the reason why this payment cannot be approved. The participant will see this explanation so they can resubmit.
+              </p>
+
+              <div className="mt-4">
+                <label className="block font-mono text-xs font-bold uppercase text-[#141413]">
+                  Rejection Reason
+                </label>
+                <input
+                  type="text"
+                  value={rejectionReason}
+                  onChange={(e) => setRejectionReason(e.target.value)}
+                  placeholder="e.g. UTR not found in bank statement, incorrect amount"
+                  className="mt-1.5 w-full rounded-lg border-2 border-[#141413] px-3.5 py-2 text-xs focus:outline-none focus:border-[#D94E28]"
+                />
+              </div>
+
+              <div className="mt-5 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setRejectingId(null)}
+                  className="w-1/2 rounded-lg border border-[#E4E0D8] py-2 text-xs font-semibold text-[#141413] hover:bg-[#FAF8F5]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isProcessing === rejectingId}
+                  onClick={() => handleConfirmReject(rejectingId)}
+                  className="w-1/2 rounded-lg bg-red-600 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-red-700 disabled:opacity-50"
+                >
+                  Confirm Reject
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* SECTION 2: STAFF & AUTHORITY MANAGEMENT (NO EMAIL IDS) */}
+      <section className="space-y-4 pt-6 border-t border-[#2A2229]">
+        <div>
+          <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
+            Superadmin &amp; Authority Members
+          </h2>
+          <p className="text-xs text-[#B89AA2] mt-0.5">
+            Add Admin, Organizer, Supervisor, or Volunteer members (no email ID required). Registered participants are listed separately below.
+          </p>
+        </div>
+
+        {/* Add Staff Form (No Email ID) */}
+        <form
+          onSubmit={handleAdd}
+          className="grid gap-3 rounded-2xl border border-[#2A2229] bg-[#101015] p-6 text-[#F4E9E4] sm:grid-cols-4 shadow-xs"
+        >
+          <input
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Member Full Name"
+            className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#B89AA2] focus:outline-none focus:border-[#E8C4B0]"
+          />
+          <input
+            required
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Password"
+            className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#B89AA2] focus:outline-none focus:border-[#E8C4B0]"
+          />
+          <select
+            value={role}
+            onChange={(e) => setRole(e.target.value as UserRole)}
+            className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs capitalize text-[#F4E9E4] focus:outline-none focus:border-[#E8C4B0]"
+          >
+            {allowedRoles
+              .filter((r) => !['participant', 'student'].includes(r))
+              .map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+          </select>
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold uppercase text-[#07070A] hover:bg-[#F2D9A6] transition-colors"
+          >
+            <UserPlus className="h-3.5 w-3.5" /> Add Authority Member
+          </button>
+        </form>
+
+        {/* Staff & Authority Table (No Email IDs) */}
+        <div className="overflow-hidden rounded-2xl border border-[#2A2229] bg-[#101015] text-[#F4E9E4] shadow-xs">
+          <div className="divide-y divide-[#2A2229]">
+            {users
+              .filter((u) => !['participant', 'student'].includes(u.role))
+              .map((u) => {
+                const canModify =
+                  u.id !== currentUser.id &&
+                  (u.role !== 'superadmin' || currentUser.role === 'superadmin');
+                const canRemove =
+                  u.id !== currentUser.id &&
+                  (!['admin', 'superadmin'].includes(u.role) ||
+                    currentUser.role === 'superadmin');
+                return (
+                  <div
+                    key={u.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs hover:bg-[#07070A]/60"
+                  >
+                    <div className="flex items-center flex-wrap gap-2">
+                      <span className="font-semibold text-[#F4E9E4]">{u.name}</span>
+                      {u.assignedRoom && (
+                        <span className="rounded-full border border-[#E8C4B0]/30 bg-[#07070A] px-2 py-0.5 font-mono text-[10px] text-[#F2D9A6]">
+                          Room: {u.assignedRoom}
+                        </span>
+                      )}
+                      {u.appointedBy && (
+                        <span className="text-[10px] text-[#B89AA2] italic">
+                          by {u.appointedBy}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {canModify ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] uppercase font-bold text-[#B89AA2]">Role:</span>
+                          <select
+                            value={u.role}
+                            onChange={(e) => updateUserRole(u.id, e.target.value as UserRole)}
+                            className="rounded border border-[#2A2229] bg-[#07070A] px-2.5 py-1 text-xs capitalize font-medium text-[#F4E9E4] focus:outline-none focus:border-[#E8C4B0]"
+                          >
+                            {allowedRoles.map((r) => (
+                              <option key={r} value={r}>
+                                {r}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ) : (
+                        <span className="rounded-full border border-[#2A2229] bg-[#07070A] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">
+                          {u.role}
+                        </span>
+                      )}
+                      {canRemove && (
+                        <button
+                          onClick={() => removeUser(u.id)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#C98B9B] hover:underline ml-2"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 2B: SEPARATE PARTICIPANTS & TEAM REGISTRATIONS DATA */}
+      <section className="space-y-4 pt-6 border-t border-[#2A2229]">
+        <div>
+          <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
+            Registered Participants &amp; Teams ({tickets.length})
+          </h2>
+          <p className="text-xs text-[#B89AA2] mt-0.5">
+            Separate list of registered student participants, teams, mobile numbers, emails, and 3-day check-in status.
+          </p>
+        </div>
+
+        <div className="overflow-x-auto rounded-2xl border border-[#2A2229] bg-[#101015] text-[#F4E9E4]">
+          {tickets.length === 0 ? (
+            <p className="p-8 text-center text-xs text-[#B89AA2]">
+              No participant team registrations yet.
+            </p>
+          ) : (
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="border-b border-[#2A2229] bg-[#07070A] text-[10px] uppercase text-[#E8C4B0]">
+                <tr>
+                  <th className="px-4 py-3">Pass Code</th>
+                  <th className="px-4 py-3">Team Name</th>
+                  <th className="px-4 py-3">Leader &amp; Mobile</th>
+                  <th className="px-4 py-3">Members (3–4)</th>
+                  <th className="px-4 py-3">Room</th>
+                  <th className="px-4 py-3">3-Day Check-In</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#2A2229]">
+                {tickets.map((t) => (
+                  <tr key={t.id} className="hover:bg-[#07070A]/50">
+                    <td className="px-4 py-3 font-bold text-[#F2D9A6]">{t.code}</td>
+                    <td className="px-4 py-3 font-sans font-semibold text-[#F4E9E4]">{t.teamName}</td>
+                    <td className="px-4 py-3">
+                      <div className="text-[#F4E9E4]">{t.userName}</div>
+                      <div className="text-[10px] text-[#B89AA2]">
+                        {t.leaderPhone || '—'} &bull; {t.userEmail}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-[11px] text-[#B89AA2]">
+                      {t.members.join(', ')}
+                    </td>
+                    <td className="px-4 py-3 text-[#E8C4B0]">{t.assignedRoom || 'Unassigned'}</td>
+                    <td className="px-4 py-3 text-[10px]">
+                      D1: {t.day1CheckedIn || t.checkedIn ? 'YES' : 'NO'} &bull; D2:{' '}
+                      {t.day2CheckedIn ? 'YES' : 'NO'} &bull; D3: {t.day3CheckedIn ? 'YES' : 'NO'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+
+      {/* SECTION 3: CAMPUS EMERGENCY BROADCAST DISPATCHER */}
+      <section className="space-y-4 pt-6 border-t border-[#2A2229]">
+        <div>
+          <span className="font-mono text-xs uppercase tracking-wider text-[#E8C4B0] flex items-center gap-1.5 font-bold">
+            <Radio className="w-3.5 h-3.5 animate-pulse" /> Live Central Broadcast Desk
+          </span>
+          <h2 className="mt-1 font-serif text-2xl font-bold text-[#F4E9E4]">
+            Emergency Campus Broadcast Dispatcher
+          </h2>
+          <p className="text-xs text-[#B89AA2] mt-0.5">
+            Push urgent announcements directly to the top live marquee ticker across all attendee and staff devices.
+          </p>
+        </div>
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!broadcastTitle.trim() || !broadcastMessage.trim()) return;
+            setBroadcasting(true);
+            try {
+              const targets = broadcastTarget === 'all' ? events : events.filter(ev => ev.id === broadcastTarget);
+              for (const ev of targets) {
+                await addAnnouncement(ev.id, broadcastTitle.trim(), broadcastMessage.trim());
+              }
+              setBroadcastTitle('');
+              setBroadcastMessage('');
+              setBroadcastSent(true);
+              setTimeout(() => setBroadcastSent(false), 4000);
+            } finally {
+              setBroadcasting(false);
+            }
+          }}
+          className="rounded-2xl border border-[#2A2229] bg-[#101015] p-6 space-y-4 shadow-xs"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="sm:col-span-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#E8C4B0]">
+                Target Audience
+              </label>
+              <select
+                value={broadcastTarget}
+                onChange={(e) => setBroadcastTarget(e.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs font-semibold text-[#F4E9E4] focus:border-[#E8C4B0] outline-none"
+              >
+                <option value="all">📢 All Campus Attendees &amp; Events</option>
+                {events.map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    Event: {ev.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#E8C4B0]">
+                Notice Headline
+              </label>
+              <input
+                required
+                type="text"
+                value={broadcastTitle}
+                onChange={(e) => setBroadcastTitle(e.target.value)}
+                placeholder="e.g. URGENT: Hackathon Round 2 Deadline Extended to 3:30 PM"
+                className="mt-1.5 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3.5 py-2 text-xs font-medium text-[#F4E9E4] placeholder:text-[#D0BCC2] focus:border-[#E8C4B0] outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#E8C4B0]">
+              Detailed Message / Instructions
+            </label>
+            <textarea
+              required
+              rows={2}
+              value={broadcastMessage}
+              onChange={(e) => setBroadcastMessage(e.target.value)}
+              placeholder="e.g. Please submit your GitHub repository links via the ticket card dashboard. Helpdesk open at Lab 3."
+              className="mt-1.5 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3.5 py-2 text-xs font-medium text-[#F4E9E4] placeholder:text-[#D0BCC2] focus:border-[#E8C4B0] outline-none resize-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-between pt-2">
+            <div>
+              {broadcastSent && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300 bg-emerald-950/70 border border-emerald-700/60 px-3 py-1 rounded-full animate-fade-in">
+                  <Check className="w-3.5 h-3.5" /> Broadcast live on campus marquee!
+                </span>
+              )}
+            </div>
+            <button
+              type="submit"
+              disabled={broadcasting}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#D94E28] hover:bg-[#c2411e] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-colors disabled:opacity-50"
+            >
+              <Radio className="w-4 h-4" />
+              {broadcasting ? 'Broadcasting...' : 'Dispatch Live Broadcast'}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
