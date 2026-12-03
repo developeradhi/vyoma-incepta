@@ -552,31 +552,54 @@ export function JudgePage() {
                 </div>
 
                 {/* Submission Content Card */}
-                <div className="bg-[#FAF8F5] border border-[#E4E0D8] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="truncate flex-1">
-                    <span className="text-[10px] font-mono uppercase font-bold text-[#52504A] block">
-                      Project Link / Deliverable URL
-                    </span>
-                    <a
-                      href={activeSub.content.startsWith('http') ? activeSub.content : `https://${activeSub.content}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs font-mono font-bold text-[#D94E28] hover:underline inline-flex items-center gap-1.5 mt-0.5 truncate max-w-md"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{activeSub.content}</span>
-                    </a>
-                  </div>
+                {(() => {
+                  const rawContent = String(activeSub.content || '').trim();
+                  const isRealUrl =
+                    !activeSub.id.startsWith('team:') &&
+                    (/^(https?:\/\/)/i.test(rawContent) ||
+                      (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s]*)?$/i.test(rawContent) && !/\s/.test(rawContent)));
+                  const resolvedUrl = isRealUrl
+                    ? /^https?:\/\//i.test(rawContent)
+                      ? rawContent
+                      : `https://${rawContent}`
+                    : '';
 
-                  <a
-                    href={activeSub.content.startsWith('http') ? activeSub.content : `https://${activeSub.content}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#141413] hover:bg-[#D94E28] text-white text-xs font-semibold transition-colors shrink-0"
-                  >
-                    Open Deliverable
-                  </a>
-                </div>
+                  return (
+                    <div className="bg-[#FAF8F5] border border-[#E4E0D8] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="truncate flex-1">
+                        <span className="text-[10px] font-mono uppercase font-bold text-[#52504A] block">
+                          {isRealUrl ? 'Project Link / Deliverable URL' : 'Registered Team Pass (No Deliverable URL Yet)'}
+                        </span>
+                        {isRealUrl ? (
+                          <a
+                            href={resolvedUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-mono font-bold text-[#D94E28] hover:underline inline-flex items-center gap-1.5 mt-0.5 truncate max-w-md"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{rawContent}</span>
+                          </a>
+                        ) : (
+                          <span className="text-xs font-mono font-semibold text-[#52504A] inline-block mt-0.5">
+                            {rawContent || 'No link submitted'}
+                          </span>
+                        )}
+                      </div>
+
+                      {isRealUrl && (
+                        <a
+                          href={resolvedUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#141413] hover:bg-[#D94E28] text-white text-xs font-semibold transition-colors shrink-0"
+                        >
+                          Open Deliverable
+                        </a>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* 4-CRITERION SCORING SLIDERS */}
                 <div className="space-y-5 pt-2">

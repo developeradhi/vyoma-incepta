@@ -458,13 +458,6 @@ export function OrganizerPage() {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={() => deleteEvent(active.id)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#DC2626] hover:underline"
-            >
-              <Trash2 className="h-3.5 w-3.5" /> Delete Event
-            </button>
           </div>
 
           <div className="p-6">
@@ -568,9 +561,20 @@ export function OrganizerPage() {
                   </div>
                 </div>
 
-                <div className="sm:col-span-3">
-                  <button type="submit" className="inline-flex items-center gap-1.5 bg-[#141413] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#D94E28]">
+                <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#2A2229]">
+                  <button type="submit" className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8C4B0] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#07070A] hover:bg-[#F2D9A6] transition-colors">
                     <Save className="h-3.5 w-3.5" /> Save Event Changes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`Delete "${active.title}"? This action cannot be undone.`)) {
+                        deleteEvent(active.id);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-rose-200 hover:bg-rose-500/25 transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete Event
                   </button>
                 </div>
               </form>
@@ -651,12 +655,48 @@ export function OrganizerPage() {
                     });
                     setRoundTitle('');
                   }}
-                  className="flex flex-wrap gap-2 bg-[#FAF8F5] p-3"
+                  className="grid gap-3 rounded-xl border border-[#2A2229] bg-[#07070A] p-4 sm:grid-cols-[1fr_10rem_8.5rem_auto] sm:items-end"
                 >
-                  <input value={roundTitle} onChange={(e) => setRoundTitle(e.target.value)} placeholder="New round title..." className="flex-1 border border-[#E4E0D8] bg-white px-3 py-1.5 text-xs outline-none" />
-                  <input value={roundType} onChange={(e) => setRoundType(e.target.value)} placeholder="Type" className="w-28 border border-[#E4E0D8] bg-white px-3 py-1.5 text-xs outline-none" />
-                  <input type="number" min={5} value={roundMins} onChange={(e) => setRoundMins(Number(e.target.value))} className="w-20 border border-[#E4E0D8] bg-white px-3 py-1.5 text-xs" />
-                  <button type="submit" className="bg-[#141413] px-4 py-1.5 text-xs font-semibold text-white">+ Add Round</button>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                      Round Title
+                    </label>
+                    <input
+                      value={roundTitle}
+                      onChange={(e) => setRoundTitle(e.target.value)}
+                      placeholder="e.g. Round 2: Prototype Pitch"
+                      className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                      Round Type
+                    </label>
+                    <input
+                      value={roundType}
+                      onChange={(e) => setRoundType(e.target.value)}
+                      placeholder="e.g. Coding, Pitch"
+                      className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                      Duration (min)
+                    </label>
+                    <input
+                      type="number"
+                      min={5}
+                      value={roundMins}
+                      onChange={(e) => setRoundMins(Number(e.target.value))}
+                      className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#07070A] hover:bg-[#F2D9A6] transition-colors"
+                  >
+                    + Add Round
+                  </button>
                 </form>
               </div>
             )}
@@ -1010,22 +1050,22 @@ export function OrganizerPage() {
             {tab === 'scoring' && (
               <div className="space-y-6">
                 {/* Standardized Scoring Criteria Banner */}
-                <div className="rounded-xl border border-[#D94E28] bg-orange-50/40 p-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="rounded-xl border border-[#E8C4B0]/35 bg-[#101015] p-4 flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <span className="font-mono text-[10px] uppercase font-bold text-[#D94E28] tracking-wider flex items-center gap-1.5">
+                    <span className="font-mono text-[10px] uppercase font-bold text-[#E8C4B0] tracking-wider flex items-center gap-1.5">
                       <Sliders className="w-3.5 h-3.5" /> Official 4-Part Evaluation Criteria (100 pts total)
                     </span>
-                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#141413]">
-                      <span>💡 <strong>Innovation:</strong> 25 pts</span>
-                      <span>⚙️ <strong>Technical Complexity:</strong> 25 pts</span>
-                      <span>🎨 <strong>UI/UX Design:</strong> 25 pts</span>
-                      <span>🎤 <strong>Presentation &amp; Defense:</strong> 25 pts</span>
+                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#F4E9E4]">
+                      <span>💡 <strong className="text-[#F2D9A6]">Innovation:</strong> 25 pts</span>
+                      <span>⚙️ <strong className="text-[#F2D9A6]">Technical Complexity:</strong> 25 pts</span>
+                      <span>🎨 <strong className="text-[#F2D9A6]">UI/UX Design:</strong> 25 pts</span>
+                      <span>🎤 <strong className="text-[#F2D9A6]">Presentation &amp; Defense:</strong> 25 pts</span>
                     </div>
                   </div>
 
                   <Link
                     to="/judge"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#141413] hover:bg-[#D94E28] px-4 py-2 text-xs font-bold text-white transition-colors shadow-xs"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8C4B0] hover:bg-[#F2D9A6] px-4 py-2 text-xs font-bold text-[#07070A] transition-colors shadow-xs"
                   >
                     <Gavel className="w-3.5 h-3.5" /> Open Full Jury Desk →
                   </Link>
