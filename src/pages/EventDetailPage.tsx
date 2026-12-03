@@ -57,6 +57,7 @@ export function EventDetailPage() {
   const [memberNames, setMemberNames] = useState<[string, string, string]>(['', '', '']);
   const [confettiTrigger, setConfettiTrigger] = useState(0);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [isBooking, setIsBooking] = useState(false);
   const countdown = useEventCountdown(event?.startIso ?? '2026-12-12T09:30:00+05:30');
 
   const eventTickets = event ? tickets.filter((t) => t.eventId === event.id) : [];
@@ -105,21 +106,27 @@ export function EventDetailPage() {
 
   const handleBook = async (e: React.FormEvent) => {
     e.preventDefault();
-    const members = memberNames.map((m) => m.trim()).filter(Boolean);
-    const createdTicket = await bookTicket(
-      event.id,
-      teamName.trim() || guestName.trim(),
-      members,
-      visitorType,
-      guestName.trim(),
-      guestEmail.trim()
-    );
-    if (createdTicket) {
-      if (fee > 0) {
-        setShowPaymentModal(true);
-      } else {
-        setConfettiTrigger((c) => c + 1);
+    if (isBooking) return;
+    setIsBooking(true);
+    try {
+      const members = memberNames.map((m) => m.trim()).filter(Boolean);
+      const createdTicket = await bookTicket(
+        event.id,
+        teamName.trim() || guestName.trim(),
+        members,
+        visitorType,
+        guestName.trim(),
+        guestEmail.trim()
+      );
+      if (createdTicket) {
+        if (fee > 0) {
+          setShowPaymentModal(true);
+        } else {
+          setConfettiTrigger((c) => c + 1);
+        }
       }
+    } finally {
+      setIsBooking(false);
     }
   };
 
@@ -678,10 +685,13 @@ export function EventDetailPage() {
 
                 <button
                   type="submit"
+                  disabled={isBooking}
                   style={{ backgroundColor: accent }}
-                  className="w-full rounded-sm border-2 border-[#141413] py-3 text-xs font-bold uppercase tracking-wider text-white transition-transform hover:opacity-95 active:scale-[0.98]"
+                  className="w-full rounded-sm border-2 border-[#141413] py-3 text-xs font-bold uppercase tracking-wider text-white transition-transform hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Confirm Team Ticket ({fee === 0 ? 'Free' : `₹${fee}`})
+                  {isBooking
+                    ? 'Registering...'
+                    : `Confirm Team Ticket (${fee === 0 ? 'Free' : `₹${fee}`})`}
                 </button>
               </form>
             )}

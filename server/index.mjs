@@ -57,6 +57,13 @@ function hashOtp(email, otp) {
 
 function isRateLimited(key, maxAttempts, windowMs) {
   const now = Date.now();
+  if (rateLimitStore.size > 2000) {
+    for (const [k, list] of rateLimitStore.entries()) {
+      const fresh = list.filter((ts) => now - ts < 120_000);
+      if (fresh.length === 0) rateLimitStore.delete(k);
+      else rateLimitStore.set(k, fresh);
+    }
+  }
   const hits = (rateLimitStore.get(key) || []).filter((ts) => now - ts < windowMs);
   if (hits.length >= maxAttempts) {
     rateLimitStore.set(key, hits);
@@ -65,6 +72,21 @@ function isRateLimited(key, maxAttempts, windowMs) {
   hits.push(now);
   rateLimitStore.set(key, hits);
   return false;
+}
+
+function getClientIp(req) {
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) {
+    return xff.split(',')[0].trim();
+  }
+  if (Array.isArray(xff) && xff.length > 0) {
+    return String(xff[0]).split(',')[0].trim();
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+function makeUniqueId(prefix) {
+  return `${prefix}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
 }
 
 function hashPassword(password) {
@@ -481,9 +503,32 @@ function loadDb() {
   return memoryDb;
 }
 
+let dbWriteInFlight = false;
+let dbWriteQueued = false;
+
+async function flushDbAsync() {
+  if (dbWriteInFlight) {
+    dbWriteQueued = true;
+    return;
+  }
+  dbWriteInFlight = true;
+  try {
+    do {
+      dbWriteQueued = false;
+      if (memoryDb) {
+        await fs.promises.writeFile(DB_PATH, JSON.stringify(memoryDb));
+      }
+    } while (dbWriteQueued);
+  } catch (err) {
+    console.warn('[db] Async write failed:', err.message);
+  } finally {
+    dbWriteInFlight = false;
+  }
+}
+
 function saveDb(db) {
   memoryDb = db;
-  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
+  void flushDbAsync();
 }
 
 function sanitizeUser(u) {
@@ -714,7 +759,7 @@ const server = http.createServer(async (req, res) => {
   const isAdminPlus =
     authUser && ['admin', 'superadmin'].includes(authUser.role);
 
-  const clientIp = req.socket?.remoteAddress || 'unknown';
+  const clientIp = getClientIp(req);
 
   try {
     // --- Google OAuth ---
@@ -994,13 +1039,15 @@ const server = http.createServer(async (req, res) => {
 
     // AUTH
     if (req.method === 'POST' && p === '/api/auth/login') {
-      if (isRateLimited(`login:${clientIp}`, 5, 60_000)) {
+      const { email, password } = await readJson(req);
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (
+        isRateLimited(`login:${clientIp}:${cleanEmail}`, 10, 60_000) ||
+        isRateLimited(`login-ip:${clientIp}`, 200, 60_000)
+      ) {
         return send(res, 429, { error: 'Too many login attempts. Please wait a minute.' });
       }
-      const { email, password } = await readJson(req);
-      const user = db.users.find(
-        (u) => u.email.toLowerCase() === String(email || '').toLowerCase()
-      );
+      const user = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
       if (!user || !verifyPassword(String(password || ''), user.passwordHash)) {
         return send(res, 401, { error: 'Invalid email or password' });
       }
@@ -1009,11 +1056,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && p === '/api/auth/send-otp') {
-      if (isRateLimited(`otp:${clientIp}`, 5, 60_000)) {
-        return send(res, 429, { error: 'Too many OTP requests. Please wait a minute.' });
-      }
       const { email } = await readJson(req);
       const cleanEmail = String(email || '').trim().toLowerCase();
+      if (
+        isRateLimited(`otp:${clientIp}:${cleanEmail}`, 5, 60_000) ||
+        isRateLimited(`otp-ip:${clientIp}`, 200, 60_000)
+      ) {
+        return send(res, 429, { error: 'Too many OTP requests. Please wait a minute.' });
+      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         return send(res, 400, { error: 'Valid email address is required' });
       }
@@ -1052,11 +1102,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && p === '/api/auth/verify-otp') {
-      if (isRateLimited(`otp-verify:${clientIp}`, 10, 60_000)) {
-        return send(res, 429, { error: 'Too many verification attempts. Please wait.' });
-      }
       const { email, otp } = await readJson(req);
       const cleanEmail = String(email || '').trim().toLowerCase();
+      if (
+        isRateLimited(`otp-verify:${clientIp}:${cleanEmail}`, 10, 60_000) ||
+        isRateLimited(`otp-verify-ip:${clientIp}`, 200, 60_000)
+      ) {
+        return send(res, 429, { error: 'Too many verification attempts. Please wait.' });
+      }
       const rec = otpStore.get(cleanEmail);
       if (!rec || Date.now() > rec.expiresAt) {
         return send(res, 400, { error: 'OTP expired or not requested' });
@@ -1077,9 +1130,6 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && p === '/api/auth/signup') {
-      if (isRateLimited(`signup:${clientIp}`, 5, 60_000)) {
-        return send(res, 429, { error: 'Too many signup attempts. Please wait a minute.' });
-      }
       const { name, email, password, college, otp } = await readJson(req);
       if (!name || !email || !password) {
         return send(res, 400, { error: 'Name, email, and password are required' });
@@ -1088,6 +1138,12 @@ const server = http.createServer(async (req, res) => {
         return send(res, 400, { error: 'Password must be at least 8 characters' });
       }
       const cleanEmail = String(email).trim().toLowerCase();
+      if (
+        isRateLimited(`signup:${clientIp}:${cleanEmail}`, 8, 60_000) ||
+        isRateLimited(`signup-ip:${clientIp}`, 200, 60_000)
+      ) {
+        return send(res, 429, { error: 'Too many signup attempts. Please wait a minute.' });
+      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         return send(res, 400, { error: 'Valid email address is required' });
       }
@@ -1096,7 +1152,7 @@ const server = http.createServer(async (req, res) => {
       }
       const isBiet = cleanEmail.endsWith('@bietdvg.edu') || cleanEmail.endsWith('@biet.edu');
       const newUser = {
-        id: `u-${Date.now()}`,
+        id: makeUniqueId('u'),
         name: String(name).trim(),
         email: cleanEmail,
         college: String(college || 'Not specified').trim(),
@@ -1124,12 +1180,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && p === '/api/auth/register-leader') {
-      if (isRateLimited(`reg-leader:${clientIp}`, 5, 60_000)) {
-        return send(res, 429, { error: 'Too many registration attempts. Please wait a minute.' });
-      }
       const { name, email, password, college } = await readJson(req);
       const cleanName = String(name || '').trim();
       const cleanEmail = String(email || '').trim().toLowerCase();
+      if (
+        isRateLimited(`reg-leader:${clientIp}:${cleanEmail}`, 8, 60_000) ||
+        isRateLimited(`reg-leader-ip:${clientIp}`, 200, 60_000)
+      ) {
+        return send(res, 429, { error: 'Too many registration attempts. Please wait a minute.' });
+      }
       if (!cleanName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         return send(res, 400, { error: 'Valid leader name and email are required' });
       }
@@ -1140,7 +1199,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 409, { error: 'An account with this email already exists. Please sign in first.' });
       }
       const newUser = {
-        id: `u-${Date.now()}`,
+        id: makeUniqueId('u'),
         name: cleanName,
         email: cleanEmail,
         college: String(college || 'BIET Davangere').trim(),
@@ -1427,9 +1486,6 @@ const server = http.createServer(async (req, res) => {
 
     // TICKETS
     if (req.method === 'POST' && p === '/api/tickets') {
-      if (isRateLimited(`tickets:${clientIp}`, 10, 60_000)) {
-        return send(res, 429, { error: 'Too many ticket requests. Please wait a minute.' });
-      }
       const { eventId, teamName, members, visitorType, guestName, guestEmail, leaderPhone, memberEmails, code: requestedCode } = await readJson(req);
       const ev = db.events.find((e) => e.id === eventId);
       if (!ev) return send(res, 404, { error: 'Event not found' });
@@ -1438,14 +1494,44 @@ const server = http.createServer(async (req, res) => {
           error: 'Please sign in to book a pass.',
         });
       }
+      if (isRateLimited(`tickets:${authUser.id}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many ticket requests. Please wait a minute.' });
+      }
+      const alreadyRegistered = db.tickets.some(
+        (t) =>
+          t.eventId === eventId &&
+          t.status !== 'cancelled' &&
+          (t.userId === authUser.id ||
+            (t.userEmail && t.userEmail.toLowerCase() === authUser.email.toLowerCase()))
+      );
+      if (alreadyRegistered) {
+        return send(res, 409, { error: 'You are already registered for this event.' });
+      }
+      const activeCount = db.tickets.filter(
+        (t) => t.eventId === eventId && t.status !== 'cancelled'
+      ).length;
+      if (ev.capacity > 0 && activeCount >= ev.capacity) {
+        return send(res, 409, { error: 'Event capacity reached. Registration is closed.' });
+      }
       const cleanReqCode = String(requestedCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
-      const ticketCode =
-        cleanReqCode && cleanReqCode.length >= 5 && !db.tickets.some((t) => t.code === cleanReqCode)
-          ? cleanReqCode
-          : `INC-${Math.floor(1000 + Math.random() * 9000)}`;
+      let ticketCode = '';
+      if (cleanReqCode && cleanReqCode.length >= 5 && !db.tickets.some((t) => t.code === cleanReqCode)) {
+        ticketCode = cleanReqCode;
+      } else {
+        for (let attempt = 0; attempt < 20; attempt++) {
+          const candidate = `INC-${crypto.randomInt(1000, 10000)}`;
+          if (!db.tickets.some((t) => t.code === candidate)) {
+            ticketCode = candidate;
+            break;
+          }
+        }
+        if (!ticketCode) {
+          ticketCode = `INC-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        }
+      }
       const fee = (visitorType || 'student') === 'outsider' ? (ev.outsiderFee || 0) : (ev.studentFee || 0);
       const ticket = {
-        id: `tkt-${Date.now()}`,
+        id: makeUniqueId('tkt'),
         code: ticketCode,
         eventId,
         eventTitle: ev.title,
@@ -1765,7 +1851,7 @@ const server = http.createServer(async (req, res) => {
     // PAYMENTS
     if (req.method === 'POST' && p === '/api/payments') {
       if (!authUser) return send(res, 401, { error: 'Authentication required' });
-      if (isRateLimited(`payment:${clientIp}`, 10, 60_000)) {
+      if (isRateLimited(`payment:${authUser.id}`, 10, 60_000)) {
         return send(res, 429, { error: 'Too many payment submissions. Please wait a minute.' });
       }
       const { ticketId, utrNumber } = await readJson(req);
@@ -1775,6 +1861,16 @@ const server = http.createServer(async (req, res) => {
       }
       if (cleanUtr.length < 6 || cleanUtr.length > 50) {
         return send(res, 400, { error: 'Invalid UTR / Transaction ID (must be between 6 and 50 characters)' });
+      }
+
+      const duplicateUtr = (db.payments || []).find(
+        (pay) =>
+          pay.utrNumber &&
+          pay.utrNumber.toLowerCase() === cleanUtr.toLowerCase() &&
+          (pay.status === 'pending' || pay.status === 'approved')
+      );
+      if (duplicateUtr) {
+        return send(res, 409, { error: 'This UTR / Transaction ID has already been submitted.' });
       }
 
       const ticket = db.tickets.find((t) => t.id === ticketId);
@@ -1805,7 +1901,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const payment = {
-        id: `pay-${Date.now()}`,
+        id: makeUniqueId('pay'),
         ticketId: ticket.id,
         eventId: ticket.eventId,
         eventTitle: ticket.eventTitle,
@@ -1932,9 +2028,15 @@ const server = http.createServer(async (req, res) => {
   const bootEmail = String(process.env.BOOTSTRAP_ADMIN_EMAIL || '').trim().toLowerCase();
   const bootHash = String(process.env.BOOTSTRAP_ADMIN_PASSWORD_HASH || '').trim();
   const bootName = String(process.env.BOOTSTRAP_ADMIN_NAME || 'Superadmin').trim();
-  if (bootEmail && bootHash.includes(':')) {
+  const isValidBootHash = /^[0-9a-f]{32}:[0-9a-f]{128}$/i.test(bootHash);
+  if (bootEmail && bootHash && !isValidBootHash) {
+    console.warn(
+      `[auth] Ignoring malformed/truncated BOOTSTRAP_ADMIN_PASSWORD_HASH (len=${bootHash.length}, expected 161)`
+    );
+  }
+  if (bootEmail) {
     let adminUser = db.users.find((u) => u.email.toLowerCase() === bootEmail);
-    if (!adminUser) {
+    if (!adminUser && isValidBootHash) {
       adminUser = {
         id: 'u-super-bootstrap',
         name: bootName,
@@ -1946,14 +2048,26 @@ const server = http.createServer(async (req, res) => {
         createdAt: new Date().toISOString(),
       };
       db.users.push(adminUser);
-    } else {
-      adminUser.name = bootName;
-      adminUser.role = 'superadmin';
-      adminUser.passwordHash = bootHash;
+      saveDb(db);
+      persistToSupabase('users', 'upsert', adminUser);
+      console.log(`[auth] Bootstrap superadmin created: ${bootEmail}`);
+    } else if (adminUser) {
+      let changed = false;
+      if (adminUser.role !== 'superadmin') {
+        adminUser.role = 'superadmin';
+        changed = true;
+      }
+      if (isValidBootHash && adminUser.passwordHash !== bootHash) {
+        adminUser.name = bootName;
+        adminUser.passwordHash = bootHash;
+        changed = true;
+      }
+      if (changed) {
+        saveDb(db);
+        persistToSupabase('users', 'upsert', adminUser);
+      }
+      console.log(`[auth] Bootstrap superadmin ready: ${bootEmail}`);
     }
-    saveDb(db);
-    persistToSupabase('users', 'upsert', adminUser);
-    console.log(`[auth] Bootstrap superadmin ready: ${bootEmail}`);
   }
 
   server.listen(PORT, () => {
