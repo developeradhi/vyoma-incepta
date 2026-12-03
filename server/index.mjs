@@ -5,6 +5,13 @@ import crypto from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { isSupabaseConfigured, syncFromSupabase, persistToSupabase } from './supabase.mjs';
+import {
+  isMailerConfigured,
+  sendOtpEmail,
+  sendTeamRegistrationEmail,
+  sendIndividualPassesForTicket,
+  sendCertificatesForTicket,
+} from './mailer.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -151,17 +158,17 @@ function createSeedDb() {
       {
         id: 'evt-hackbiet',
         title: 'INCEPTA',
-        tagline: 'Flagship Campus Innovation & Tech Event Conducted by Vyoma',
+        tagline: 'The Beginning of the Brilliance — Organized by VYOMA',
         description:
-          'Build a working software or hardware prototype around Campus Sustainability, EdTech, or FinTech — conducted by Vyoma at BIET Davangere.',
+          'INCEPTA is a three-round technical competition designed to encourage creativity, C programming fundamentals, professional networking, and frontend website development — organized by VYOMA at BIET Davangere.',
         category: 'Hackathon',
-        date: '12 Dec, 9:30 AM',
-        time: '9:30 AM onwards',
-        deadline: '10 Dec, 6:00 PM',
-        startIso: '2026-12-12T09:30:00+05:30',
+        date: '08 Dec, 02:00 PM',
+        time: '02:00 PM onwards',
+        deadline: '07 Dec, 6:00 PM',
+        startIso: '2026-12-08T14:00:00+05:30',
         prize: 'To Be Announced',
         venueId: 'v-ilab',
-        venueName: 'BIET Workshop',
+        venueName: 'SSM Culture Hall',
         teamMin: 3,
         teamMax: 4,
         capacity: 500,
@@ -172,34 +179,47 @@ function createSeedDb() {
         leaderboardPublished: false,
         providesKit: true,
         providesMeal: true,
-        mealType: 'Dinner, Midnight Coffee & Breakfast',
+        mealType: 'Refreshments & Event Kit',
         certificateEnabled: true,
         rounds: [
           {
-            id: 'r-hb-1',
-            title: 'Round 1: Idea & Architecture',
-            type: 'Pitch',
-            durationMinutes: 45,
-            status: 'ended',
-            description: 'Submit your problem statement and system architecture.',
-            maxScore: 50,
-          },
-          {
-            id: 'r-hb-2',
-            title: 'Round 2: 24h Build Sprint',
-            type: 'Coding',
-            durationMinutes: 1440,
-            status: 'live',
-            description: 'Push your code to GitHub and submit your live demo link.',
+            id: 'r-incepta-1',
+            title: 'Round 1: Creative Design Challenge',
+            type: 'Canva',
+            durationMinutes: 40,
+            status: 'upcoming',
+            description:
+              'Hosted on Canva. Select 1 of 5 problem statements (Future Campus, Smart City, Eco-Friendly World, Future of Technology, Digital India) and create an original poster/concept using Canva only. Judging (100 pts): Creativity 30, Visual Design 25, Relevance 25, Clarity 20.',
             maxScore: 100,
           },
           {
-            id: 'r-hb-3',
-            title: 'Round 3: Jury Demo',
-            type: 'Presentation',
+            id: 'r-incepta-2',
+            title: 'Round 2: C Programming Quiz',
+            type: 'HackerRank',
+            durationMinutes: 30,
+            status: 'upcoming',
+            description:
+              'Hosted on HackerRank. Timed quiz across Beginner, Intermediate, and Advanced C programming: variables, operators, loops, arrays, functions, output prediction, debugging, and logic.',
+            maxScore: 100,
+          },
+          {
+            id: 'r-incepta-session',
+            title: 'LinkedIn Session & Photo Session',
+            type: 'On-Site Session',
+            durationMinutes: 20,
+            status: 'upcoming',
+            description:
+              'Held between Round 2 and Round 3. Learn LinkedIn profile setup, networking, and posting etiquette, followed by a team photo session to share your INCEPTA experience.',
+            maxScore: 0,
+          },
+          {
+            id: 'r-incepta-3',
+            title: 'Round 3: Frontend Website Building Challenge',
+            type: 'Google AI Studio',
             durationMinutes: 60,
             status: 'upcoming',
-            description: '5-minute live demo in BIET Administrative Block.',
+            description:
+              'Hosted on Google AI Studio. Build a responsive frontend website for an announced problem statement (College Event, Personal Portfolio, Local Business, Travel, or Learning Platform). Judging (100 pts): Functionality 30, Design 25, Relevance 20, Creativity 15, Responsiveness 10.',
             maxScore: 100,
           },
         ],
@@ -1085,27 +1105,15 @@ const server = http.createServer(async (req, res) => {
         verifiedUntil: 0,
       });
 
-      // Hook for real email delivery (e.g. Resend API) when configured
-      if (process.env.RESEND_API_KEY && process.env.EMAIL_FROM) {
-        await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: process.env.EMAIL_FROM,
-            to: [cleanEmail],
-            subject: 'Your INCEPTA Verification OTP',
-            text: `Your INCEPTA verification code is ${otp}. It expires in 10 minutes.`,
-          }),
-        });
-        return send(res, 200, { ok: true });
+      const mailRes = await sendOtpEmail(cleanEmail, otp);
+      if (mailRes.ok) {
+        return send(res, 200, { ok: true, emailed: true });
       }
 
       console.log(`[otp] ${cleanEmail} -> ${otp}`);
       return send(res, 200, {
         ok: true,
+        emailed: false,
         ...(process.env.NODE_ENV !== 'production' ? { devOtp: otp } : {}),
       });
     }
@@ -1599,6 +1607,11 @@ const server = http.createServer(async (req, res) => {
         bookedAt: ticket.bookedAt,
       });
 
+      void sendTeamRegistrationEmail(ev, ticket);
+      if (ticket.status === 'confirmed') {
+        void sendIndividualPassesForTicket(ev, ticket);
+      }
+
       return send(res, 201, { ticket });
     }
 
@@ -1993,6 +2006,9 @@ const server = http.createServer(async (req, res) => {
         saveDb(db);
         persistToSupabase('payments', 'upsert', payment);
         const ev = db.events.find((e) => e.id === payment.eventId);
+        if (tkt) {
+          void sendIndividualPassesForTicket(ev, tkt);
+        }
         forwardToGoogleSheets(ev, {
           type: 'payment_review',
           paymentId: payment.id,
@@ -2018,6 +2034,9 @@ const server = http.createServer(async (req, res) => {
         saveDb(db);
         persistToSupabase('payments', 'upsert', payment);
         const ev = db.events.find((e) => e.id === payment.eventId);
+        if (tkt) {
+          void sendIndividualPassesForTicket(ev, tkt);
+        }
         forwardToGoogleSheets(ev, {
           type: 'payment_review',
           paymentId: payment.id,
@@ -2036,6 +2055,148 @@ const server = http.createServer(async (req, res) => {
       }
 
       return send(res, 400, { error: 'Invalid action. Must be approve or reject' });
+    }
+
+    // BULK PASS & E-CERTIFICATE MAILING (Organizer / Admin / Treasurer)
+    if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/send-passes$/)) {
+      if (!isPaymentApprover) {
+        return send(res, 403, { error: 'Treasurer, Organizer, or Admin access required' });
+      }
+      if (!isMailerConfigured) {
+        return send(res, 503, { error: 'SMTP_PASS is not configured on the server yet' });
+      }
+      const eventId = p.split('/')[3];
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+      const confirmedTickets = db.tickets.filter(
+        (t) => t.eventId === eventId && t.status === 'confirmed'
+      );
+      let emailsSent = 0;
+      for (const t of confirmedTickets) {
+        const resMail = await sendIndividualPassesForTicket(ev, t);
+        emailsSent += resMail.sent || 0;
+      }
+      return send(res, 200, { ok: true, ticketsCount: confirmedTickets.length, emailsSent });
+    }
+
+    if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/send-certificates$/)) {
+      if (!isOrganizerPlus) {
+        return send(res, 403, { error: 'Organizer or Admin access required' });
+      }
+      if (!isMailerConfigured) {
+        return send(res, 503, { error: 'SMTP_PASS is not configured on the server yet' });
+      }
+      const eventId = p.split('/')[3];
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+      const eligible = db.tickets.filter(
+        (t) =>
+          t.eventId === eventId &&
+          t.status === 'confirmed' &&
+          (t.checkedIn || t.day1CheckedIn || t.day2CheckedIn || t.day3CheckedIn)
+      );
+      const targets =
+        eligible.length > 0
+          ? eligible
+          : db.tickets.filter((t) => t.eventId === eventId && t.status === 'confirmed');
+      let emailsSent = 0;
+      for (const t of targets) {
+        const resMail = await sendCertificatesForTicket(ev, t);
+        emailsSent += resMail.sent || 0;
+      }
+      return send(res, 200, { ok: true, ticketsCount: targets.length, emailsSent });
+    }
+
+    if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/sync-sheets$/)) {
+      if (!isOrganizerPlus) {
+        return send(res, 403, { error: 'Organizer or Admin access required' });
+      }
+      const eventId = p.split('/')[3];
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+      const sheetsHook = ev.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL;
+      if (!sheetsHook) {
+        return send(res, 400, { error: 'GOOGLE_SHEETS_WEBHOOK_URL is not configured' });
+      }
+      const pushRow = async (payload) => {
+        const r = await fetch(sheetsHook.trim(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          redirect: 'follow',
+        });
+        const text = await r.text();
+        let parsed = null;
+        try {
+          parsed = JSON.parse(text);
+        } catch {}
+        if (!r.ok || (parsed && parsed.ok === false)) {
+          throw new Error(parsed?.error || `Sheets webhook HTTP ${r.status}`);
+        }
+      };
+
+      try {
+        // Test & sync all event tickets, payments, and users
+        const evTickets = db.tickets.filter((t) => t.eventId === eventId);
+        const evPayments = (db.payments || []).filter((pay) => pay.eventId === eventId);
+        for (const u of db.users) {
+          await pushRow({
+            type: 'account_signup',
+            provider: u.authProvider || 'email',
+            userId: u.id,
+            userName: u.name,
+            userEmail: u.email,
+            college: u.college || 'BIET',
+            role: u.role,
+            timestamp: u.createdAt,
+          });
+        }
+        for (const t of evTickets) {
+          await pushRow({
+            type: 'registration',
+            code: t.code,
+            eventTitle: t.eventTitle,
+            teamName: t.teamName,
+            userName: t.userName,
+            userEmail: t.userEmail,
+            leaderPhone: t.leaderPhone || '',
+            membersText: Array.isArray(t.members) ? t.members.join(', ') : '',
+            memberEmailsText: Array.isArray(t.memberEmails) ? t.memberEmails.join(', ') : '',
+            status: t.status,
+            day1CheckedIn: t.day1CheckedIn ? 'YES' : 'NO',
+            day2CheckedIn: t.day2CheckedIn ? 'YES' : 'NO',
+            day3CheckedIn: t.day3CheckedIn ? 'YES' : 'NO',
+            assignedRoom: t.assignedRoom || '',
+            seatNumber: t.seatNumber || '',
+            bookedAt: t.bookedAt,
+          });
+        }
+        for (const pay of evPayments) {
+          await pushRow({
+            type: 'payment',
+            paymentId: pay.id,
+            ticketId: pay.ticketId,
+            eventTitle: pay.eventTitle,
+            teamName: pay.teamName,
+            userName: pay.userName,
+            userEmail: pay.userEmail,
+            amount: pay.amount,
+            utrNumber: pay.utrNumber,
+            status: pay.status,
+            submittedAt: pay.submittedAt,
+          });
+        }
+        return send(res, 200, {
+          ok: true,
+          users: db.users.length,
+          tickets: evTickets.length,
+          payments: evPayments.length,
+        });
+      } catch (err) {
+        return send(res, 502, {
+          error: `Google Sheets error: ${err.message}`,
+        });
+      }
     }
 
     return send(res, 404, { error: 'Not found' });

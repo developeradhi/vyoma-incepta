@@ -1,21 +1,17 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, Sparkles, Sun, Moon, Ticket, LogIn, UserPlus } from 'lucide-react';
+import { Menu, X, Sparkles, Ticket, LogIn, UserPlus } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
 import { BietEmblem, UnicsLogo, VyomaLogo } from './BrandLogos';
 
 interface NavbarProps {
   effectsEnabled?: boolean;
   onToggleEffects?: () => void;
-  lightTheme?: boolean;
-  onToggleTheme?: () => void;
 }
 
 export function Navbar({
   effectsEnabled = true,
   onToggleEffects,
-  lightTheme = false,
-  onToggleTheme,
 }: NavbarProps) {
   const { currentUser } = useCampus();
   const [open, setOpen] = useState(false);
@@ -112,17 +108,6 @@ export function Navbar({
                 }`}
               >
                 <Sparkles className="h-3 w-3" /> Effects
-              </button>
-            )}
-            {onToggleTheme && (
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                title="Toggle light/dark theme"
-                aria-label="Toggle light/dark theme"
-                className="rounded-full border border-[#2A2229] bg-[#101015] p-1.5 text-[#E8C4B0] hover:border-[#E8C4B0]"
-              >
-                {lightTheme ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
               </button>
             )}
             <Link

@@ -124,6 +124,9 @@ interface CampusContextValue {
   ) => Promise<void>;
   addAnnouncement: (eventId: string, title: string, message: string) => Promise<void>;
   toggleLeaderboard: (eventId: string) => Promise<void>;
+  sendPassesEmail: (eventId: string) => Promise<void>;
+  sendCertificatesEmail: (eventId: string) => Promise<void>;
+  syncAllToSheets: (eventId: string) => Promise<void>;
 }
 
 const CampusContext = createContext<CampusContextValue | null>(null);
@@ -786,6 +789,42 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const sendPassesEmail = async (eventId: string) => {
+    try {
+      const res = await api<{ ok: boolean; ticketsCount: number; emailsSent: number }>(
+        `/api/events/${eventId}/send-passes`,
+        { method: 'POST' }
+      );
+      notify(`3-Day Passes emailed: ${res.emailsSent} emails sent across ${res.ticketsCount} confirmed teams.`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to send pass emails');
+    }
+  };
+
+  const sendCertificatesEmail = async (eventId: string) => {
+    try {
+      const res = await api<{ ok: boolean; ticketsCount: number; emailsSent: number }>(
+        `/api/events/${eventId}/send-certificates`,
+        { method: 'POST' }
+      );
+      notify(`E-Certificates emailed: ${res.emailsSent} emails sent across ${res.ticketsCount} teams.`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to send E-Certificates');
+    }
+  };
+
+  const syncAllToSheets = async (eventId: string) => {
+    try {
+      const res = await api<{ ok: boolean; users: number; tickets: number; payments: number }>(
+        `/api/events/${eventId}/sync-sheets`,
+        { method: 'POST' }
+      );
+      notify(`Synced to Google Sheets: ${res.users} users, ${res.tickets} teams, ${res.payments} payments.`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Google Sheets sync failed');
+    }
+  };
+
   return (
     <CampusContext.Provider
       value={{
@@ -831,6 +870,9 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         updateRoundStatus,
         addAnnouncement,
         toggleLeaderboard,
+        sendPassesEmail,
+        sendCertificatesEmail,
+        syncAllToSheets,
       }}
     >
       {children}

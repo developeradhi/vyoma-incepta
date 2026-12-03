@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Calendar,
   ChevronDown,
-  Clock,
   Edit3,
   MapPin,
   Radio,
@@ -38,10 +37,10 @@ function useCountdown(targetIso: string) {
 }
 
 export function HomePage() {
-  const { currentUser, events, tickets, submissions, updateEvent, notify } = useCampus();
+  const { currentUser, events, submissions, updateEvent, notify } = useCampus();
   const { scrollYProgress } = useScroll();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [editorTab, setEditorTab] = useState<'hero' | 'prizes' | 'organizers' | 'faqs' | null>(null);
+  const [editorTab, setEditorTab] = useState<'hero' | 'rounds' | 'prizes' | 'organizers' | 'faqs' | null>(null);
 
   const canEdit = canEditSiteContent(currentUser);
 
@@ -59,13 +58,7 @@ export function HomePage() {
     mainEvent?.title && !/hack\s*biet/i.test(mainEvent.title) ? mainEvent.title : 'INCEPTA';
   const aboutHeading = mainEvent?.aboutHeading || DEFAULT_ABOUT_HEADING;
 
-  const countdown = useCountdown(mainEvent?.startIso ?? '2026-12-12T09:30:00+05:30');
-
-  const mainBooked = useMemo(
-    () => (mainEvent ? tickets.filter((t) => t.eventId === mainEvent.id).length : 0),
-    [tickets, mainEvent]
-  );
-  const capacityLeft = Math.max(0, (mainEvent?.capacity ?? 60) - mainBooked);
+  const countdown = useCountdown(mainEvent?.startIso ?? '2026-12-08T14:00:00+05:30');
 
   const notices = useMemo(
     () =>
@@ -247,6 +240,8 @@ export function HomePage() {
                 label: 'Team Size',
                 value: `${mainEvent?.teamMin ?? 2}–${mainEvent?.teamMax ?? 4} Members`,
                 icon: Users,
+                span: false,
+                detail: '',
               },
               {
                 label: 'Registration Fee',
@@ -255,21 +250,23 @@ export function HomePage() {
                     ? 'Open to All Colleges (Free)'
                     : `₹${mainEvent?.studentFee} / Team`,
                 icon: Sparkles,
+                span: false,
+                detail: '',
               },
               {
-                label: 'Prize Pool',
-                value: mainEvent?.prize ?? '₹35,000',
+                label: 'Prize Pool & Recognition',
+                value: mainEvent?.prize || 'To Be Announced',
                 icon: Trophy,
-              },
-              {
-                label: 'Capacity Left',
-                value: `${capacityLeft} / ${mainEvent?.capacity ?? 60} Teams`,
-                icon: Clock,
+                span: true,
+                detail:
+                  'Includes Cash Prizes for Winning Teams, Track Awards, Runner-Up Honors & Official E-Certificates for All Participants.',
               },
             ].map((fact) => (
               <div
                 key={fact.label}
-                className="rounded-2xl border border-[#2A2229] bg-[#101015] p-5"
+                className={`rounded-2xl border border-[#2A2229] bg-[#101015] p-5 ${
+                  fact.span ? 'sm:col-span-2' : ''
+                }`}
               >
                 <fact.icon className="h-5 w-5 text-[#E8C4B0]" />
                 <div className="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">
@@ -278,6 +275,11 @@ export function HomePage() {
                 <div className="mt-1 font-serif text-xl font-bold text-[#F4E9E4]">
                   {fact.value}
                 </div>
+                {fact.detail && (
+                  <p className="mt-2 text-xs leading-relaxed text-[#B89AA2]">
+                    {fact.detail}
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -294,9 +296,20 @@ export function HomePage() {
                 Rounds &amp; Milestones
               </h2>
             </div>
-            <Link to="/schedule" className="font-mono text-xs text-[#E8C4B0] hover:underline">
-              Full Fest Schedule →
-            </Link>
+            <div className="flex items-center gap-3">
+              {canEdit && mainEvent && (
+                <button
+                  type="button"
+                  onClick={() => setEditorTab('rounds')}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E8C4B0]/50 bg-[#101015] px-3.5 py-1.5 font-mono text-xs font-semibold text-[#F2D9A6] hover:border-[#E8C4B0]"
+                >
+                  <Edit3 className="h-3.5 w-3.5" /> Edit Rounds
+                </button>
+              )}
+              <Link to="/schedule" className="font-mono text-xs text-[#E8C4B0] hover:underline">
+                Full Fest Schedule →
+              </Link>
+            </div>
           </div>
 
           <ol className="relative mt-8 ml-3 space-y-6 border-l border-[#2A2229] pl-7">

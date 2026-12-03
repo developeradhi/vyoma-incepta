@@ -56,13 +56,9 @@ const CONSOLE_ROUTES = new Set(['/admin', '/organizer', '/judge', '/volunteer', 
 function AppShell({
   effectsEnabled,
   onToggleEffects,
-  lightTheme,
-  onToggleTheme,
 }: {
   effectsEnabled: boolean;
   onToggleEffects: () => void;
-  lightTheme: boolean;
-  onToggleTheme: () => void;
 }) {
   const { pathname } = useLocation();
   const [tabHidden, setTabHidden] = useState(false);
@@ -83,8 +79,6 @@ function AppShell({
       <Navbar
         effectsEnabled={effectsEnabled}
         onToggleEffects={onToggleEffects}
-        lightTheme={lightTheme}
-        onToggleTheme={onToggleTheme}
       />
       <motion.main
         initial={{ opacity: 0 }}
@@ -180,7 +174,6 @@ export default function App() {
       return true;
     }
   });
-  const [lightTheme, setLightTheme] = useState(false);
 
   const toggleEffects = () => {
     setEffectsEnabled((prev) => {
@@ -194,14 +187,6 @@ export default function App() {
     });
   };
 
-  const toggleTheme = () => {
-    setLightTheme((prev) => {
-      const next = !prev;
-      document.documentElement.classList.toggle('light-theme', next);
-      return next;
-    });
-  };
-
   return (
     <MotionConfig reducedMotion="user">
       <CampusProvider>
@@ -209,8 +194,6 @@ export default function App() {
           <AppShell
             effectsEnabled={effectsEnabled}
             onToggleEffects={toggleEffects}
-            lightTheme={lightTheme}
-            onToggleTheme={toggleTheme}
           />
         </BrowserRouter>
       </CampusProvider>

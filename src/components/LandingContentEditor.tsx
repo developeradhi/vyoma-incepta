@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus, Save, Trash2, X } from 'lucide-react';
-import type { EventItem } from '../types';
+import type { EventItem, Round, RoundStatus } from '../types';
 import {
   DEFAULT_ABOUT_HEADING,
   DEFAULT_ORGANIZERS,
@@ -13,10 +13,31 @@ import {
 
 interface LandingContentEditorProps {
   event: EventItem;
-  initialTab?: 'hero' | 'prizes' | 'organizers' | 'faqs';
+  initialTab?: 'hero' | 'rounds' | 'prizes' | 'organizers' | 'faqs';
   onSave: (id: string, patch: Partial<EventItem>) => Promise<void>;
   onClose?: () => void;
   notify: (msg: string) => void;
+}
+
+const MONTHS: Record<string, string> = {
+  jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+  jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+};
+
+function deriveIsoFromDateLabel(label: string, fallbackIso: string): string {
+  const m = label.match(/(\d{1,2})\s+([A-Za-z]{3})[a-z]*(?:[,\s]+(\d{1,2}):(\d{2})\s*(AM|PM)?)?/i);
+  if (!m) return fallbackIso;
+  const day = m[1].padStart(2, '0');
+  const mon = MONTHS[m[2].toLowerCase()];
+  if (!mon) return fallbackIso;
+  const yearMatch = fallbackIso.match(/^(\d{4})-/);
+  const year = yearMatch ? yearMatch[1] : String(new Date().getFullYear());
+  let hour = Number(m[3] ?? 9);
+  const min = String(Number(m[4] ?? 30)).padStart(2, '0');
+  const ampm = m[5]?.toUpperCase();
+  if (ampm === 'PM' && hour < 12) hour += 12;
+  if (ampm === 'AM' && hour === 12) hour = 0;
+  return `${year}-${mon}-${day}T${String(hour).padStart(2, '0')}:${min}:00+05:30`;
 }
 
 export function LandingContentEditor({
@@ -29,7 +50,7 @@ export function LandingContentEditor({
   const overrides = getSiteOverrides(event.id);
   const merged = { ...event, ...overrides };
 
-  const [tab, setTab] = useState<'hero' | 'prizes' | 'organizers' | 'faqs'>(initialTab);
+  const [tab, setTab] = useState<'hero' | 'rounds' | 'prizes' | 'organizers' | 'faqs'>(initialTab);
   const [busy, setBusy] = useState(false);
 
   const [title, setTitle] = useState(
@@ -68,6 +89,10 @@ export function LandingContentEditor({
     merged.faqs && merged.faqs.length > 0 ? merged.faqs.map((f) => ({ ...f })) : []
   );
 
+  const [roundsList, setRoundsList] = useState<Round[]>(
+    merged.rounds && merged.rounds.length > 0 ? merged.rounds.map((r) => ({ ...r })) : []
+  );
+
   const handleSaveAll = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -87,6 +112,18 @@ export function LandingContentEditor({
       .map((o) => ({ name: o.name.trim(), email: o.email?.trim() || undefined }))
       .filter((o) => o.name);
 
+    const cleanedRounds: Round[] = roundsList
+      .map((r, i) => ({
+        id: r.id || `r-custom-${Date.now()}-${i}`,
+        title: r.title.trim(),
+        type: r.type.trim() || 'Round',
+        durationMinutes: Number(r.durationMinutes) || 30,
+        status: r.status || 'upcoming',
+        description: r.description.trim(),
+        maxScore: Number(r.maxScore) || 0,
+      }))
+      .filter((r) => r.title);
+
     const patch: Partial<EventItem> = {
       title: title.trim() || 'INCEPTA',
       tagline: tagline.trim(),
@@ -105,6 +142,7 @@ export function LandingContentEditor({
       organizersList: cleanedOrganizers,
       prizesTracks: cleanedPrizes,
       faqs: cleanedFaqs,
+      rounds: cleanedRounds,
     };
 
     saveSiteOverrides(event.id, patch);
@@ -124,6 +162,7 @@ export function LandingContentEditor({
           {(
             [
               { id: 'hero', label: 'Hero & About' },
+              { id: 'rounds', label: 'Rounds & Milestones' },
               { id: 'prizes', label: 'Prizes & Tracks' },
               { id: 'organizers', label: 'Organizers' },
               { id: 'faqs', label: 'FAQs' },
@@ -171,7 +210,11 @@ export function LandingContentEditor({
             <input
               required
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => {
+                const nextDate = e.target.value;
+                setDate(nextDate);
+                setStartIso((prev) => deriveIsoFromDateLabel(nextDate, prev));
+              }}
               className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4]"
             />
           </div>
@@ -277,6 +320,126 @@ export function LandingContentEditor({
               className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 font-mono text-xs text-[#F4E9E4] placeholder:text-[#8A6B73]"
             />
           </div>
+        </div>
+      )}
+
+      {tab === 'rounds' && (
+        <div className="space-y-3">
+          {roundsList.map((r, idx) => (
+            <div key={r.id || idx} className="space-y-2 rounded-xl border border-[#2A2229] bg-[#07070A] p-3.5">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase text-[#F2D9A6]">
+                  Milestone #{idx + 1}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRoundsList((prev) => prev.filter((_, i) => i !== idx))}
+                  className="text-[#C98B9B] hover:text-[#F4E9E4]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  value={r.title}
+                  onChange={(e) =>
+                    setRoundsList((prev) =>
+                      prev.map((row, i) => (i === idx ? { ...row, title: e.target.value } : row))
+                    )
+                  }
+                  placeholder="Round Title"
+                  className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
+                />
+                <input
+                  value={r.type}
+                  onChange={(e) =>
+                    setRoundsList((prev) =>
+                      prev.map((row, i) => (i === idx ? { ...row, type: e.target.value } : row))
+                    )
+                  }
+                  placeholder="Platform / Type (e.g. Canva, HackerRank)"
+                  className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  value={r.durationMinutes}
+                  onChange={(e) =>
+                    setRoundsList((prev) =>
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, durationMinutes: Number(e.target.value) || 0 } : row
+                      )
+                    )
+                  }
+                  placeholder="Duration (mins)"
+                  className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    value={r.maxScore ?? 100}
+                    onChange={(e) =>
+                      setRoundsList((prev) =>
+                        prev.map((row, i) =>
+                          i === idx ? { ...row, maxScore: Number(e.target.value) || 0 } : row
+                        )
+                      )
+                    }
+                    placeholder="Max Score"
+                    className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
+                  />
+                  <select
+                    value={r.status}
+                    onChange={(e) =>
+                      setRoundsList((prev) =>
+                        prev.map((row, i) =>
+                          i === idx ? { ...row, status: e.target.value as RoundStatus } : row
+                        )
+                      )
+                    }
+                    className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
+                  >
+                    <option value="upcoming">upcoming</option>
+                    <option value="live">live</option>
+                    <option value="paused">paused</option>
+                    <option value="ended">ended</option>
+                  </select>
+                </div>
+              </div>
+              <textarea
+                rows={2}
+                value={r.description}
+                onChange={(e) =>
+                  setRoundsList((prev) =>
+                    prev.map((row, i) => (i === idx ? { ...row, description: e.target.value } : row))
+                  )
+                }
+                placeholder="Round rules, problem statements, and judging criteria..."
+                className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#B89AA2]"
+              />
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              setRoundsList((prev) => [
+                ...prev,
+                {
+                  id: `r-custom-${Date.now()}`,
+                  title: '',
+                  type: 'Round',
+                  durationMinutes: 30,
+                  status: 'upcoming',
+                  description: '',
+                  maxScore: 100,
+                },
+              ])
+            }
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#2A2229] px-4 py-1.5 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0]"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add Round / Milestone
+          </button>
         </div>
       )}
 

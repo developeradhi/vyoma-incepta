@@ -64,6 +64,7 @@ export type SiteOverrides = Partial<
     | 'aboutHeading'
     | 'prizesTracks'
     | 'organizersList'
+    | 'rounds'
     | 'googleSheetsWebhook'
     | 'faqs'
   >
