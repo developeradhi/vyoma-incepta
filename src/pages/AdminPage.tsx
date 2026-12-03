@@ -40,6 +40,7 @@ export function AdminPage() {
   } = useCampus();
 
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('organizer');
 
@@ -110,15 +111,19 @@ export function AdminPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    const slug = name
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '.')
-      .replace(/^\.+|\.+$/g, '') || `staff.${Date.now()}`;
-    const internalId = `${slug}.${Date.now().toString().slice(-4)}@staff.incepta.local`;
-    const ok = await addUser({ name, email: internalId, password, college: 'BIET', role });
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = name.trim();
+    if (!cleanName || !cleanEmail) return;
+    const ok = await addUser({
+      name: cleanName,
+      email: cleanEmail,
+      password,
+      college: 'BIET',
+      role,
+    });
     if (ok) {
       setName('');
+      setEmail('');
       setPassword('');
     }
   };
@@ -533,35 +538,44 @@ export function AdminPage() {
         )}
       </section>
 
-      {/* SECTION 2: STAFF & AUTHORITY MANAGEMENT (NO EMAIL IDS) */}
+      {/* SECTION 2: USER & AUTHORITY MANAGEMENT (EMAIL LOGIN) */}
       <section className="space-y-4 pt-6 border-t border-[#2A2229]">
         <div>
           <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
             Superadmin &amp; Authority Members
           </h2>
           <p className="text-xs text-[#B89AA2] mt-0.5">
-            Add Admin, Organizer, Supervisor, or Volunteer members (no email ID required). Registered participants are listed separately below.
+            Create users with email &amp; password login for any role (Admin, Organizer, Supervisor, Judge, Volunteer, or Student).
           </p>
         </div>
 
-        {/* Add Staff Form (No Email ID) */}
+        {/* Add User Form (Email + Password Login) */}
         <form
           onSubmit={handleAdd}
-          className="grid gap-3 rounded-2xl border border-[#2A2229] bg-[#101015] p-6 text-[#F4E9E4] sm:grid-cols-4 shadow-xs"
+          className="grid gap-3 rounded-2xl border border-[#2A2229] bg-[#101015] p-6 text-[#F4E9E4] sm:grid-cols-5 shadow-xs"
         >
           <input
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Member Full Name"
+            placeholder="Full Name"
+            className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#B89AA2] focus:outline-none focus:border-[#E8C4B0]"
+          />
+          <input
+            required
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email Address (for login)"
             className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#B89AA2] focus:outline-none focus:border-[#E8C4B0]"
           />
           <input
             required
             type="password"
+            minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
+            placeholder="Password (min 6 chars)"
             className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#B89AA2] focus:outline-none focus:border-[#E8C4B0]"
           />
           <select
@@ -569,23 +583,21 @@ export function AdminPage() {
             onChange={(e) => setRole(e.target.value as UserRole)}
             className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs capitalize text-[#F4E9E4] focus:outline-none focus:border-[#E8C4B0]"
           >
-            {allowedRoles
-              .filter((r) => !['participant', 'student'].includes(r))
-              .map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
+            {allowedRoles.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
           </select>
           <button
             type="submit"
             className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold uppercase text-[#07070A] hover:bg-[#F2D9A6] transition-colors"
           >
-            <UserPlus className="h-3.5 w-3.5" /> Add Authority Member
+            <UserPlus className="h-3.5 w-3.5" /> Create User
           </button>
         </form>
 
-        {/* Staff & Authority Table (No Email IDs) */}
+        {/* Staff & Authority Table */}
         <div className="overflow-hidden rounded-2xl border border-[#2A2229] bg-[#101015] text-[#F4E9E4] shadow-xs">
           <div className="divide-y divide-[#2A2229]">
             {users
@@ -605,6 +617,7 @@ export function AdminPage() {
                   >
                     <div className="flex items-center flex-wrap gap-2">
                       <span className="font-semibold text-[#F4E9E4]">{u.name}</span>
+                      <span className="font-mono text-[11px] text-[#B89AA2]">{u.email}</span>
                       {u.assignedRoom && (
                         <span className="rounded-full border border-[#E8C4B0]/30 bg-[#07070A] px-2 py-0.5 font-mono text-[10px] text-[#F2D9A6]">
                           Room: {u.assignedRoom}

@@ -1303,15 +1303,20 @@ const server = http.createServer(async (req, res) => {
       if (['admin', 'superadmin'].includes(role) && authUser.role !== 'superadmin') {
         return send(res, 403, { error: 'Only superadmin can create admins' });
       }
-      if (db.users.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return send(res, 400, { error: 'Valid email address is required' });
+      }
+      if (db.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
         return send(res, 409, { error: 'Email already exists' });
       }
       const created = {
-        id: `u-${Date.now()}`,
-        name,
-        email: email.trim().toLowerCase(),
+        id: makeUniqueId('u'),
+        name: String(name).trim(),
+        email: cleanEmail,
         college: college || 'BIET',
         role,
+        authProvider: 'email',
         assignedEventId: assignedEventId || null,
         assignedRoom: assignedRoom || null,
         appointedBy: authUser.name,
@@ -1321,6 +1326,17 @@ const server = http.createServer(async (req, res) => {
       db.users.push(created);
       saveDb(db);
       persistToSupabase('users', 'insert', created);
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      forwardToGoogleSheets(mainEv, {
+        type: 'account_signup',
+        provider: 'admin_created',
+        userId: created.id,
+        userName: created.name,
+        userEmail: created.email,
+        college: created.college,
+        role: created.role,
+        timestamp: created.createdAt,
+      });
       return send(res, 201, { user: sanitizeUser(created) });
     }
 
