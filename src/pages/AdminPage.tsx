@@ -153,8 +153,7 @@ export function AdminPage() {
           </div>
           <h1 className="mt-2 font-serif text-2xl font-bold">Unlock Admin Console</h1>
           <p className="mt-1 text-xs text-[#B89AA2]">
-            For security, the admin panel locks on page refresh. Re-enter the password for{' '}
-            <span className="font-mono text-[#F4E9E4]">{currentUser.email}</span> to continue.
+            For security, the admin panel locks on page refresh. Re-enter your password to continue.
           </p>
 
           <form onSubmit={handleUnlock} className="mt-5 space-y-3">
