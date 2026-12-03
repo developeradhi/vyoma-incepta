@@ -33,6 +33,7 @@ export function Navbar({
     roleLinks.push({ to: '/organizer', label: 'Organizer' });
     roleLinks.push({ to: '/payments', label: 'Payments' });
     roleLinks.push({ to: '/judge', label: 'Jury' });
+    roleLinks.push({ to: '/supervisor', label: 'Supervisor' });
     roleLinks.push({ to: '/scanner', label: 'Scanner' });
   } else if (currentUser?.role === 'organizer') {
     roleLinks.push({ to: '/organizer', label: 'Organizer' });

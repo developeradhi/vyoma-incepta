@@ -96,10 +96,17 @@ export function AdminPage() {
     );
   }
 
-  const allowedRoles: UserRole[] =
-    currentUser.role === 'superadmin'
-      ? ['treasurer', 'organizer', 'judge', 'supervisor', 'volunteer', 'admin', 'participant', 'student']
-      : ['treasurer', 'organizer', 'judge', 'supervisor', 'volunteer', 'participant', 'student'];
+  const allowedRoles: UserRole[] = [
+    'superadmin',
+    'admin',
+    'organizer',
+    'treasurer',
+    'judge',
+    'supervisor',
+    'volunteer',
+    'participant',
+    'student',
+  ];
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();

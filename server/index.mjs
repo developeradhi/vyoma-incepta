@@ -581,7 +581,15 @@ function readJson(req) {
 
 function isAllowedOrigin(origin) {
   if (!origin) return false;
-  if (origin === ALLOWED_ORIGIN) return true;
+  const configured = ALLOWED_ORIGIN.split(',').map((s) => s.trim()).filter(Boolean);
+  if (configured.includes(origin)) return true;
+  if (
+    origin === 'https://incepta.vyoma.cc.cd' ||
+    origin === 'https://vyoma-incepta.vercel.app' ||
+    origin === 'https://vyoma-incepta.onrender.com'
+  ) {
+    return true;
+  }
   if (/^https?:\/\/[a-z0-9-]+\.(ngrok-free\.dev|ngrok\.app|ngrok\.io)$/i.test(origin)) return true;
   return /^http:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}):5173$/.test(origin);
 }
