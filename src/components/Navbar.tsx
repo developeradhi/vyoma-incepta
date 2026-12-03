@@ -13,7 +13,7 @@ export function Navbar({
   effectsEnabled = true,
   onToggleEffects,
 }: NavbarProps) {
-  const { currentUser } = useCampus();
+  const { currentUser, adminUnlocked } = useCampus();
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
 
@@ -23,30 +23,27 @@ export function Navbar({
     { to: '/live', label: 'Leaderboard' },
   ];
 
+  const isStaff =
+    currentUser &&
+    ['superadmin', 'admin', 'organizer', 'treasurer', 'judge', 'volunteer', 'supervisor'].includes(
+      currentUser.role
+    );
+
   const roleLinks: { to: string; label: string }[] = [];
-  if (currentUser?.role === 'superadmin' || currentUser?.role === 'admin') {
-    roleLinks.push({ to: '/admin', label: 'Admin' });
-    roleLinks.push({ to: '/organizer', label: 'Organizer' });
-    roleLinks.push({ to: '/payments', label: 'Payments' });
-    roleLinks.push({ to: '/judge', label: 'Jury' });
-    roleLinks.push({ to: '/volunteer', label: 'Volunteer' });
-    roleLinks.push({ to: '/scanner', label: 'Scanner' });
-  } else if (currentUser?.role === 'organizer') {
-    roleLinks.push({ to: '/organizer', label: 'Organizer' });
-    roleLinks.push({ to: '/payments', label: 'Payments' });
-    roleLinks.push({ to: '/judge', label: 'Jury' });
-    roleLinks.push({ to: '/volunteer', label: 'Volunteer' });
-    roleLinks.push({ to: '/scanner', label: 'Scanner' });
-  } else if (currentUser?.role === 'treasurer') {
-    roleLinks.push({ to: '/payments', label: 'Payments' });
-  } else if (currentUser?.role === 'judge') {
-    roleLinks.push({ to: '/judge', label: 'Jury' });
-    roleLinks.push({ to: '/tickets', label: 'My Pass' });
-  } else if (currentUser?.role === 'volunteer' || currentUser?.role === 'supervisor') {
-    roleLinks.push({ to: '/volunteer', label: 'Volunteer' });
-    roleLinks.push({ to: '/scanner', label: 'Scanner' });
-  } else if (currentUser) {
-    roleLinks.push({ to: '/tickets', label: 'My Pass' });
+  if (currentUser && (!isStaff || adminUnlocked)) {
+    if (currentUser.role === 'superadmin' || currentUser.role === 'admin') {
+      roleLinks.push({ to: '/admin', label: 'Admin' });
+    } else if (currentUser.role === 'organizer') {
+      roleLinks.push({ to: '/organizer', label: 'Organizer' });
+    } else if (currentUser.role === 'treasurer') {
+      roleLinks.push({ to: '/payments', label: 'Payments' });
+    } else if (currentUser.role === 'judge') {
+      roleLinks.push({ to: '/judge', label: 'Jury' });
+    } else if (currentUser.role === 'volunteer' || currentUser.role === 'supervisor') {
+      roleLinks.push({ to: '/supervisor', label: 'Volunteer' });
+    } else {
+      roleLinks.push({ to: '/tickets', label: 'My Pass' });
+    }
   }
 
   const links = [...publicLinks, ...roleLinks];
