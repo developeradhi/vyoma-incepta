@@ -384,8 +384,8 @@ export function AdminPage() {
 
   const adminTabs: { id: typeof activeTab; label: string; badge?: number }[] = [
     { id: 'payments', label: 'UPI Payments', badge: pendingPayments.length || undefined },
-    { id: 'users', label: 'Users & Roles', badge: users.length || undefined },
-    { id: 'participants', label: 'Participants', badge: tickets.length || undefined },
+    { id: 'users', label: 'Assigned Roles', badge: assignedRoleUsers.length || undefined },
+    { id: 'participants', label: 'Signed-Up Participants', badge: (tickets.length + selfRegisteredUsers.length) || undefined },
     { id: 'content', label: 'Landing Editor' },
     { id: 'broadcast', label: 'Notifications & Broadcast', badge: openSosCount || undefined },
   ];
@@ -867,17 +867,16 @@ export function AdminPage() {
           </button>
         </form>
 
-        {/* Search Bar across both account lists */}
+        {/* Search Bar for Assigned Roles */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-[#B89AA2]">
-            Showing <span className="font-mono font-semibold text-[#E8C4B0]">{assignedRoleUsers.length}</span> assigned role accounts and{' '}
-            <span className="font-mono font-semibold text-[#E8C4B0]">{selfRegisteredUsers.length}</span> self-registered accounts
+            Showing <span className="font-mono font-semibold text-[#E8C4B0]">{assignedRoleUsers.length}</span> admin-assigned role accounts
           </div>
           <input
             type="search"
             value={userSearch}
             onChange={(e) => setUserSearch(e.target.value)}
-            placeholder="Filter both lists by name, email, or role..."
+            placeholder="Filter assigned roles by name, email, or role..."
             className="w-full max-w-xs rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
           />
         </div>
@@ -886,10 +885,10 @@ export function AdminPage() {
         <div className="overflow-hidden rounded-2xl border border-[#2A2229] bg-[#101015] text-[#F4E9E4] shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2A2229] bg-[#07070A] px-5 py-3">
             <span className="font-mono text-xs font-semibold uppercase text-[#E8C4B0]">
-              Superadmin &amp; Authority Assigned Roles ({assignedRoleUsers.length})
+              Admin &amp; Superadmin Assigned Roles ({assignedRoleUsers.length})
             </span>
             <span className="text-[11px] text-[#B89AA2]">
-              Admin, Organizer, Treasurer, Judge, Supervisor &amp; Volunteer
+              Superadmin, Admin, Organizer, Treasurer, Judge, Supervisor &amp; Volunteer
             </span>
           </div>
           <div className="divide-y divide-[#2A2229]">
@@ -902,33 +901,53 @@ export function AdminPage() {
             )}
           </div>
         </div>
-
-        {/* Self-Registered Accounts Table */}
-        <div className="overflow-hidden rounded-2xl border border-[#2A2229] bg-[#101015] text-[#F4E9E4] shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2A2229] bg-[#07070A] px-5 py-3">
-            <span className="font-mono text-xs font-semibold uppercase text-[#F2D9A6]">
-              Self-Registered Accounts ({selfRegisteredUsers.length})
-            </span>
-            <span className="text-[11px] text-[#B89AA2]">
-              Participants &amp; students who signed up directly
-            </span>
-          </div>
-          <div className="divide-y divide-[#2A2229]">
-            {selfRegisteredUsers.length === 0 ? (
-              <div className="px-5 py-6 text-center text-xs text-[#B89AA2]">
-                No self-registered accounts match your filter.
-              </div>
-            ) : (
-              selfRegisteredUsers.map((u) => renderUserRow(u, true))
-            )}
-          </div>
-        </div>
       </section>
       )}
 
-      {/* SECTION 2B: SEPARATE PARTICIPANTS & TEAM REGISTRATIONS DATA */}
+      {/* SECTION 2B: SEPARATE SIGNED-UP PARTICIPANT ACCOUNTS & TEAM REGISTRATIONS */}
       {activeTab === 'participants' && (
-      <section className="space-y-4">
+      <section className="space-y-6">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
+                Signed-Up Participant Accounts ({selfRegisteredUsers.length})
+              </h2>
+              <p className="text-xs text-[#B89AA2] mt-0.5">
+                Participants &amp; students who signed up directly (separate from admin-assigned roles).
+              </p>
+            </div>
+            <input
+              type="search"
+              value={userSearch}
+              onChange={(e) => setUserSearch(e.target.value)}
+              placeholder="Filter signed-up participants by name or email..."
+              className="w-full max-w-xs rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+            />
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-[#2A2229] bg-[#101015] text-[#F4E9E4] shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2A2229] bg-[#07070A] px-5 py-3">
+              <span className="font-mono text-xs font-semibold uppercase text-[#F2D9A6]">
+                Signed-Up Accounts ({selfRegisteredUsers.length})
+              </span>
+              <span className="text-[11px] text-[#B89AA2]">
+                Self-registered participants &amp; students
+              </span>
+            </div>
+            <div className="divide-y divide-[#2A2229]">
+              {selfRegisteredUsers.length === 0 ? (
+                <div className="px-5 py-6 text-center text-xs text-[#B89AA2]">
+                  No signed-up participant accounts match your filter.
+                </div>
+              ) : (
+                selfRegisteredUsers.map((u) => renderUserRow(u, true))
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4">
         <div>
           <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
             Registered Participants &amp; Teams ({tickets.length})
@@ -979,6 +998,7 @@ export function AdminPage() {
               </tbody>
             </table>
           )}
+        </div>
         </div>
       </section>
       )}
