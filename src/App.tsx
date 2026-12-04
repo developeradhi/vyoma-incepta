@@ -1,7 +1,7 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
-import { CampusProvider } from './store/CampusContext';
+import { CampusProvider, useCampus } from './store/CampusContext';
 import { Navbar } from './components/Navbar';
 import { CampusBroadcastTicker } from './components/CampusBroadcastTicker';
 import { BietEmblem, UnicsLogo, VyomaLogo } from './components/BrandLogos';
@@ -50,6 +50,7 @@ function PrivacyPage() {
   );
 }
 
+const MAINTENANCE_MODE = true;
 const CODE_RAIN_ROUTES = new Set(['/', '/login', '/register', '/tickets']);
 const CONSOLE_ROUTES = new Set(['/admin', '/organizer', '/payments', '/judge', '/volunteer', '/supervisor', '/scanner']);
 
@@ -69,8 +70,12 @@ function AppShell({
   onToggleEffects: () => void;
 }) {
   const { pathname } = useLocation();
+  const { currentUser, logout } = useCampus();
   const [tabHidden, setTabHidden] = useState(false);
   const [idleReady, setIdleReady] = useState(false);
+
+  const isSuperAdmin = currentUser?.role === 'superadmin';
+  const showMaintenance = MAINTENANCE_MODE && !isSuperAdmin && pathname !== '/login';
 
   useEffect(() => {
     const onVis = () => setTabHidden(document.hidden);
@@ -85,8 +90,58 @@ function AppShell({
   const showCodeRain = idleReady && effectsEnabled && CODE_RAIN_ROUTES.has(pathname);
   const isConsole = CONSOLE_ROUTES.has(pathname);
 
+  if (showMaintenance) {
+    return (
+      <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#07070A] px-4 py-12 text-[#F4E9E4]">
+        <div className="w-full max-w-lg rounded-3xl border border-[#E8C4B0]/35 bg-[#101016] p-8 text-center shadow-2xl space-y-5">
+          <div className="flex items-center justify-center gap-5 border-b border-[#2A2229] pb-4">
+            <BietEmblem className="h-9 w-auto opacity-95" />
+            <UnicsLogo className="h-9 w-auto opacity-95" />
+            <VyomaLogo className="h-11 w-auto" />
+          </div>
+          <span className="inline-block rounded-full border border-amber-500/40 bg-amber-950/30 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-amber-300">
+            Scheduled Maintenance
+          </span>
+          <h1 className="font-serif text-3xl font-bold text-[#F4E9E4] sm:text-4xl">
+            INCEPTA is Under Maintenance
+          </h1>
+          <p className="text-sm leading-relaxed text-[#B89AA2]">
+            We&apos;re performing updates to the portal. Normal access will resume shortly — thank you for your patience.
+          </p>
+          {currentUser && (
+            <p className="font-mono text-[11px] text-[#E8C4B0]">
+              Signed in as {currentUser.email} ({currentUser.role}) — access paused during maintenance.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {currentUser ? (
+              <button
+                type="button"
+                onClick={logout}
+                className="rounded-full border border-[#2A2229] px-5 py-2 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0]"
+              >
+                Sign Out
+              </button>
+            ) : null}
+            <Link
+              to="/login"
+              className="rounded-full bg-[#E8C4B0] px-5 py-2 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
+            >
+              Superadmin Sign In &rarr;
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`relative flex min-h-screen flex-col overflow-x-hidden bg-[#07070A] text-[#F4E9E4] ${tabHidden ? 'tab-hidden' : ''}`}>
+      {MAINTENANCE_MODE && isSuperAdmin && (
+        <div className="relative z-30 bg-amber-500/20 border-b border-amber-500/40 px-4 py-1.5 text-center font-mono text-[11px] font-semibold text-amber-200">
+          MAINTENANCE MODE ACTIVE &mdash; Site is hidden from non-superadmin users
+        </div>
+      )}
       {showCodeRain && (
         <Suspense fallback={null}>
           <CodeRain enabled={showCodeRain} />
