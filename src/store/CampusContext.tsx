@@ -46,7 +46,7 @@ interface CampusContextValue {
     college: string
   ) => Promise<User | null>;
   setAccountPassword: (password: string, currentPassword?: string) => Promise<boolean>;
-  sendOtp: (email: string) => Promise<{ ok: boolean; devOtp?: string }>;
+  sendOtp: (email: string, purpose?: 'signup' | 'reset') => Promise<{ ok: boolean; devOtp?: string }>;
   verifyOtp: (email: string, otp: string) => Promise<boolean>;
   logout: () => void;
   fetchUsers: () => Promise<void>;
@@ -338,11 +338,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const sendOtp = async (email: string) => {
+  const sendOtp = async (email: string, purpose?: 'signup' | 'reset') => {
     try {
       const res = await api<{ ok: boolean; devOtp?: string }>('/api/auth/send-otp', {
         method: 'POST',
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, purpose }),
       });
       notify(res.devOtp ? `OTP sent (Dev code: ${res.devOtp})` : 'OTP sent to your email');
       return res;

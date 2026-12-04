@@ -1388,7 +1388,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && p === '/api/auth/send-otp') {
-      const { email } = await readJson(req);
+      const { email, purpose } = await readJson(req);
       const cleanEmail = String(email || '').trim().toLowerCase();
       if (
         isRateLimited(`otp:${clientIp}:${cleanEmail}`, 5, 60_000) ||
@@ -1398,6 +1398,13 @@ const server = http.createServer(async (req, res) => {
       }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         return send(res, 400, { error: 'Valid email address is required' });
+      }
+      const existingUser = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
+      if (purpose === 'reset' && !existingUser) {
+        return send(res, 404, { error: 'No account found with that email address' });
+      }
+      if (purpose === 'signup' && existingUser) {
+        return send(res, 409, { error: 'Email already registered. Please sign in instead.' });
       }
       const otp = crypto.randomInt(100000, 1000000).toString();
       otpStore.set(cleanEmail, {
@@ -2065,6 +2072,25 @@ const server = http.createServer(async (req, res) => {
         bookedAt: new Date().toISOString().slice(0, 10),
       };
       db.tickets.unshift(ticket);
+      if (fee > 0) {
+        if (!db.payments) db.payments = [];
+        const autoPayment = {
+          id: makeUniqueId('pay'),
+          ticketId: ticket.id,
+          eventId: ticket.eventId,
+          eventTitle: ticket.eventTitle,
+          userId: authUser.id,
+          userName: authUser.name,
+          userEmail: authUser.email,
+          teamName: ticket.teamName,
+          amount: fee,
+          utrNumber: `UPI Note: ${ticket.teamName} (${ticket.code})`,
+          status: 'pending',
+          submittedAt: new Date().toISOString(),
+        };
+        db.payments.unshift(autoPayment);
+        persistToSupabase('payments', 'insert', autoPayment);
+      }
       saveDb(db);
       persistToSupabase('tickets', 'insert', ticket);
 
@@ -2543,6 +2569,15 @@ const server = http.createServer(async (req, res) => {
         (pay) => pay.ticketId === ticketId && (pay.status === 'pending' || pay.status === 'approved')
       );
       if (existing) {
+        if (existing.status === 'pending' && rawUtr && !rawUtr.startsWith('UPI Note:')) {
+          existing.utrNumber = cleanUtr;
+          saveDb(db);
+          persistToSupabase('payments', 'upsert', existing);
+          return send(res, 200, { payment: existing });
+        }
+        if (existing.status === 'pending' && (!rawUtr || rawUtr.startsWith('UPI Note:'))) {
+          return send(res, 200, { payment: existing });
+        }
         return send(res, 409, {
           error:
             existing.status === 'approved'

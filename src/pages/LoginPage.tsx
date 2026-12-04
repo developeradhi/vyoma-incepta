@@ -51,7 +51,7 @@ export function LoginPage() {
   const handleSendOtp = async () => {
     setFormError(null);
     setBusy(true);
-    const res = await sendOtp(email.trim());
+    const res = await sendOtp(email.trim(), mode === 'forgot' ? 'reset' : 'signup');
     setBusy(false);
     if (res.ok) {
       setOtpSent(true);
