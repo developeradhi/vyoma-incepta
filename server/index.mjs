@@ -1720,15 +1720,41 @@ const server = http.createServer(async (req, res) => {
       if (isRateLimited(`tickets:${authUser.id}`, 10, 60_000)) {
         return send(res, 429, { error: 'Too many ticket requests. Please wait a minute.' });
       }
-      const alreadyRegistered = db.tickets.some(
-        (t) =>
-          t.eventId === eventId &&
-          t.status !== 'cancelled' &&
-          (t.userId === authUser.id ||
-            (t.userEmail && t.userEmail.toLowerCase() === authUser.email.toLowerCase()))
-      );
-      if (alreadyRegistered) {
-        return send(res, 409, { error: 'You are already registered for this event.' });
+      const maxMembers = Math.max(Number(ev.teamMax) || 4, 1);
+      const cleanMembers = Array.isArray(members)
+        ? members.map((m) => String(m || '').trim()).filter(Boolean).slice(0, maxMembers)
+        : [];
+      const cleanMemberEmails = Array.isArray(memberEmails)
+        ? memberEmails.map((em) => String(em || '').trim().toLowerCase()).filter(Boolean).slice(0, maxMembers)
+        : [];
+
+      if (new Set(cleanMemberEmails).size !== cleanMemberEmails.length) {
+        return send(res, 400, { error: 'Each team member must have a unique email address.' });
+      }
+
+      const leaderEmailLower = authUser.email.toLowerCase();
+      const incomingEmails = new Set([leaderEmailLower, ...cleanMemberEmails]);
+
+      for (const existing of db.tickets) {
+        if (existing.eventId !== eventId || existing.status === 'cancelled') continue;
+        if (
+          existing.userId === authUser.id ||
+          (existing.userEmail && existing.userEmail.toLowerCase() === leaderEmailLower)
+        ) {
+          return send(res, 409, { error: 'You are already registered for this event.' });
+        }
+        const existingEmails = [
+          existing.userEmail ? existing.userEmail.toLowerCase() : '',
+          ...(Array.isArray(existing.memberEmails)
+            ? existing.memberEmails.map((em) => String(em || '').trim().toLowerCase())
+            : []),
+        ].filter(Boolean);
+        const dupEmail = existingEmails.find((em) => incomingEmails.has(em));
+        if (dupEmail) {
+          return send(res, 409, {
+            error: `${dupEmail} is already registered in team "${existing.teamName}" for this event.`,
+          });
+        }
       }
       const activeCount = db.tickets.filter(
         (t) => t.eventId === eventId && t.status !== 'cancelled'
@@ -1754,13 +1780,6 @@ const server = http.createServer(async (req, res) => {
       }
       const serverVisitorType = authUser.role === 'student' ? 'student' : 'outsider';
       const fee = getEventFee(ev, serverVisitorType);
-      const maxMembers = Math.max(Number(ev.teamMax) || 4, 1);
-      const cleanMembers = Array.isArray(members)
-        ? members.map((m) => String(m || '').trim()).filter(Boolean).slice(0, maxMembers)
-        : [];
-      const cleanMemberEmails = Array.isArray(memberEmails)
-        ? memberEmails.map((em) => String(em || '').trim().toLowerCase()).filter(Boolean).slice(0, maxMembers)
-        : [];
       const ticket = {
         id: makeUniqueId('tkt'),
         code: ticketCode,
@@ -2274,6 +2293,10 @@ const server = http.createServer(async (req, res) => {
       if (!isPaymentApprover) {
         return send(res, 403, { error: 'Treasurer, Organizer, or Admin access required' });
       }
+      const { password } = await readJson(req);
+      if (!password || !authUser.passwordHash || !verifyPassword(String(password), authUser.passwordHash)) {
+        return send(res, 403, { error: 'Invalid account password. Bulk mailing blocked.' });
+      }
       if (!isMailerConfigured) {
         return send(res, 503, { error: 'SMTP_PASS is not configured on the server yet' });
       }
@@ -2299,6 +2322,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/send-certificates$/)) {
       if (!isOrganizerPlus) {
         return send(res, 403, { error: 'Organizer or Admin access required' });
+      }
+      const { password } = await readJson(req);
+      if (!password || !authUser.passwordHash || !verifyPassword(String(password), authUser.passwordHash)) {
+        return send(res, 403, { error: 'Invalid account password. Bulk mailing blocked.' });
       }
       if (!isMailerConfigured) {
         return send(res, 503, { error: 'SMTP_PASS is not configured on the server yet' });

@@ -27,6 +27,8 @@ interface CampusContextValue {
   payments: Payment[];
   users: User[];
   toasts: Toast[];
+  lastError: string | null;
+  clearLastError: () => void;
   notify: (message: string) => void;
   login: (email: string, password: string) => Promise<User | null>;
   loginWithOAuthToken: (token: string) => Promise<User | null>;
@@ -127,8 +129,8 @@ interface CampusContextValue {
   ) => Promise<void>;
   addAnnouncement: (eventId: string, title: string, message: string) => Promise<void>;
   toggleLeaderboard: (eventId: string) => Promise<void>;
-  sendPassesEmail: (eventId: string) => Promise<void>;
-  sendCertificatesEmail: (eventId: string) => Promise<void>;
+  sendPassesEmail: (eventId: string, password: string) => Promise<{ ok: boolean; message: string }>;
+  sendCertificatesEmail: (eventId: string, password: string) => Promise<{ ok: boolean; message: string }>;
   syncAllToSheets: (eventId: string) => Promise<void>;
 }
 
@@ -185,6 +187,8 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [lastError, setLastError] = useState<string | null>(null);
+  const clearLastError = () => setLastError(null);
   const snapshotRef = useRef<{
     user?: string;
     events?: string;
@@ -388,7 +392,9 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       setAdminUnlocked(true);
       return user;
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Account creation failed');
+      const msg = err instanceof Error ? err.message : 'Account creation failed';
+      setLastError(msg);
+      notify(msg);
       return null;
     }
   };
@@ -492,7 +498,9 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       notify('Payment reference submitted! Admin approval pending.');
       return payment;
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Payment submission failed');
+      const msg = err instanceof Error ? err.message : 'Payment submission failed';
+      setLastError(msg);
+      notify(msg);
       return null;
     }
   };
@@ -710,7 +718,9 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       notify(`Confirmed ${ticket.code}!`);
       return ticket;
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Booking failed');
+      const msg = err instanceof Error ? err.message : 'Booking failed';
+      setLastError(msg);
+      notify(msg);
       return null;
     }
   };
@@ -918,27 +928,41 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const sendPassesEmail = async (eventId: string) => {
+  const sendPassesEmail = async (eventId: string, password: string) => {
     try {
       const res = await api<{ ok: boolean; ticketsCount: number; emailsSent: number }>(
         `/api/events/${eventId}/send-passes`,
-        { method: 'POST' }
+        {
+          method: 'POST',
+          body: JSON.stringify({ password }),
+        }
       );
-      notify(`3-Day Passes emailed: ${res.emailsSent} emails sent across ${res.ticketsCount} confirmed teams.`);
+      const message = `3-Day Passes emailed: ${res.emailsSent} emails sent across ${res.ticketsCount} teams.`;
+      notify(message);
+      return { ok: true, message };
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Failed to send pass emails');
+      const message = err instanceof Error ? err.message : 'Failed to send pass emails';
+      notify(message);
+      return { ok: false, message };
     }
   };
 
-  const sendCertificatesEmail = async (eventId: string) => {
+  const sendCertificatesEmail = async (eventId: string, password: string) => {
     try {
       const res = await api<{ ok: boolean; ticketsCount: number; emailsSent: number }>(
         `/api/events/${eventId}/send-certificates`,
-        { method: 'POST' }
+        {
+          method: 'POST',
+          body: JSON.stringify({ password }),
+        }
       );
-      notify(`E-Certificates emailed: ${res.emailsSent} emails sent across ${res.ticketsCount} teams.`);
+      const message = `E-Certificates emailed: ${res.emailsSent} emails sent across ${res.ticketsCount} teams.`;
+      notify(message);
+      return { ok: true, message };
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Failed to send E-Certificates');
+      const message = err instanceof Error ? err.message : 'Failed to send E-Certificates';
+      notify(message);
+      return { ok: false, message };
     }
   };
 
@@ -967,6 +991,8 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         payments,
         users,
         toasts,
+        lastError,
+        clearLastError,
         notify,
         login,
         loginWithOAuthToken,

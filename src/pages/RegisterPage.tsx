@@ -44,6 +44,8 @@ export function RegisterPage() {
     registerLeaderAccount,
     setAccountPassword,
     loginWithOAuthToken,
+    lastError,
+    clearLastError,
     notify,
   } = useCampus();
   const defaultEvent = useMemo(
@@ -197,13 +199,19 @@ export function RegisterPage() {
       if (draft.members.length < min || draft.members.length > max) {
         nextErr.members = `Team must have ${min} to ${max} members.`;
       }
+      const seenEmails = new Set<string>();
       for (let i = 0; i < draft.members.length; i++) {
         const m = draft.members[i];
+        const em = m.email.trim().toLowerCase();
         if (!m.name.trim()) {
           nextErr[`m_name_${i}`] = `Member ${i + 1} name is required.`;
         }
-        if (!EMAIL_RE.test(m.email.trim())) {
+        if (!EMAIL_RE.test(em)) {
           nextErr[`m_email_${i}`] = `Member ${i + 1} valid email is required.`;
+        } else if (seenEmails.has(em)) {
+          nextErr[`m_email_${i}`] = 'Duplicate email — each member must use a unique email address.';
+        } else {
+          seenEmails.add(em);
         }
       }
     }
@@ -236,6 +244,7 @@ export function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    clearLastError();
     if (!validateStep(3) || !selectedEvent) return;
     setBusy(true);
     if (!currentUser) {
@@ -718,6 +727,12 @@ export function RegisterPage() {
                   )}
                 </div>
               )}
+            </div>
+          )}
+
+          {lastError && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
+              {lastError}
             </div>
           )}
 

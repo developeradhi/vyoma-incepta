@@ -73,6 +73,13 @@ export function AdminPage() {
   const [broadcasting, setBroadcasting] = useState(false);
   const [broadcastSent, setBroadcastSent] = useState(false);
 
+  // Password gate modal for bulk email dispatch
+  const [mailAuthAction, setMailAuthAction] = useState<'passes' | 'certificates' | null>(null);
+  const [mailAuthPassword, setMailAuthPassword] = useState('');
+  const [mailAuthError, setMailAuthError] = useState('');
+  const [mailAuthSuccess, setMailAuthSuccess] = useState('');
+  const [mailSending, setMailSending] = useState(false);
+
   const isAdminPlus =
     currentUser && ['admin', 'superadmin'].includes(currentUser.role);
 
@@ -368,13 +375,10 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (
-                    window.confirm(
-                      'Send 3-Day QR Pass emails to confirmed teams who have not received their pass yet?'
-                    )
-                  ) {
-                    sendPassesEmail(mainEvent.id);
-                  }
+                  setMailAuthAction('passes');
+                  setMailAuthPassword('');
+                  setMailAuthError('');
+                  setMailAuthSuccess('');
                 }}
                 className="inline-flex items-center gap-1.5 rounded border border-[#E8C4B0]/50 bg-[#101015] px-3 py-2 text-xs font-semibold text-[#F2D9A6] hover:border-[#E8C4B0] transition-colors"
               >
@@ -383,13 +387,10 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (
-                    window.confirm(
-                      'Send E-Certificate emails to checked-in teams who have not received one yet?'
-                    )
-                  ) {
-                    sendCertificatesEmail(mainEvent.id);
-                  }
+                  setMailAuthAction('certificates');
+                  setMailAuthPassword('');
+                  setMailAuthError('');
+                  setMailAuthSuccess('');
                 }}
                 className="inline-flex items-center gap-1.5 rounded border border-[#E8C4B0]/50 bg-[#101015] px-3 py-2 text-xs font-semibold text-[#E8C4B0] hover:border-[#F2D9A6] transition-colors"
               >
@@ -1018,6 +1019,85 @@ export function AdminPage() {
           </div>
         </form>
       </section>
+      )}
+      {/* Password Confirmation Modal for Bulk Mail */}
+      {mailAuthAction && mainEvent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!mailAuthPassword || mailSending) return;
+              setMailSending(true);
+              setMailAuthError('');
+              setMailAuthSuccess('');
+              const res =
+                mailAuthAction === 'passes'
+                  ? await sendPassesEmail(mainEvent.id, mailAuthPassword)
+                  : await sendCertificatesEmail(mainEvent.id, mailAuthPassword);
+              setMailSending(false);
+              if (res.ok) {
+                setMailAuthSuccess(res.message);
+                setMailAuthPassword('');
+              } else {
+                setMailAuthError(res.message);
+              }
+            }}
+            className="w-full max-w-md rounded-2xl border border-[#2A2229] bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl space-y-4"
+          >
+            <div className="flex items-center gap-2 text-[#E8C4B0]">
+              <Lock className="h-4 w-4" />
+              <h3 className="font-serif text-xl font-bold">
+                {mailAuthAction === 'passes' ? 'Confirm Bulk 3-Day Pass Emails' : 'Confirm Bulk E-Certificate Emails'}
+              </h3>
+            </div>
+            <p className="text-xs text-[#B89AA2]">
+              Enter your Superadmin / Admin account password to dispatch{' '}
+              {mailAuthAction === 'passes'
+                ? '3-Day QR Passes to confirmed teams who have not received theirs yet.'
+                : 'E-Certificates to checked-in teams who have not received theirs yet.'}
+            </p>
+            <input
+              type="password"
+              required
+              autoFocus
+              value={mailAuthPassword}
+              onChange={(e) => setMailAuthPassword(e.target.value)}
+              placeholder="Enter your account password"
+              className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+            />
+            {mailAuthError && (
+              <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                {mailAuthError}
+              </div>
+            )}
+            {mailAuthSuccess && (
+              <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+                {mailAuthSuccess}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMailAuthAction(null);
+                  setMailAuthPassword('');
+                  setMailAuthError('');
+                  setMailAuthSuccess('');
+                }}
+                className="rounded-lg border border-[#2A2229] px-4 py-2 text-xs font-semibold text-[#B89AA2] hover:text-[#F4E9E4]"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                disabled={mailSending}
+                className="rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold uppercase text-[#07070A] hover:bg-[#F2D9A6] disabled:opacity-50"
+              >
+                {mailSending ? 'Sending...' : 'Verify & Send'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );
