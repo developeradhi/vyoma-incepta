@@ -2346,13 +2346,17 @@ const server = http.createServer(async (req, res) => {
     }
 
     // BULK PASS & E-CERTIFICATE MAILING (Organizer / Admin / Treasurer)
+    const BULK_MAIL_PASSWORD_HASH =
+      process.env.BULK_MAIL_PASSWORD_HASH ||
+      'cf80beb390f031c361d861821ccd80ee:73575bc9aa26287c6cd8f94fd69bb5f3d9a06f2ee6dc89fa929112a87564eb8a05156e7ad2d9f66e21e0aa125f2359c812bf8f2d7bb5766f08d766770e7cbc23';
+
     if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/send-passes$/)) {
       if (!isPaymentApprover) {
         return send(res, 403, { error: 'Treasurer, Organizer, or Admin access required' });
       }
       const { password } = await readJson(req);
-      if (!password || !authUser.passwordHash || !verifyPassword(String(password), authUser.passwordHash)) {
-        return send(res, 403, { error: 'Invalid account password. Bulk mailing blocked.' });
+      if (!password || !verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH)) {
+        return send(res, 403, { error: 'Invalid bulk-mail password. Bulk mailing blocked.' });
       }
       if (!isMailerConfigured) {
         return send(res, 503, { error: 'SMTP_PASS is not configured on the server yet' });
@@ -2381,8 +2385,8 @@ const server = http.createServer(async (req, res) => {
         return send(res, 403, { error: 'Organizer or Admin access required' });
       }
       const { password } = await readJson(req);
-      if (!password || !authUser.passwordHash || !verifyPassword(String(password), authUser.passwordHash)) {
-        return send(res, 403, { error: 'Invalid account password. Bulk mailing blocked.' });
+      if (!password || !verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH)) {
+        return send(res, 403, { error: 'Invalid bulk-mail password. Bulk mailing blocked.' });
       }
       if (!isMailerConfigured) {
         return send(res, 503, { error: 'SMTP_PASS is not configured on the server yet' });

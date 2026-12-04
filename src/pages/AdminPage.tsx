@@ -1051,7 +1051,7 @@ export function AdminPage() {
               </h3>
             </div>
             <p className="text-xs text-[#B89AA2]">
-              Enter your Superadmin / Admin account password to dispatch{' '}
+              Enter the bulk-mail authorization password to dispatch{' '}
               {mailAuthAction === 'passes'
                 ? '3-Day QR Passes to confirmed teams who have not received theirs yet.'
                 : 'E-Certificates to checked-in teams who have not received theirs yet.'}
@@ -1062,7 +1062,7 @@ export function AdminPage() {
               autoFocus
               value={mailAuthPassword}
               onChange={(e) => setMailAuthPassword(e.target.value)}
-              placeholder="Enter your account password"
+              placeholder="Enter bulk-mail password"
               className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
             />
             {mailAuthError && (
