@@ -1,8 +1,5 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
-import { Capacitor } from '@capacitor/core';
-import { App as CapApp } from '@capacitor/app';
-import { SplashScreen } from '@capacitor/splash-screen';
 import { MotionConfig } from 'framer-motion';
 import { CampusProvider, useCampus } from './store/CampusContext';
 import { Navbar } from './components/Navbar';
@@ -87,15 +84,35 @@ function AppShell({
     const timer = setTimeout(() => setIdleReady(true), 1200);
 
     let backListenerPromise: Promise<{ remove: () => Promise<void> }> | null = null;
-    if (Capacitor.isNativePlatform()) {
-      SplashScreen.hide().catch(() => {});
-      backListenerPromise = CapApp.addListener('backButton', ({ canGoBack }) => {
-        if (canGoBack && window.location.pathname !== '/') {
-          window.history.back();
-        } else {
-          CapApp.exitApp();
-        }
-      });
+    const cap = (
+      window as unknown as {
+        Capacitor?: {
+          isNativePlatform?: () => boolean;
+          Plugins?: {
+            SplashScreen?: { hide?: () => Promise<void> };
+            App?: {
+              addListener?: (
+                event: string,
+                cb: (data: { canGoBack?: boolean }) => void
+              ) => Promise<{ remove: () => Promise<void> }>;
+              exitApp?: () => void;
+            };
+          };
+        };
+      }
+    ).Capacitor;
+    if (cap?.isNativePlatform?.()) {
+      cap.Plugins?.SplashScreen?.hide?.().catch(() => {});
+      const appPlugin = cap.Plugins?.App;
+      if (appPlugin?.addListener) {
+        backListenerPromise = appPlugin.addListener('backButton', ({ canGoBack }) => {
+          if (canGoBack && window.location.pathname !== '/') {
+            window.history.back();
+          } else {
+            appPlugin.exitApp?.();
+          }
+        });
+      }
     }
 
     return () => {
