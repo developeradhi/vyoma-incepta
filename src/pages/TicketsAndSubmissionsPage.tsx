@@ -370,12 +370,12 @@ export function TicketsAndSubmissionsPage() {
                                 }
                                 target="_blank"
                                 rel="noreferrer"
-                                className="underline hover:text-emerald-950"
+                                className="underline break-all hover:text-emerald-950"
                               >
                                 {existingSub.content}
                               </a>
                             </div>
-                            <div className="mt-2 flex gap-1.5 pt-1.5 border-t border-emerald-200/60">
+                            <div className="mt-2 flex flex-col sm:flex-row gap-1.5 pt-1.5 border-t border-emerald-200/60">
                               <input
                                 value={drafts[r.id] ?? ''}
                                 onChange={(e) =>
@@ -385,7 +385,7 @@ export function TicketsAndSubmissionsPage() {
                                   }))
                                 }
                                 placeholder="Update link (GitHub / Figma / Drive)..."
-                                className="flex-1 rounded border border-emerald-300 bg-white px-2.5 py-1 text-xs outline-none focus:border-emerald-600"
+                                className="min-w-0 w-full flex-1 rounded border border-emerald-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-600"
                               />
                               <button
                                 onClick={() => {
@@ -394,14 +394,14 @@ export function TicketsAndSubmissionsPage() {
                                   submitEntry(t.eventId, r.id, val);
                                   setDrafts((p) => ({ ...p, [r.id]: '' }));
                                 }}
-                                className="rounded bg-[#141413] px-3 py-1 text-xs font-semibold text-white hover:bg-[#D94E28]"
+                                className="shrink-0 inline-flex items-center justify-center rounded bg-[#141413] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#D94E28]"
                               >
                                 Update
                               </button>
                             </div>
                           </div>
                         ) : (
-                          <div className="mt-2 flex gap-2">
+                          <div className="mt-2 flex flex-col sm:flex-row gap-2">
                             <input
                               value={drafts[r.id] ?? ''}
                               onChange={(e) =>
@@ -411,7 +411,7 @@ export function TicketsAndSubmissionsPage() {
                                 }))
                               }
                               placeholder="Submit project link (GitHub / Figma / Slides)..."
-                              className="flex-1 rounded border border-[#E4E0D8] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#141413]"
+                              className="min-w-0 w-full flex-1 rounded border border-[#E4E0D8] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#141413]"
                             />
                             <button
                               onClick={() => {
@@ -420,7 +420,7 @@ export function TicketsAndSubmissionsPage() {
                                 submitEntry(t.eventId, r.id, val);
                                 setDrafts((p) => ({ ...p, [r.id]: '' }));
                               }}
-                              className="inline-flex items-center gap-1 rounded bg-[#141413] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#D94E28] transition-colors"
+                              className="shrink-0 inline-flex items-center justify-center gap-1 rounded bg-[#141413] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#D94E28] transition-colors"
                             >
                               <Send className="h-3 w-3" /> Submit
                             </button>
