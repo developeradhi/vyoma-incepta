@@ -140,10 +140,7 @@ export const SEED_EVENTS: EventItem[] = [
         createdAt: '15 mins ago',
       },
     ],
-    faqs: [
-      { q: 'Are outsiders allowed?', a: 'Yes, external college students can book an Outsider Pass (₹250/team).' },
-      { q: 'Is food provided?', a: 'Dinner, midnight coffee, and breakfast are included at Central Lawn.' },
-    ],
+    faqs: [],
   },
   {
     id: 'evt-neon-beats',
@@ -186,9 +183,7 @@ export const SEED_EVENTS: EventItem[] = [
         createdAt: '1 hr ago',
       },
     ],
-    faqs: [
-      { q: 'Can outsiders attend as audience?', a: 'Yes! Book a spectator ticket from the event page.' },
-    ],
+    faqs: [],
   },
   {
     id: 'evt-cipher-hunt',

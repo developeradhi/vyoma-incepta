@@ -236,10 +236,7 @@ function createSeedDb() {
             createdAt: '15 mins ago',
           },
         ],
-        faqs: [
-          { q: 'Are outsiders allowed?', a: 'Yes, external college students can book an Outsider Ticket (₹250/team).' },
-          { q: 'Is food provided?', a: 'Dinner, midnight coffee, and breakfast are included at BIET Road Plaza.' },
-        ],
+        faqs: [],
       },
       {
         id: 'evt-neon-beats',
@@ -282,7 +279,7 @@ function createSeedDb() {
             createdAt: '1 hr ago',
           },
         ],
-        faqs: [{ q: 'Can outsiders attend as audience?', a: 'Yes! Book a spectator ticket from the event page.' }],
+        faqs: [],
       },
       {
         id: 'evt-cipher-hunt',

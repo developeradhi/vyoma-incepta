@@ -111,37 +111,7 @@ export function HomePage() {
   }, [submissions, mainEvent]);
 
   const faqs = useMemo(() => {
-    if (mainEvent?.faqs && mainEvent.faqs.length > 0) return mainEvent.faqs;
-    return [
-      {
-        q: 'Who can participate in INCEPTA?',
-        a: 'Students from BIET Davangere and external engineering/degree colleges with a valid college ID card.',
-      },
-      {
-        q: 'What is the allowed team size?',
-        a: 'Each team must have 3 to 4 members (P1 Team Leader + P2–P4 teammates). All members must enter valid names and emails during registration.',
-      },
-      {
-        q: 'How does UPI payment and UTR verification work?',
-        a: 'In Step 4 of registration, scan the UPI QR or tap Pay via UPI, then copy the 12-digit UTR / UPI Reference Number from your payment receipt (GPay, PhonePe, Paytm, BHIM) and paste it before submitting. Each UTR can only be used once.',
-      },
-      {
-        q: 'How will we receive our Entry QR Pass?',
-        a: 'Once our Treasurer/Organizer verifies your UTR payment, your official 3-Day Entry QR Pass is sent exclusively to each registered team member’s email. Present that email QR at the gate alongside your college ID.',
-      },
-      {
-        q: 'Will participants receive E-Certificates?',
-        a: 'Yes! Teams whose attendance is scanned and verified at the venue are eligible for official INCEPTA E-Certificates dispatched to their registered emails.',
-      },
-      {
-        q: 'What should we bring on the event days?',
-        a: 'Bring your valid college ID card, your emailed 3-Day QR Pass, laptop, chargers, and any extension cords or hardware needed for your build.',
-      },
-      {
-        q: 'Can we edit team members after registering?',
-        a: 'You can save your registration draft at any step before UPI submission, or contact the Organizer Desk for post-approval edits.',
-      },
-    ];
+    return Array.isArray(mainEvent?.faqs) ? mainEvent.faqs : [];
   }, [mainEvent]);
 
   // Editor state is managed via editorTab + LandingContentEditor
@@ -479,7 +449,8 @@ export function HomePage() {
         </section>
 
         {/* THE ORGANIZERS */}
-        {/* 7. FAQ ACCORDION (with inline Admin/Organizer editor) */}
+        {/* 7. FAQ ACCORDION (controlled via Organizer Desk) */}
+        {faqs.length > 0 && (
         <section aria-labelledby="faq-heading">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -523,6 +494,7 @@ export function HomePage() {
             })}
           </div>
         </section>
+        )}
 
         {/* 8. FINAL BIG REGISTER CTA STRIP */}
         <section className="rounded-3xl border border-[#E8C4B0]/30 bg-gradient-to-r from-[#101015] via-[#18131A] to-[#101015] p-8 text-center sm:p-12">
