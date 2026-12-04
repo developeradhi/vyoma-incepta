@@ -107,8 +107,24 @@ export function HomePage() {
         a: 'Students from BIET Davangere and external engineering/degree colleges with a valid college ID card.',
       },
       {
-        q: 'How are passes verified at the venue?',
-        a: 'Every confirmed team receives a QR pass card with P1–P4 member badges. Volunteers scan it at entry alongside your college ID.',
+        q: 'What is the allowed team size?',
+        a: 'Each team must have 3 to 4 members (P1 Team Leader + P2–P4 teammates). All members must enter valid names and emails during registration.',
+      },
+      {
+        q: 'How does UPI payment and UTR verification work?',
+        a: 'In Step 4 of registration, scan the UPI QR or tap Pay via UPI, then copy the 12-digit UTR / UPI Reference Number from your payment receipt (GPay, PhonePe, Paytm, BHIM) and paste it before submitting. Each UTR can only be used once.',
+      },
+      {
+        q: 'How will we receive our Entry QR Pass?',
+        a: 'Once our Treasurer/Organizer verifies your UTR payment, your official 3-Day Entry QR Pass is sent exclusively to each registered team member’s email. Present that email QR at the gate alongside your college ID.',
+      },
+      {
+        q: 'Will participants receive E-Certificates?',
+        a: 'Yes! Teams whose attendance is scanned and verified at the venue are eligible for official INCEPTA E-Certificates dispatched to their registered emails.',
+      },
+      {
+        q: 'What should we bring on the event days?',
+        a: 'Bring your valid college ID card, your emailed 3-Day QR Pass, laptop, chargers, and any extension cords or hardware needed for your build.',
       },
       {
         q: 'Can we edit team members after registering?',
@@ -461,15 +477,6 @@ export function HomePage() {
                 Frequently Asked
               </h2>
             </div>
-            {canEdit && (
-              <button
-                type="button"
-                onClick={() => setEditorTab('faqs')}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E8C4B0]/50 bg-[#101015] px-4 py-1.5 font-mono text-xs font-semibold text-[#E8C4B0] hover:bg-[#E8C4B0] hover:text-[#07070A]"
-              >
-                <Edit3 className="h-3.5 w-3.5" /> Edit FAQs
-              </button>
-            )}
           </div>
 
           <div className="mt-5 space-y-3">

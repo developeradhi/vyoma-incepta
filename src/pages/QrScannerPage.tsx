@@ -139,6 +139,16 @@ export function QrScannerPage() {
       };
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       streamRef.current = stream;
+      const track = stream.getVideoTracks()[0];
+      if (track && 'applyConstraints' in track) {
+        try {
+          await track.applyConstraints({
+            advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet],
+          });
+        } catch {
+          // Focus constraint not supported on this camera/browser
+        }
+      }
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         videoRef.current.setAttribute('playsinline', 'true');
@@ -166,9 +176,8 @@ export function QrScannerPage() {
     return () => stopCamera();
   }, [cameraActive, facingMode]);
 
-  // Handle scanned/typed code
+  // Handle scanned/typed code (instant 0ms local lookup + background server sync)
   const handleProcessCode = useCallback(async (rawCode: string) => {
-    setIsProcessing(true);
     setVerificationError(null);
     setAlreadyCheckedInInfo(null);
 
@@ -181,6 +190,57 @@ export function QrScannerPage() {
       } catch {}
     }
 
+    const applyTicketResult = (tkt: Ticket, ev: EventItem | null) => {
+      setScannedTicket(tkt);
+      setMatchedEvent(ev);
+      setPresentMembers(tkt.members || []);
+
+      if (isCheckedInForDay(tkt, checkInDay)) {
+        const atKey =
+          checkInDay === 2
+            ? tkt.day2CheckedInAt
+            : checkInDay === 3
+            ? tkt.day3CheckedInAt
+            : tkt.day1CheckedInAt || tkt.checkedInAt;
+        const byKey =
+          checkInDay === 2
+            ? tkt.day2CheckedInBy
+            : checkInDay === 3
+            ? tkt.day3CheckedInBy
+            : tkt.day1CheckedInBy || tkt.checkedInBy;
+        playBeep(false);
+        setAlreadyCheckedInInfo(
+          `ALREADY CHECKED IN FOR DAY ${checkInDay} at ${atKey ? new Date(atKey).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'earlier'} by ${byKey || 'Staff'}`
+        );
+      } else if (tkt.status !== 'confirmed') {
+        playBeep(false);
+        setVerificationError(`Cannot admit: Pass is ${tkt.status.toUpperCase()} (Payment not approved)`);
+      } else {
+        playBeep(true);
+      }
+    };
+
+    const upper = parsedCode.toUpperCase();
+    const localMatch = tickets.find(
+      (t) => t.code.toUpperCase() === upper || t.id === parsedCode
+    );
+    if (localMatch) {
+      const localEv = events.find((e) => e.id === localMatch.eventId) || null;
+      applyTicketResult(localMatch, localEv);
+      // Background sync with server in case status/check-in changed on another device
+      verifyTicketCode(parsedCode).then((res) => {
+        if (res.ticket) {
+          setScannedTicket(res.ticket);
+          if (res.event) setMatchedEvent(res.event);
+          if (isCheckedInForDay(res.ticket, checkInDay) && !isCheckedInForDay(localMatch, checkInDay)) {
+            applyTicketResult(res.ticket, res.event || localEv);
+          }
+        }
+      });
+      return;
+    }
+
+    setIsProcessing(true);
     const res = await verifyTicketCode(parsedCode);
     setIsProcessing(false);
 
@@ -192,78 +252,117 @@ export function QrScannerPage() {
       return;
     }
 
-    const tkt = res.ticket;
-    setScannedTicket(tkt);
-    setMatchedEvent(res.event || null);
-    setPresentMembers(tkt.members || []);
+    applyTicketResult(res.ticket, res.event || null);
+  }, [verifyTicketCode, checkInDay, tickets, events]);
 
-    if (isCheckedInForDay(tkt, checkInDay)) {
-      const atKey =
-        checkInDay === 2
-          ? tkt.day2CheckedInAt
-          : checkInDay === 3
-          ? tkt.day3CheckedInAt
-          : tkt.day1CheckedInAt || tkt.checkedInAt;
-      const byKey =
-        checkInDay === 2
-          ? tkt.day2CheckedInBy
-          : checkInDay === 3
-          ? tkt.day3CheckedInBy
-          : tkt.day1CheckedInBy || tkt.checkedInBy;
-      playBeep(false);
-      setAlreadyCheckedInInfo(
-        `ALREADY CHECKED IN FOR DAY ${checkInDay} at ${atKey ? new Date(atKey).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'earlier'} by ${byKey || 'Staff'}`
-      );
-    } else if (tkt.status !== 'confirmed') {
-      playBeep(false);
-      setVerificationError(`Cannot admit: Pass is ${tkt.status.toUpperCase()} (Payment not approved)`);
-    } else {
-      playBeep(true);
-    }
-  }, [verifyTicketCode, checkInDay]);
-
-  // QR Scanning Loop using jsQR
+  // High-speed QR Scanning Loop: native hardware BarcodeDetector first, fast 320px cropped jsQR fallback
   useEffect(() => {
-    let animId = 0;
+    if (!cameraActive) return;
 
-    const tick = () => {
-      const video = videoRef.current;
-      const canvas = canvasRef.current;
-      if (
-        cameraActive &&
-        video &&
-        canvas &&
-        video.readyState === video.HAVE_ENOUGH_DATA &&
-        !scanCooloffRef.current
-      ) {
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (ctx) {
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const code = jsQR(imageData.data, imageData.width, imageData.height, {
-            inversionAttempts: 'dontInvert',
-          });
-
-          if (code && code.data && code.data !== lastScannedCodeRef.current) {
-            lastScannedCodeRef.current = code.data;
-            scanCooloffRef.current = true;
-            handleProcessCode(code.data);
-
-            // Re-allow scanning after 2.5 seconds
-            setTimeout(() => {
-              scanCooloffRef.current = false;
-              lastScannedCodeRef.current = null;
-            }, 2500);
-          }
-        }
+    type NativeBarcodeDetector = {
+      detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+    };
+    const BarcodeDetectorCtor = (
+      window as unknown as {
+        BarcodeDetector?: new (opts: { formats: string[] }) => NativeBarcodeDetector;
       }
-      animId = requestAnimationFrame(tick);
+    ).BarcodeDetector;
+
+    let nativeDetector: NativeBarcodeDetector | null = null;
+    if (BarcodeDetectorCtor) {
+      try {
+        nativeDetector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
+      } catch {
+        nativeDetector = null;
+      }
+    }
+
+    let cancelled = false;
+    let busyDetecting = false;
+    let frameCount = 0;
+    let lastTick = 0;
+    let rafId = 0;
+
+    const triggerFound = (raw: string) => {
+      if (!raw || raw === lastScannedCodeRef.current) return;
+      lastScannedCodeRef.current = raw;
+      scanCooloffRef.current = true;
+      handleProcessCode(raw);
+      setTimeout(() => {
+        scanCooloffRef.current = false;
+        lastScannedCodeRef.current = null;
+      }, 1200);
     };
 
-    animId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animId);
+    const tick = async (now: number) => {
+      if (cancelled) return;
+      rafId = requestAnimationFrame(tick);
+
+      if (busyDetecting || scanCooloffRef.current) return;
+      if (now - lastTick < 50) return; // ~20 scans/sec cap
+      const video = videoRef.current;
+      if (!video || video.readyState < video.HAVE_CURRENT_DATA || !video.videoWidth) return;
+
+      lastTick = now;
+      busyDetecting = true;
+      try {
+        // 1. Hardware-accelerated native BarcodeDetector (~2-5ms)
+        if (nativeDetector) {
+          const barcodes = await nativeDetector.detect(video);
+          const hit = barcodes.find((b) => b.rawValue)?.rawValue;
+          if (hit) {
+            triggerFound(hit);
+            return;
+          }
+        }
+
+        // 2. Fast center-cropped & downscaled jsQR fallback (320x320 = ~10ms on mobile)
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext('2d', { willReadFrequently: true });
+        if (!canvas || !ctx) return;
+
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        frameCount += 1;
+
+        if (frameCount % 4 !== 0) {
+          // Center reticle crop (72% of min side) -> 320x320
+          const side = Math.floor(Math.min(vw, vh) * 0.72);
+          const sx = Math.floor((vw - side) / 2);
+          const sy = Math.floor((vh - side) / 2);
+          canvas.width = 320;
+          canvas.height = 320;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(video, sx, sy, side, side, 0, 0, 320, 320);
+        } else {
+          // Every 4th scan: full-frame downscaled to 400px wide for off-center QRs
+          const targetW = 400;
+          const targetH = Math.max(1, Math.round((vh / vw) * targetW));
+          canvas.width = targetW;
+          canvas.height = targetH;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(video, 0, 0, targetW, targetH);
+        }
+
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'dontInvert',
+        });
+        if (code?.data) {
+          triggerFound(code.data);
+        }
+      } catch {
+        // Ignore transient video frame errors
+      } finally {
+        busyDetecting = false;
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
   }, [cameraActive, handleProcessCode]);
 
   const handleManualSubmit = (e: React.FormEvent) => {
