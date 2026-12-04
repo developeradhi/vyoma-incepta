@@ -10,7 +10,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
   const [name, setName] = useState('');
   const [college, setCollege] = useState('');
   const [email, setEmail] = useState('');
@@ -70,6 +70,39 @@ export function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    if (mode === 'forgot') {
+      if (password.length < 8) {
+        setFormError('New password must be at least 8 characters.');
+        return;
+      }
+      setBusy(true);
+      try {
+        const res = await fetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: email.trim(),
+            otp: otp.trim(),
+            newPassword: password,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        setBusy(false);
+        if (!res.ok) {
+          setFormError(data.error || 'Could not reset password.');
+          return;
+        }
+        notify('Password updated! You can now sign in.');
+        setPassword('');
+        setOtp('');
+        setOtpSent(false);
+        setMode('login');
+      } catch {
+        setBusy(false);
+        setFormError('Network error while resetting password.');
+      }
+      return;
+    }
     setBusy(true);
     const user =
       mode === 'login'
@@ -100,11 +133,13 @@ export function LoginPage() {
           INCEPTA &bull; Account Access
         </span>
         <h1 className="mt-1 font-serif text-3xl font-bold text-[#F4E9E4]">
-          {mode === 'login' ? 'Sign In' : 'Create Account'}
+          {mode === 'login' ? 'Sign In' : mode === 'forgot' ? 'Reset Password' : 'Create Account'}
         </h1>
         <p className="mt-1 text-xs text-[#B89AA2]">
           {mode === 'login'
             ? 'Enter your email and password, or continue with Google.'
+            : mode === 'forgot'
+            ? 'Enter your email to receive a 6-digit OTP and set a new password.'
             : 'Create your INCEPTA account using Google or your email, college name, and password.'}
         </p>
 
@@ -187,6 +222,31 @@ export function LoginPage() {
             />
           </div>
 
+          {mode === 'forgot' && (
+            <div className="space-y-2 rounded-lg border border-dashed border-[#E8C4B0]/40 bg-[#07070A] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">
+                  Password Reset OTP
+                </span>
+                <button
+                  type="button"
+                  disabled={busy || !email.includes('@')}
+                  onClick={handleSendOtp}
+                  className="rounded border border-[#E8C4B0] bg-[#101016] px-2.5 py-1 text-[11px] font-semibold text-[#E8C4B0] transition-colors hover:bg-[#E8C4B0] hover:text-[#07070A] disabled:opacity-60"
+                >
+                  {otpSent ? 'Resend OTP' : 'Send Reset OTP'}
+                </button>
+              </div>
+              <input
+                required
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                placeholder="Enter 6-digit OTP from email"
+                className="w-full rounded border border-[#2A2229] bg-[#101016] px-2.5 py-1.5 font-mono text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+              />
+            </div>
+          )}
+
           {mode === 'signup' && isExternalEmail && (
             <div className="space-y-2 rounded-lg border border-dashed border-[#E8C4B0]/40 bg-[#07070A] p-3">
               <div className="flex items-center justify-between gap-2">
@@ -224,7 +284,25 @@ export function LoginPage() {
           )}
 
           <div>
-            <label className="text-xs font-semibold text-[#E8C4B0]">Password</label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-[#E8C4B0]">
+                {mode === 'forgot' ? 'New Password (min 8 chars)' : 'Password'}
+              </label>
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormError(null);
+                    setOtp('');
+                    setOtpSent(false);
+                    setMode('forgot');
+                  }}
+                  className="text-[11px] font-semibold text-[#E8C4B0] hover:underline"
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
             <input
               type={showPassword ? 'text' : 'password'}
               required
@@ -258,7 +336,13 @@ export function LoginPage() {
             disabled={busy}
             className="w-full rounded-lg bg-[#E8C4B0] py-2.5 text-xs font-bold uppercase tracking-wider text-[#07070A] transition-colors hover:bg-[#F2D9A6] disabled:opacity-60"
           >
-            {busy ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
+            {busy
+              ? 'Please wait...'
+              : mode === 'login'
+              ? 'Sign In'
+              : mode === 'forgot'
+              ? 'Reset Password'
+              : 'Create Account'}
           </button>
 
           {currentUser && (
@@ -276,7 +360,11 @@ export function LoginPage() {
         </form>
 
         <p className="mt-4 text-center text-xs text-[#B89AA2]">
-          {mode === 'login' ? "Don't have an account?" : 'Already registered?'}{' '}
+          {mode === 'login'
+            ? "Don't have an account?"
+            : mode === 'forgot'
+            ? 'Remembered your password?'
+            : 'Already registered?'}{' '}
           <button
             type="button"
             onClick={() => {

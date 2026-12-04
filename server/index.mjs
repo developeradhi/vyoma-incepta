@@ -1346,6 +1346,47 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { user: sanitizeUser(user), token: tok });
     }
 
+    if (req.method === 'POST' && p === '/api/auth/reset-password') {
+      const { email, otp, newPassword } = await readJson(req);
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (
+        isRateLimited(`reset:${cleanEmail}`, 6, 60_000) ||
+        isRateLimited(`reset-ip:${clientIp}`, 60, 60_000)
+      ) {
+        return send(res, 429, { error: 'Too many password reset attempts. Please wait a minute.' });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return send(res, 400, { error: 'Valid email address is required' });
+      }
+      if (String(newPassword || '').length < 8 || String(newPassword || '').length > 128) {
+        return send(res, 400, { error: 'New password must be between 8 and 128 characters' });
+      }
+      const rec = otpStore.get(cleanEmail);
+      if (!rec || Date.now() > rec.expiresAt) {
+        return send(res, 400, { error: 'OTP expired or not requested. Click Send OTP first.' });
+      }
+      if (rec.attempts >= 5) {
+        otpStore.delete(cleanEmail);
+        return send(res, 429, { error: 'Too many wrong OTP attempts. Request a new code.' });
+      }
+      const expected = Buffer.from(rec.otpHash, 'hex');
+      const actual = Buffer.from(hashOtp(cleanEmail, String(otp || '').trim()), 'hex');
+      if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+        rec.attempts += 1;
+        return send(res, 400, { error: 'Invalid OTP code' });
+      }
+      const user = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
+      if (!user) {
+        return send(res, 404, { error: 'No account found with that email' });
+      }
+      otpStore.delete(cleanEmail);
+      user.passwordHash = hashPassword(String(newPassword));
+      user.updatedAt = new Date().toISOString();
+      saveDb(db);
+      persistToSupabase('users', 'upsert', user);
+      return send(res, 200, { ok: true });
+    }
+
     if (req.method === 'POST' && p === '/api/auth/send-otp') {
       const { email } = await readJson(req);
       const cleanEmail = String(email || '').trim().toLowerCase();
