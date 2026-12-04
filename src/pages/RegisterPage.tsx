@@ -330,10 +330,10 @@ export function RegisterPage() {
     setStep((prev) => Math.min(3, prev + 1));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     clearLastError();
-    if (!selectedEvent) return;
+    if (step !== 3 || !selectedEvent || busy) return;
     if (!validateStep(0) || !validateStep(1)) return;
     setBusy(true);
 
@@ -503,7 +503,7 @@ export function RegisterPage() {
           ))}
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+        <form onSubmit={(e) => e.preventDefault()} className="mt-6 space-y-5">
           {step === 0 && (
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -804,6 +804,7 @@ export function RegisterPage() {
 
             {step < 3 ? (
               <button
+                key="continue-step-btn"
                 type="button"
                 disabled={checkingStep}
                 onClick={handleNext}
@@ -813,8 +814,10 @@ export function RegisterPage() {
               </button>
             ) : (
               <button
-                type="submit"
+                key="complete-reg-btn"
+                type="button"
                 disabled={busy}
+                onClick={() => handleSubmit()}
                 className="inline-flex items-center gap-2 rounded-full bg-[#F2D9A6] px-7 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#E8C4B0] disabled:opacity-60"
               >
                 {busy ? 'Submitting...' : 'Complete Registration'}
