@@ -300,18 +300,20 @@ export function PaymentsPage() {
                     >
                       <XCircle className="h-3.5 w-3.5" /> Reject
                     </button>
-                    <button
-                      type="button"
-                      disabled={processingId === p.id}
-                      onClick={() => {
-                        setActionPassword('');
-                        setActionError('');
-                        setDeleteTarget({ id: p.id, teamName: p.teamName });
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-[#07070A] px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-950/40 disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> Delete Request
-                    </button>
+                    {currentUser?.role === 'superadmin' && (
+                      <button
+                        type="button"
+                        disabled={processingId === p.id}
+                        onClick={() => {
+                          setActionPassword('');
+                          setActionError('');
+                          setDeleteTarget({ id: p.id, teamName: p.teamName });
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-[#07070A] px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-950/40 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Delete Request
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="flex flex-col items-end gap-1.5 text-right font-mono text-[11px] text-[#B89AA2]">
@@ -321,33 +323,35 @@ export function PaymentsPage() {
                         <AlertCircle className="h-3 w-3" /> {p.rejectionReason}
                       </div>
                     )}
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        disabled={processingId === p.id}
-                        onClick={() => {
-                          setActionPassword('');
-                          setActionError('');
-                          setRevertTarget({ id: p.id, teamName: p.teamName });
-                        }}
-                        className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 text-[10px] font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
-                      >
-                        <RefreshCw className="h-3 w-3" />
-                        Revert to Pending
-                      </button>
-                      <button
-                        type="button"
-                        disabled={processingId === p.id}
-                        onClick={() => {
-                          setActionPassword('');
-                          setActionError('');
-                          setDeleteTarget({ id: p.id, teamName: p.teamName });
-                        }}
-                        className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-[#07070A] px-2.5 py-1 text-[10px] font-semibold text-rose-300 hover:bg-rose-950/40 disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3 w-3" /> Delete Request
-                      </button>
-                    </div>
+                    {currentUser?.role === 'superadmin' && (
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={processingId === p.id}
+                          onClick={() => {
+                            setActionPassword('');
+                            setActionError('');
+                            setRevertTarget({ id: p.id, teamName: p.teamName });
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 text-[10px] font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          Revert to Pending
+                        </button>
+                        <button
+                          type="button"
+                          disabled={processingId === p.id}
+                          onClick={() => {
+                            setActionPassword('');
+                            setActionError('');
+                            setDeleteTarget({ id: p.id, teamName: p.teamName });
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-[#07070A] px-2.5 py-1 text-[10px] font-semibold text-rose-300 hover:bg-rose-950/40 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3 w-3" /> Delete Request
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -404,7 +408,7 @@ export function PaymentsPage() {
             </p>
             <div className="space-y-1.5">
               <label className="block text-[11px] font-semibold text-[#E8C4B0]">
-                Admin Password / Action Passkey
+                Superadmin Password / Action Passkey
               </label>
               <input
                 type="password"
@@ -461,7 +465,7 @@ export function PaymentsPage() {
             </p>
             <div className="space-y-1.5">
               <label className="block text-[11px] font-semibold text-[#E8C4B0]">
-                Admin Password / Action Passkey
+                Superadmin Password / Action Passkey
               </label>
               <input
                 type="password"

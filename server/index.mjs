@@ -1755,27 +1755,25 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'DELETE' && p.startsWith('/api/users/')) {
-      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer or Admin access required' });
+      if (!isSuperAdmin) {
+        return send(res, 403, { error: 'Superadmin approval with password required to remove users' });
+      }
+      if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many password attempts. Please wait a minute.' });
+      }
       const targetId = p.split('/').pop();
       const target = db.users.find((u) => u.id === targetId);
       if (!target) return send(res, 404, { error: 'User not found' });
       if (target.id === authUser.id) {
         return send(res, 400, { error: 'Cannot remove your own account' });
       }
-      if (['treasurer', 'organizer', 'admin', 'superadmin'].includes(target.role) && !isAdminPlus) {
-        return send(res, 403, { error: 'Only administrators can remove treasurers, organizers, or admins' });
-      }
-      if (['admin', 'superadmin'].includes(target.role) && authUser.role !== 'superadmin') {
-        return send(res, 403, { error: 'Only superadmin can remove admins' });
-      }
-      if (isAdminPlus) {
-        if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
-          return send(res, 429, { error: 'Too many passkey attempts. Please wait a minute.' });
-        }
-        const { password } = await readJson(req);
-        if (!password || !verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH)) {
-          return send(res, 403, { error: 'Invalid action passkey. User removal blocked.' });
-        }
+      const { password } = await readJson(req);
+      const validPass =
+        password &&
+        (verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH) ||
+          (authUser?.passwordHash && verifyPassword(String(password), authUser.passwordHash)));
+      if (!validPass) {
+        return send(res, 403, { error: 'Invalid superadmin password / action passkey. User removal blocked.' });
       }
       db.users = db.users.filter((u) => u.id !== targetId);
       saveDb(db);
@@ -2236,8 +2234,12 @@ const server = http.createServer(async (req, res) => {
         return send(res, 429, { error: 'Too many passkey attempts. Please wait a minute.' });
       }
       const { password } = await readJson(req);
-      if (!password || !verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH)) {
-        return send(res, 403, { error: 'Invalid action passkey. Team deletion blocked.' });
+      const validPass =
+        password &&
+        (verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH) ||
+          (authUser?.passwordHash && verifyPassword(String(password), authUser.passwordHash)));
+      if (!validPass) {
+        return send(res, 403, { error: 'Invalid superadmin password / action passkey. Team deletion blocked.' });
       }
       const id = p.split('/').pop();
       const ticket = db.tickets.find((t) => t.id === id);
@@ -2682,17 +2684,11 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { payments: db.payments || [] });
     }
 
-    const isValidAdminActionPassword = (password) => {
+    const isValidSuperAdminPassword = (password) => {
       const raw = String(password || '');
-      if (!raw) return false;
+      if (!raw || !isSuperAdmin) return false;
       if (verifyPassword(raw, BULK_MAIL_PASSWORD_HASH)) return true;
-      if (
-        (authUser?.role === 'admin' || authUser?.role === 'superadmin') &&
-        authUser?.passwordHash &&
-        verifyPassword(raw, authUser.passwordHash)
-      ) {
-        return true;
-      }
+      if (authUser?.passwordHash && verifyPassword(raw, authUser.passwordHash)) return true;
       return false;
     };
 
@@ -2704,11 +2700,14 @@ const server = http.createServer(async (req, res) => {
       if (!payment) return send(res, 404, { error: 'Payment not found' });
 
       if (action === 'revert') {
+        if (!isSuperAdmin) {
+          return send(res, 403, { error: 'Superadmin approval with password required to revert payment records.' });
+        }
         if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
           return send(res, 429, { error: 'Too many password attempts. Please wait a minute.' });
         }
-        if (!isValidAdminActionPassword(password)) {
-          return send(res, 403, { error: 'Invalid admin password / action passkey. Revert blocked.' });
+        if (!isValidSuperAdminPassword(password)) {
+          return send(res, 403, { error: 'Invalid superadmin password / action passkey. Revert blocked.' });
         }
         if (payment.status === 'pending') {
           return send(res, 409, { error: 'Payment is already pending' });
@@ -2814,13 +2813,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'DELETE' && p.match(/^\/api\/payments\/[^/]+$/)) {
-      if (!isPaymentApprover) return send(res, 403, { error: 'Payment Approver, Organizer, or Admin access required' });
+      if (!isSuperAdmin) {
+        return send(res, 403, { error: 'Superadmin approval with password required to delete DB records.' });
+      }
       if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
         return send(res, 429, { error: 'Too many password attempts. Please wait a minute.' });
       }
       const { password } = await readJson(req);
-      if (!isValidAdminActionPassword(password)) {
-        return send(res, 403, { error: 'Invalid admin password / action passkey. Deletion blocked.' });
+      if (!isValidSuperAdminPassword(password)) {
+        return send(res, 403, { error: 'Invalid superadmin password / action passkey. Deletion blocked.' });
       }
       const id = p.split('/').pop();
       const payment = (db.payments || []).find((pay) => pay.id === id);

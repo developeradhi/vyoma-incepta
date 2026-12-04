@@ -806,22 +806,24 @@ export function AdminPage() {
                             Reject
                           </button>
 
-                          <button
-                            type="button"
-                            disabled={isProcessing === p.id}
-                            onClick={() => {
-                              setPaymentActionPassword('');
-                              setPaymentActionError('');
-                              setDeletePaymentTarget({
-                                id: p.id,
-                                teamName: p.teamName || p.userName || p.userEmail || p.id,
-                              });
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-xs font-bold uppercase tracking-wider text-red-200 hover:bg-red-900/50 disabled:opacity-50 transition-colors"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </button>
+                          {currentUser?.role === 'superadmin' && (
+                            <button
+                              type="button"
+                              disabled={isProcessing === p.id}
+                              onClick={() => {
+                                setPaymentActionPassword('');
+                                setPaymentActionError('');
+                                setDeletePaymentTarget({
+                                  id: p.id,
+                                  teamName: p.teamName || p.userName || p.userEmail || p.id,
+                                });
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-xs font-bold uppercase tracking-wider text-red-200 hover:bg-red-900/50 disabled:opacity-50 transition-colors"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          )}
                         </>
                       ) : (
                         <div className="flex flex-col items-end gap-1.5">
@@ -834,40 +836,42 @@ export function AdminPage() {
                               <XCircle className="h-4 w-4" /> Rejected
                             </div>
                           )}
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              disabled={isProcessing === p.id}
-                              onClick={() => {
-                                setPaymentActionPassword('');
-                                setPaymentActionError('');
-                                setRevertPaymentTarget({
-                                  id: p.id,
-                                  teamName: p.teamName || p.userName || p.userEmail || p.id,
-                                });
-                              }}
-                              className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 font-mono text-[10px] font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
-                            >
-                              <RefreshCw className="h-3 w-3" />
-                              Revert to Pending
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isProcessing === p.id}
-                              onClick={() => {
-                                setPaymentActionPassword('');
-                                setPaymentActionError('');
-                                setDeletePaymentTarget({
-                                  id: p.id,
-                                  teamName: p.teamName || p.userName || p.userEmail || p.id,
-                                });
-                              }}
-                              className="inline-flex items-center gap-1 rounded-md border border-red-500/40 bg-red-950/30 px-2.5 py-1 font-mono text-[10px] font-semibold text-red-200 hover:bg-red-900/40 disabled:opacity-50"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                              Delete Request
-                            </button>
-                          </div>
+                          {currentUser?.role === 'superadmin' && (
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                disabled={isProcessing === p.id}
+                                onClick={() => {
+                                  setPaymentActionPassword('');
+                                  setPaymentActionError('');
+                                  setRevertPaymentTarget({
+                                    id: p.id,
+                                    teamName: p.teamName || p.userName || p.userEmail || p.id,
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 font-mono text-[10px] font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
+                              >
+                                <RefreshCw className="h-3 w-3" />
+                                Revert to Pending
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isProcessing === p.id}
+                                onClick={() => {
+                                  setPaymentActionPassword('');
+                                  setPaymentActionError('');
+                                  setDeletePaymentTarget({
+                                    id: p.id,
+                                    teamName: p.teamName || p.userName || p.userEmail || p.id,
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1 rounded-md border border-red-500/40 bg-red-950/30 px-2.5 py-1 font-mono text-[10px] font-semibold text-red-200 hover:bg-red-900/40 disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                Delete Request
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -937,7 +941,7 @@ export function AdminPage() {
               </p>
               <div className="mt-4 space-y-1.5">
                 <label className="block text-[11px] font-semibold text-[#E8C4B0]">
-                  Admin Password / Action Passkey
+                  Superadmin Password / Action Passkey
                 </label>
                 <input
                   type="password"
@@ -999,7 +1003,7 @@ export function AdminPage() {
               </p>
               <div className="mt-4 space-y-1.5">
                 <label className="block text-[11px] font-semibold text-[#E8C4B0]">
-                  Admin Password / Action Passkey
+                  Superadmin Password / Action Passkey
                 </label>
                 <input
                   type="password"
