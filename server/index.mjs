@@ -2007,14 +2007,90 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PATCH' && p.match(/^\/api\/tickets\/[^/]+$/)) {
       if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
       const id = p.split('/').pop();
-      const { status } = await readJson(req);
-      if (!['confirmed', 'pending', 'waitlisted', 'cancelled'].includes(status)) {
-        return send(res, 400, { error: 'Invalid ticket status' });
+      const ticket = db.tickets.find((t) => t.id === id);
+      if (!ticket) return send(res, 404, { error: 'Ticket not found' });
+
+      const body = await readJson(req);
+      const prevStatus = ticket.status;
+      if (body.status !== undefined) {
+        if (!['confirmed', 'pending', 'waitlisted', 'cancelled'].includes(body.status)) {
+          return send(res, 400, { error: 'Invalid ticket status' });
+        }
+        ticket.status = body.status;
       }
-      db.tickets = db.tickets.map((t) => (t.id === id ? { ...t, status } : t));
+
+      // Superadmin can edit team name, leader info, members, emails, and assigned room
+      if (
+        body.teamName !== undefined ||
+        body.userName !== undefined ||
+        body.userEmail !== undefined ||
+        body.leaderPhone !== undefined ||
+        body.members !== undefined ||
+        body.memberEmails !== undefined ||
+        body.assignedRoom !== undefined
+      ) {
+        if (!isSuperAdmin) {
+          return send(res, 403, { error: 'Superadmin access required to edit team details or members' });
+        }
+        if (body.teamName !== undefined) {
+          const cleanTeamName = String(body.teamName || '').trim();
+          if (cleanTeamName.length < 2) {
+            return send(res, 400, { error: 'Team name must be at least 2 characters' });
+          }
+          ticket.teamName = cleanTeamName;
+        }
+        if (body.userName !== undefined) ticket.userName = String(body.userName || '').trim() || ticket.userName;
+        if (body.userEmail !== undefined) ticket.userEmail = String(body.userEmail || '').trim().toLowerCase() || ticket.userEmail;
+        if (body.leaderPhone !== undefined) ticket.leaderPhone = String(body.leaderPhone || '').trim();
+        if (body.assignedRoom !== undefined) ticket.assignedRoom = String(body.assignedRoom || '').trim() || undefined;
+        if (Array.isArray(body.members)) {
+          const cleanMembers = body.members.map((m) => String(m || '').trim()).filter(Boolean);
+          if (!cleanMembers.length) {
+            return send(res, 400, { error: 'At least one team member is required' });
+          }
+          ticket.members = cleanMembers;
+        }
+        if (Array.isArray(body.memberEmails)) {
+          ticket.memberEmails = body.memberEmails.map((em) => String(em || '').trim().toLowerCase());
+        }
+        // Keep linked payment records in sync with updated team name / leader
+        if (Array.isArray(db.payments)) {
+          for (const pay of db.payments) {
+            if (pay.ticketId === ticket.id) {
+              pay.teamName = ticket.teamName;
+              pay.userName = ticket.userName;
+              pay.userEmail = ticket.userEmail;
+              persistToSupabase('payments', 'upsert', pay);
+            }
+          }
+        }
+      }
+
       saveDb(db);
-      const updatedTkt = db.tickets.find((t) => t.id === id);
-      if (updatedTkt) persistToSupabase('tickets', 'upsert', updatedTkt);
+      persistToSupabase('tickets', 'upsert', ticket);
+      const ev = db.events.find((e) => e.id === ticket.eventId);
+      if (ticket.status === 'confirmed' && prevStatus !== 'confirmed' && ev) {
+        dispatchPassEmailIfNeeded(ev, ticket, db);
+      }
+      return send(res, 200, { ok: true, ticket });
+    }
+
+    if (req.method === 'DELETE' && p.match(/^\/api\/tickets\/[^/]+$/)) {
+      if (!isSuperAdmin) return send(res, 403, { error: 'Superadmin access required to delete teams' });
+      const id = p.split('/').pop();
+      const ticket = db.tickets.find((t) => t.id === id);
+      if (!ticket) return send(res, 404, { error: 'Ticket not found' });
+
+      db.tickets = db.tickets.filter((t) => t.id !== id);
+      if (Array.isArray(db.payments)) {
+        const removedPayments = db.payments.filter((pay) => pay.ticketId === id);
+        db.payments = db.payments.filter((pay) => pay.ticketId !== id);
+        for (const pay of removedPayments) {
+          persistToSupabase('payments', 'delete', null, pay.id);
+        }
+      }
+      saveDb(db);
+      persistToSupabase('tickets', 'delete', null, id);
       return send(res, 200, { ok: true });
     }
 

@@ -97,6 +97,20 @@ interface CampusContextValue {
     teamCode?: string
   ) => Promise<Ticket | null>;
   updateTicketStatus: (ticketId: string, status: Ticket['status']) => Promise<void>;
+  updateTeamTicket: (
+    ticketId: string,
+    patch: {
+      teamName?: string;
+      userName?: string;
+      userEmail?: string;
+      leaderPhone?: string;
+      members?: string[];
+      memberEmails?: string[];
+      assignedRoom?: string;
+      status?: Ticket['status'];
+    }
+  ) => Promise<boolean>;
+  deleteTeamTicket: (ticketId: string) => Promise<boolean>;
   submitEntry: (eventId: string, roundId: string, content: string) => Promise<void>;
   gradeSubmission: (
     subId: string,
@@ -748,6 +762,46 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const updateTeamTicket: CampusContextValue['updateTeamTicket'] = async (ticketId, patch) => {
+    try {
+      const { ticket } = await api<{ ok: boolean; ticket: Ticket }>(`/api/tickets/${ticketId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      });
+      setTickets((prev) => {
+        const next = prev.map((t) => (t.id === ticketId ? ticket : t));
+        snapshotRef.current.tickets = JSON.stringify(next);
+        return next;
+      });
+      notify(`Updated team "${ticket.teamName}"`);
+      return true;
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to update team');
+      return false;
+    }
+  };
+
+  const deleteTeamTicket = async (ticketId: string) => {
+    try {
+      await api(`/api/tickets/${ticketId}`, { method: 'DELETE' });
+      setTickets((prev) => {
+        const next = prev.filter((t) => t.id !== ticketId);
+        snapshotRef.current.tickets = JSON.stringify(next);
+        return next;
+      });
+      setPayments((prev) => {
+        const next = prev.filter((p) => p.ticketId !== ticketId);
+        snapshotRef.current.payments = JSON.stringify(next);
+        return next;
+      });
+      notify('Team deleted');
+      return true;
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to delete team');
+      return false;
+    }
+  };
+
   const submitEntry = async (eventId: string, roundId: string, content: string) => {
     try {
       const { submission } = await api<{ submission: Submission }>(
@@ -1058,6 +1112,8 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         removeUser,
         bookTicket,
         updateTicketStatus,
+        updateTeamTicket,
+        deleteTeamTicket,
         submitEntry,
         gradeSubmission,
         gradeTeam,

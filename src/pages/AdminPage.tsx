@@ -17,9 +17,13 @@ import {
   Mail,
   Award,
   Lock,
+  Pencil,
+  Plus,
+  Save,
+  X,
 } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
-import type { UserRole } from '../types';
+import type { Ticket, UserRole } from '../types';
 import { LandingContentEditor } from '../components/LandingContentEditor';
 import { exportToCsv } from '../utils/exportCsv';
 
@@ -64,6 +68,8 @@ export function AdminPage() {
     sendPassesEmail,
     sendCertificatesEmail,
     syncAllToSheets,
+    updateTeamTicket,
+    deleteTeamTicket,
     notify,
   } = useCampus();
 
@@ -145,6 +151,20 @@ export function AdminPage() {
 
   const isAdminPlus =
     currentUser && ['admin', 'superadmin'].includes(currentUser.role);
+  const isSuperAdmin = currentUser?.role === 'superadmin';
+
+  const [editingTeam, setEditingTeam] = useState<{
+    id: string;
+    code: string;
+    teamName: string;
+    userName: string;
+    userEmail: string;
+    leaderPhone: string;
+    assignedRoom: string;
+    status: Ticket['status'];
+    members: { name: string; email: string }[];
+  } | null>(null);
+  const [savingTeam, setSavingTeam] = useState(false);
 
   useEffect(() => {
     if (isAdminPlus && adminUnlocked) {
@@ -975,6 +995,194 @@ export function AdminPage() {
           </p>
         </div>
 
+        {isSuperAdmin && editingTeam && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSavingTeam(true);
+              const cleanMembers = editingTeam.members.filter((m) => m.name.trim());
+              const ok = await updateTeamTicket(editingTeam.id, {
+                teamName: editingTeam.teamName.trim(),
+                userName: editingTeam.userName.trim(),
+                userEmail: editingTeam.userEmail.trim(),
+                leaderPhone: editingTeam.leaderPhone.trim(),
+                assignedRoom: editingTeam.assignedRoom.trim(),
+                status: editingTeam.status,
+                members: cleanMembers.map((m) => m.name.trim()),
+                memberEmails: cleanMembers.map((m) => m.email.trim().toLowerCase()),
+              });
+              setSavingTeam(false);
+              if (ok) setEditingTeam(null);
+            }}
+            className="rounded-2xl border border-[#E8C4B0]/40 bg-[#101015] p-5 text-[#F4E9E4] space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-[#2A2229] pb-3">
+              <div>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#E8C4B0]">
+                  Superadmin Team Editor &bull; {editingTeam.code}
+                </span>
+                <h3 className="font-serif text-lg font-bold text-[#F4E9E4]">
+                  Edit {editingTeam.teamName}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingTeam(null)}
+                className="rounded-full border border-[#2A2229] p-1.5 text-[#B89AA2] hover:text-[#F4E9E4]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="text-[11px] font-semibold text-[#E8C4B0]">Team Name</label>
+                <input
+                  required
+                  value={editingTeam.teamName}
+                  onChange={(e) => setEditingTeam({ ...editingTeam, teamName: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4]"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[#E8C4B0]">Leader Name</label>
+                <input
+                  required
+                  value={editingTeam.userName}
+                  onChange={(e) => setEditingTeam({ ...editingTeam, userName: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4]"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[#E8C4B0]">Leader Email</label>
+                <input
+                  type="email"
+                  required
+                  value={editingTeam.userEmail}
+                  onChange={(e) => setEditingTeam({ ...editingTeam, userEmail: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 font-mono text-xs text-[#F4E9E4]"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[#E8C4B0]">Leader Mobile</label>
+                <input
+                  value={editingTeam.leaderPhone}
+                  onChange={(e) => setEditingTeam({ ...editingTeam, leaderPhone: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 font-mono text-xs text-[#F4E9E4]"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[#E8C4B0]">Assigned Room</label>
+                <input
+                  value={editingTeam.assignedRoom}
+                  onChange={(e) => setEditingTeam({ ...editingTeam, assignedRoom: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4]"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[#E8C4B0]">Status</label>
+                <select
+                  value={editingTeam.status}
+                  onChange={(e) =>
+                    setEditingTeam({ ...editingTeam, status: e.target.value as Ticket['status'] })
+                  }
+                  className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4]"
+                >
+                  <option value="confirmed">Confirmed</option>
+                  <option value="pending">Pending</option>
+                  <option value="waitlisted">Waitlisted</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#F2D9A6]">
+                  Team Members ({editingTeam.members.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditingTeam({
+                      ...editingTeam,
+                      members: [...editingTeam.members, { name: '', email: '' }],
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-full border border-[#2A2229] px-3 py-1 font-mono text-[10px] text-[#E8C4B0] hover:border-[#E8C4B0]"
+                >
+                  <Plus className="h-3 w-3" /> Add Member
+                </button>
+              </div>
+              {editingTeam.members.map((m, idx) => (
+                <div key={idx} className="grid gap-2 sm:grid-cols-12 items-center">
+                  <span className="font-mono text-[10px] font-bold text-[#F2D9A6] sm:col-span-1">
+                    P{idx + 1}
+                  </span>
+                  <input
+                    value={m.name}
+                    onChange={(e) =>
+                      setEditingTeam({
+                        ...editingTeam,
+                        members: editingTeam.members.map((row, i) =>
+                          i === idx ? { ...row, name: e.target.value } : row
+                        ),
+                      })
+                    }
+                    placeholder="Member name"
+                    className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 text-xs text-[#F4E9E4] sm:col-span-5"
+                  />
+                  <input
+                    type="email"
+                    value={m.email}
+                    onChange={(e) =>
+                      setEditingTeam({
+                        ...editingTeam,
+                        members: editingTeam.members.map((row, i) =>
+                          i === idx ? { ...row, email: e.target.value } : row
+                        ),
+                      })
+                    }
+                    placeholder="Member email"
+                    className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 font-mono text-xs text-[#B89AA2] sm:col-span-5"
+                  />
+                  <button
+                    type="button"
+                    disabled={editingTeam.members.length <= 1}
+                    onClick={() =>
+                      setEditingTeam({
+                        ...editingTeam,
+                        members: editingTeam.members.filter((_, i) => i !== idx),
+                      })
+                    }
+                    className="justify-self-end text-[#C98B9B] hover:text-rose-400 disabled:opacity-30 sm:col-span-1"
+                    aria-label={`Remove member ${idx + 1}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#2A2229]">
+              <button
+                type="button"
+                onClick={() => setEditingTeam(null)}
+                className="rounded-full border border-[#2A2229] px-4 py-1.5 text-xs font-semibold text-[#B89AA2] hover:text-[#F4E9E4]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingTeam}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#E8C4B0] px-5 py-1.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6] disabled:opacity-60"
+              >
+                <Save className="h-3.5 w-3.5" /> {savingTeam ? 'Saving...' : 'Save Team'}
+              </button>
+            </div>
+          </form>
+        )}
+
         <div className="overflow-x-auto rounded-2xl border border-[#2A2229] bg-[#101015] text-[#F4E9E4]">
           {tickets.length === 0 ? (
             <p className="p-8 text-center text-xs text-[#B89AA2]">
@@ -987,9 +1195,10 @@ export function AdminPage() {
                   <th className="px-4 py-3">Pass Code</th>
                   <th className="px-4 py-3">Team Name</th>
                   <th className="px-4 py-3">Leader &amp; Mobile</th>
-                  <th className="px-4 py-3">Members (3–4)</th>
+                  <th className="px-4 py-3">Members</th>
                   <th className="px-4 py-3">Room</th>
                   <th className="px-4 py-3">3-Day Check-In</th>
+                  {isSuperAdmin && <th className="px-4 py-3 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#2A2229]">
@@ -1011,6 +1220,45 @@ export function AdminPage() {
                       D1: {t.day1CheckedIn || t.checkedIn ? 'YES' : 'NO'} &bull; D2:{' '}
                       {t.day2CheckedIn ? 'YES' : 'NO'} &bull; D3: {t.day3CheckedIn ? 'YES' : 'NO'}
                     </td>
+                    {isSuperAdmin && (
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingTeam({
+                                id: t.id,
+                                code: t.code,
+                                teamName: t.teamName,
+                                userName: t.userName,
+                                userEmail: t.userEmail || '',
+                                leaderPhone: t.leaderPhone || '',
+                                assignedRoom: t.assignedRoom || '',
+                                status: t.status,
+                                members: (t.members || []).map((name, i) => ({
+                                  name,
+                                  email: t.memberEmails?.[i] || (i === 0 ? t.userEmail || '' : ''),
+                                })),
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-[#2A2229] bg-[#07070A] px-2.5 py-1 text-[10px] font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
+                          >
+                            <Pencil className="h-3 w-3" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (window.confirm(`Delete team "${t.teamName}" (${t.code})?`)) {
+                                deleteTeamTicket(t.id);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-950/20 px-2.5 py-1 text-[10px] font-semibold text-rose-300 hover:bg-rose-950/40"
+                          >
+                            <Trash2 className="h-3 w-3" /> Delete
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
