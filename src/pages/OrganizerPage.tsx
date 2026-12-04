@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Play, Pause, Square, Trash2, Save, CheckCircle, XCircle, Copy, Check, UserCheck, UserPlus, QrCode, Download, Gavel, Trophy, ExternalLink, Sliders, RefreshCw, Pencil } from 'lucide-react';
+import { Plus, Play, Pause, Square, Trash2, Save, CheckCircle, XCircle, Copy, Check, UserCheck, UserPlus, QrCode, Download, Gavel, Trophy, ExternalLink, Sliders, RefreshCw, Pencil, Lock } from 'lucide-react';
 import { CATEGORY_THEME } from '../data/seed';
 import { useCampus } from '../store/CampusContext';
+import { LandingContentEditor } from '../components/LandingContentEditor';
 import type { EventCategory } from '../types';
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -91,7 +92,8 @@ export function OrganizerPage() {
     ['organizer', 'admin', 'superadmin'].includes(currentUser.role);
 
   const [selectedId, setSelectedId] = useState(events[0]?.id ?? '');
-  const [tab, setTab] = useState<'details' | 'rounds' | 'tickets' | 'payments' | 'staff' | 'scoring' | 'notices'>('details');
+  const [tab, setTab] = useState<'details' | 'customize' | 'rounds' | 'tickets' | 'payments' | 'staff' | 'scoring' | 'notices'>('details');
+  const [customizeNotice, setCustomizeNotice] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
 
@@ -141,6 +143,7 @@ export function OrganizerPage() {
   const [prize, setPrize] = useState('₹25,000 Pool');
   const [savingEvent, setSavingEvent] = useState(false);
   const [eventSaved, setEventSaved] = useState(false);
+  const [editingDetails, setEditingDetails] = useState(false);
 
   // Edit active event fields
   const active = events.find((e) => e.id === selectedId) ?? events[0];
@@ -192,6 +195,7 @@ export function OrganizerPage() {
       mealType: active.mealType ?? '',
     });
     setEventSaved(false);
+    setEditingDetails(false);
   }, [active?.id]);
 
   // Add Round
@@ -360,6 +364,7 @@ export function OrganizerPage() {
         accentColor: CATEGORY_THEME[editForm.category]?.color ?? '#D94E28',
       });
       setEventSaved(true);
+      setEditingDetails(false);
       setTimeout(() => setEventSaved(false), 2600);
     } finally {
       setSavingEvent(false);
@@ -513,6 +518,7 @@ export function OrganizerPage() {
               {(
                 [
                   ['details', 'Event Details'],
+                  ['customize', 'Site & Branding'],
                   ['rounds', 'Rounds & Live Control'],
                   ['tickets', `Tickets (${evTickets.length})`],
                   [
@@ -544,6 +550,74 @@ export function OrganizerPage() {
           <div className="p-6">
             {tab === 'details' && (
               <form onSubmit={handleUpdate} className="grid gap-4 sm:grid-cols-3">
+                <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E0D8] bg-[#FAF9F6] px-4 py-3">
+                  <div className="flex items-center gap-2 text-xs">
+                    {editingDetails ? (
+                      <>
+                        <Pencil className="h-3.5 w-3.5 text-[#D94E28]" />
+                        <span className="font-semibold text-[#141413]">
+                          Editing unlocked — update fields below and click Save Event Changes.
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-3.5 w-3.5 text-[#6B6861]" />
+                        <span className="font-medium text-[#6B6861]">
+                          Event details are locked to prevent accidental changes. Click Edit to modify.
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {!editingDetails ? (
+                    <button
+                      type="button"
+                      onClick={() => setEditingDetails(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#141413] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#D94E28] transition-colors"
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit Event Details
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditForm({
+                          title: active.title,
+                          tagline: active.tagline,
+                          description: active.description,
+                          category: active.category,
+                          date: active.date,
+                          time: active.time,
+                          deadline: active.deadline,
+                          startIso: active.startIso,
+                          venueId: active.venueId || 'v-custom',
+                          venueName: active.venueName || '',
+                          teamMin: active.teamMin,
+                          teamMax: active.teamMax,
+                          capacity: active.capacity,
+                          studentFee: active.studentFee,
+                          outsiderFee: active.outsiderFee,
+                          prize: active.prize ?? '',
+                          providesKit: Boolean(active.providesKit),
+                          providesMeal: Boolean(active.providesMeal),
+                          mealType: active.mealType ?? '',
+                        });
+                        setEditingDetails(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7C1B5] bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#141413] hover:bg-[#F3F0EA] transition-colors"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+
+                <fieldset
+                  disabled={!editingDetails}
+                  className={`sm:col-span-3 grid gap-4 sm:grid-cols-3 transition-all ${
+                    !editingDetails
+                      ? 'opacity-55 grayscale-[40%] [&_*]:cursor-not-allowed'
+                      : ''
+                  }`}
+                >
                 <div>
                   <label className="text-[11px] font-semibold text-[#6B6861]">Title</label>
                   <input required value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
@@ -686,16 +760,17 @@ export function OrganizerPage() {
                     )}
                   </div>
                 </div>
+                </fieldset>
 
                 <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#2A2229]">
                   <button
                     type="submit"
-                    disabled={savingEvent}
+                    disabled={savingEvent || (!editingDetails && !eventSaved)}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${
                       eventSaved
                         ? 'bg-emerald-600 text-white scale-[1.02] shadow-lg shadow-emerald-600/25'
                         : 'bg-[#E8C4B0] text-[#07070A] hover:bg-[#F2D9A6]'
-                    } disabled:opacity-60`}
+                    } disabled:opacity-45 disabled:cursor-not-allowed`}
                   >
                     {eventSaved ? (
                       <>
@@ -1016,8 +1091,27 @@ export function OrganizerPage() {
               </div>
             )}
 
-            {tab === 'payments' && (
+            {tab === 'payments' && (() => {
+              const verifiedPaymentsCount = evPayments.filter((p) => p.status === 'approved').length;
+              const assignedFee = Number(active.studentFee) || 0;
+              const verifiedTotalAmount = assignedFee * verifiedPaymentsCount;
+              return (
               <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-3 rounded-xl border border-[#E4E0D8] bg-[#FAF9F6] p-4">
+                  <div>
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B6861]">Assigned Fee</div>
+                    <div className="mt-1 font-mono text-xl font-bold text-[#141413]">₹{assignedFee.toLocaleString('en-IN')}</div>
+                  </div>
+                  <div>
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B6861]">Verified Payments</div>
+                    <div className="mt-1 font-mono text-xl font-bold text-emerald-700">{verifiedPaymentsCount}</div>
+                  </div>
+                  <div>
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B6861]">Amount Total (Fee × Verified)</div>
+                    <div className="mt-1 font-mono text-xl font-bold text-[#D94E28]">₹{verifiedTotalAmount.toLocaleString('en-IN')}</div>
+                  </div>
+                </div>
+
                 <div className="flex items-center justify-between pb-2 border-b border-[#E4E0D8]">
                   <div className="text-xs text-[#6B6861]">
                     Showing UPI payments submitted for <strong>{active.title}</strong>
@@ -1134,7 +1228,8 @@ export function OrganizerPage() {
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {tab === 'staff' && (
               <div className="space-y-6">
@@ -1480,6 +1575,25 @@ export function OrganizerPage() {
                 </div>
               </div>
             )}
+            {tab === 'customize' && (
+              <div className="space-y-4">
+                {customizeNotice && (
+                  <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-700">
+                    {customizeNotice}
+                  </div>
+                )}
+                <LandingContentEditor
+                  key={active.id}
+                  event={active}
+                  onSave={updateEvent}
+                  notify={(msg) => {
+                    setCustomizeNotice(msg);
+                    setTimeout(() => setCustomizeNotice(''), 3000);
+                  }}
+                />
+              </div>
+            )}
+
           </div>
         </div>
       )}

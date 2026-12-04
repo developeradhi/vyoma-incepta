@@ -23,6 +23,7 @@ import { TeamQrTicket } from '../components/TeamQrTicket';
 import { FlipClockUnit } from '../components/FlipClockUnit';
 import { UpiPaymentModal } from '../components/UpiPaymentModal';
 import { CATEGORY_THEME } from '../data/seed';
+import { getSiteOverrides } from '../utils/siteContent';
 
 function useEventCountdown(targetIso: string) {
   const [now, setNow] = useState(() => Date.now());
@@ -178,6 +179,16 @@ export function EventDetailPage() {
             <ShareMenu event={event} />
           </div>
         </div>
+
+        {getSiteOverrides(event.id).bannerImage && (
+          <div className="mt-4 overflow-hidden rounded-xl border border-[#2A2229] bg-[#07070A]">
+            <img
+              src={getSiteOverrides(event.id).bannerImage}
+              alt={`${event.title} banner`}
+              className="h-44 w-full object-cover sm:h-64 lg:h-72"
+            />
+          </div>
+        )}
 
         <div className="mt-4 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>

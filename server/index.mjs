@@ -2414,8 +2414,8 @@ const server = http.createServer(async (req, res) => {
         return send(res, 403, { error: 'Superadmin access required for hard database reset' });
       }
       const { password, includeStaff = false } = await readJson(req);
-      if (!password || !authUser.passwordHash || !verifyPassword(String(password), authUser.passwordHash)) {
-        return send(res, 403, { error: 'Invalid admin lock password. Hard reset blocked.' });
+      if (!password || !verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH)) {
+        return send(res, 403, { error: 'Invalid bulk-mail / action password. Hard reset blocked.' });
       }
 
       const wipeStaff = Boolean(includeStaff);

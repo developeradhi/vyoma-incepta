@@ -1191,7 +1191,7 @@ export function AdminPage() {
               autoFocus
               value={hardResetPassword}
               onChange={(e) => setHardResetPassword(e.target.value)}
-              placeholder="Enter your admin lock password"
+              placeholder="Enter bulk-mail / action password"
               className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-red-400"
             />
             {hardResetError && (

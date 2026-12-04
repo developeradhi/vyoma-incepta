@@ -106,13 +106,29 @@ export function HomePage() {
 
       {/* 1. FULL-SCREEN HERO */}
       <section className="relative flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center overflow-hidden border-b border-[#2A2229] px-4 py-12 text-center sm:px-6 lg:px-8">
+        {mainEvent && getSiteOverrides(mainEvent.id).bannerImage && (
+          <>
+            <img
+              src={getSiteOverrides(mainEvent.id).bannerImage}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07070A]/70 via-[#07070A]/55 to-[#07070A]"
+            />
+          </>
+        )}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-1/4 h-72 w-80 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(232,196,176,0.18)_0%,rgba(201,139,155,0.08)_45%,transparent_72%)] blur-3xl sm:h-96 sm:w-[38rem]"
         />
 
         <span className="relative inline-flex items-center gap-2 rounded-full border border-[#E8C4B0]/30 bg-[#101015]/80 px-4 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F2D9A6]">
-          <Sparkles className="h-3 w-3" /> BIET Davangere &bull; Presented By UniCS
+          <Sparkles className="h-3 w-3" />{' '}
+          {(mainEvent && getSiteOverrides(mainEvent.id).heroBadge) ||
+            'BIET Davangere • Presented By UniCS'}
         </span>
 
         <h1 className="relative mt-4 font-serif text-5xl font-bold tracking-[0.14em] text-[#F4E9E4] sm:text-7xl lg:text-8xl">

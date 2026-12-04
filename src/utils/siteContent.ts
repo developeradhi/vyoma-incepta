@@ -68,7 +68,10 @@ export type SiteOverrides = Partial<
     | 'googleSheetsWebhook'
     | 'faqs'
   >
->;
+> & {
+  bannerImage?: string;
+  heroBadge?: string;
+};
 
 export function canEditSiteContent(user: User | null): boolean {
   return Boolean(user && ['superadmin', 'admin', 'organizer'].includes(user.role));

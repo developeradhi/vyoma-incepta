@@ -18,6 +18,7 @@ import { exportToCsv } from '../utils/exportCsv';
 export function PaymentsPage() {
   const {
     currentUser,
+    events,
     payments,
     fetchPayments,
     approvePayment,
@@ -46,13 +47,18 @@ export function PaymentsPage() {
 
   const counts = useMemo(() => {
     const pending = payments.filter((p) => p.status === 'pending').length;
-    const approved = payments.filter((p) => p.status === 'approved').length;
+    const approvedList = payments.filter((p) => p.status === 'approved');
+    const approved = approvedList.length;
     const rejected = payments.filter((p) => p.status === 'rejected').length;
-    const collected = payments
-      .filter((p) => p.status === 'approved')
-      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const feeByEventId = new Map(events.map((ev) => [ev.id, Number(ev.studentFee) || 0]));
+    const collected = approvedList.reduce((sum, p) => {
+      const assignedFee = feeByEventId.has(p.eventId)
+        ? (feeByEventId.get(p.eventId) ?? 0)
+        : Number(p.amount) || 0;
+      return sum + assignedFee;
+    }, 0);
     return { pending, approved, rejected, collected };
-  }, [payments]);
+  }, [payments, events]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

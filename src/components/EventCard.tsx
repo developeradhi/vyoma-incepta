@@ -6,6 +6,7 @@ import type { EventItem } from '../types';
 import { CATEGORY_THEME } from '../data/seed';
 import { getGoogleCalendarUrl } from '../utils/shareAndCalendar';
 import { ShareMenu } from './ShareMenu';
+import { getSiteOverrides } from '../utils/siteContent';
 
 interface EventCardProps {
   event: EventItem;
@@ -135,6 +136,16 @@ export function EventCard({ event, index, bookedCount }: EventCardProps) {
               </span>
             </div>
           </div>
+
+          {getSiteOverrides(event.id).bannerImage && (
+            <Link to={`/event/${event.id}`} className="mt-3 block overflow-hidden rounded-lg border border-[#2A2229]">
+              <img
+                src={getSiteOverrides(event.id).bannerImage}
+                alt={`${event.title} banner`}
+                className="h-36 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              />
+            </Link>
+          )}
 
           <Link to={`/event/${event.id}`} className="mt-3 block">
             <h2 className="font-serif text-xl font-bold tracking-[-0.02em] text-[#F4E9E4] decoration-[#E8C4B0] decoration-1 underline-offset-4 group-hover:underline">
