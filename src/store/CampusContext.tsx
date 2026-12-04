@@ -141,14 +141,15 @@ interface CampusContextValue {
   updateRound: (
     eventId: string,
     roundId: string,
-    patch: Partial<Omit<Round, 'id'>>
-  ) => Promise<void>;
+    patch: Partial<Omit<Round, 'id'>> & { password?: string }
+  ) => Promise<{ ok: boolean; error?: string }>;
   deleteRound: (eventId: string, roundId: string) => Promise<void>;
   updateRoundStatus: (
     eventId: string,
     roundId: string,
-    status: RoundStatus
-  ) => Promise<void>;
+    status: RoundStatus,
+    password?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
   restartRound: (
     eventId: string,
     roundId: string,
@@ -1010,7 +1011,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   const updateRound = async (
     eventId: string,
     roundId: string,
-    patch: Partial<Omit<Round, 'id'>>
+    patch: Partial<Omit<Round, 'id'>> & { password?: string }
   ) => {
     try {
       const res = await api<{ ok: boolean; round?: Round }>(`/api/events/${eventId}/rounds/${roundId}`, {
@@ -1033,8 +1034,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       notify('Round updated');
+      return { ok: true };
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Update failed');
+      const msg = err instanceof Error ? err.message : 'Update failed';
+      notify(msg);
+      return { ok: false, error: msg };
     }
   };
 
@@ -1061,9 +1065,10 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   const updateRoundStatus = async (
     eventId: string,
     roundId: string,
-    status: RoundStatus
+    status: RoundStatus,
+    password?: string
   ) => {
-    await updateRound(eventId, roundId, { status });
+    return updateRound(eventId, roundId, password ? { status, password } : { status });
   };
 
   const restartRound = async (

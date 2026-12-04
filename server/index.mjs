@@ -1859,29 +1859,46 @@ const server = http.createServer(async (req, res) => {
         body.durationMinutes !== undefined ||
         body.description !== undefined;
 
+      let authCheckedPass = false;
+      const checkAdminKey = () => {
+        if (authCheckedPass) return null;
+        if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+          return { status: 429, error: 'Too many password attempts. Please wait a minute.' };
+        }
+        const rawPass = String(body.password || '');
+        const valid =
+          rawPass &&
+          (verifyPassword(rawPass, BULK_MAIL_PASSWORD_HASH) ||
+            (isSuperAdmin && authUser?.passwordHash && verifyPassword(rawPass, authUser.passwordHash)));
+        if (!valid) {
+          return { status: 403, error: 'Invalid superadmin / DB reset key. Call Superadmin to continue.' };
+        }
+        authCheckedPass = true;
+        return null;
+      };
+
       if (isEditingFields && !isSuperAdmin) {
         return send(res, 403, { error: 'Only superadmin can edit round details. Organizers can only maintain round status.' });
       }
 
-      if (body.action === 'restart') {
-        if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
-          return send(res, 429, { error: 'Too many password attempts. Please wait a minute.' });
-        }
-        const rawPass = String(body.password || '');
-        const validRestartPass =
-          rawPass &&
-          (verifyPassword(rawPass, BULK_MAIL_PASSWORD_HASH) ||
-            (isSuperAdmin && authUser?.passwordHash && verifyPassword(rawPass, authUser.passwordHash)));
-        if (!validRestartPass) {
-          return send(res, 403, { error: 'Invalid superadmin / DB reset password. Call Superadmin to continue.' });
-        }
+      if (isEditingFields || body.action === 'restart') {
+        const fail = checkAdminKey();
+        if (fail) return send(res, fail.status, { error: fail.error });
       }
 
+      let reopenError = null;
       let updatedRound = null;
       db.events = db.events.map((e) => {
         if (e.id !== eventId) return e;
         const rounds = e.rounds.map((r) => {
           if (r.id !== roundId) return r;
+          if (r.status === 'ended' && body.status === 'live' && body.action !== 'restart') {
+            const fail = checkAdminKey();
+            if (fail) {
+              reopenError = fail;
+              return r;
+            }
+          }
           const next = { ...r };
           if (typeof body.title === 'string' && body.title.trim()) {
             next.title = body.title.trim();
@@ -1936,6 +1953,9 @@ const server = http.createServer(async (req, res) => {
           rounds,
         };
       });
+      if (reopenError) {
+        return send(res, reopenError.status, { error: reopenError.error });
+      }
       saveDb(db);
       const updated = db.events.find((e) => e.id === eventId);
       if (updated) persistToSupabase('events', 'upsert', updated);

@@ -136,10 +136,12 @@ export function OrganizerPage() {
   const [editRoundTitle, setEditRoundTitle] = useState('');
   const [editRoundType, setEditRoundType] = useState('');
   const [editRoundMins, setEditRoundMins] = useState('60');
+  const [editRoundKey, setEditRoundKey] = useState('');
+  const [editRoundError, setEditRoundError] = useState('');
   const [isRefreshingPayments, setIsRefreshingPayments] = useState(false);
   const [processingPaymentId, setProcessingPaymentId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [restartTarget, setRestartTarget] = useState<{ id: string; title: string } | null>(null);
+  const [restartTarget, setRestartTarget] = useState<{ id: string; title: string; mode: 'restart' | 'reopen' } | null>(null);
   const [restartPassword, setRestartPassword] = useState('');
   const [restartError, setRestartError] = useState('');
   const [restarting, setRestarting] = useState(false);
@@ -881,7 +883,15 @@ export function OrganizerPage() {
                               <button
                                 type="button"
                                 disabled={isBusy}
-                                onClick={() => handleRoundChange('live')}
+                                onClick={() => {
+                                  if (r.status === 'ended') {
+                                    setRestartPassword('');
+                                    setRestartError('');
+                                    setRestartTarget({ id: r.id, title: r.title, mode: 'reopen' });
+                                  } else {
+                                    handleRoundChange('live');
+                                  }
+                                }}
                                 className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
                               >
                                 <Play className="h-3 w-3" /> {r.status === 'paused' ? 'Resume' : r.status === 'ended' ? 'Reopen' : 'Start'}
@@ -913,7 +923,7 @@ export function OrganizerPage() {
                               onClick={() => {
                                 setRestartPassword('');
                                 setRestartError('');
-                                setRestartTarget({ id: r.id, title: r.title });
+                                setRestartTarget({ id: r.id, title: r.title, mode: 'restart' });
                               }}
                               className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
                             >
@@ -932,6 +942,8 @@ export function OrganizerPage() {
                                       setEditRoundTitle(r.title);
                                       setEditRoundType(r.type);
                                       setEditRoundMins(String(r.durationMinutes));
+                                      setEditRoundKey('');
+                                      setEditRoundError('');
                                     }
                                   }}
                                   className="inline-flex items-center gap-1 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 text-xs font-semibold text-[#E8C4B0] hover:border-[#E8C4B0] disabled:opacity-50"
@@ -962,17 +974,24 @@ export function OrganizerPage() {
                         <form
                           onSubmit={async (e) => {
                             e.preventDefault();
-                            if (!editRoundTitle.trim()) return;
+                            if (!editRoundTitle.trim() || !editRoundKey.trim()) return;
                             setUpdatingRoundId(r.id);
-                            await updateRound(active.id, r.id, {
+                            setEditRoundError('');
+                            const res = await updateRound(active.id, r.id, {
                               title: editRoundTitle.trim(),
                               type: editRoundType.trim() || 'Round',
                               durationMinutes: Math.max(5, Number(editRoundMins) || 30),
+                              password: editRoundKey,
                             });
                             setUpdatingRoundId(null);
-                            setEditingRoundId(null);
+                            if (res.ok) {
+                              setEditRoundKey('');
+                              setEditingRoundId(null);
+                            } else {
+                              setEditRoundError(res.error || 'Invalid superadmin / DB reset key.');
+                            }
                           }}
-                          className="grid gap-3 rounded-lg border border-[#2A2229] bg-[#07070A] p-3 pt-3 sm:grid-cols-[1fr_9rem_7.5rem_auto] sm:items-end"
+                          className="grid gap-3 rounded-lg border border-[#2A2229] bg-[#07070A] p-3 pt-3 sm:grid-cols-[1fr_8rem_6.5rem_11rem_auto] sm:items-end"
                         >
                           <div>
                             <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
@@ -1010,13 +1029,30 @@ export function OrganizerPage() {
                               className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
                             />
                           </div>
+                          <div>
+                            <label className="block font-mono text-[10px] uppercase tracking-wider text-amber-300 mb-1">
+                              Admin Key *
+                            </label>
+                            <input
+                              type="password"
+                              autoComplete="off"
+                              required
+                              value={editRoundKey}
+                              onChange={(e) => setEditRoundKey(e.target.value)}
+                              placeholder="DB reset / admin key"
+                              className="w-full rounded-lg border border-amber-500/40 bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] outline-none focus:border-amber-400"
+                            />
+                          </div>
                           <button
                             type="submit"
-                            disabled={isBusy}
+                            disabled={isBusy || !editRoundKey.trim()}
                             className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#E8C4B0] px-4 py-1.5 text-xs font-bold uppercase text-[#07070A] hover:bg-[#F2D9A6] disabled:opacity-50"
                           >
                             <Save className="h-3.5 w-3.5" /> Save
                           </button>
+                          {editRoundError && (
+                            <p className="sm:col-span-5 text-[11px] text-rose-400">{editRoundError}</p>
+                          )}
                         </form>
                       )}
                     </div>
@@ -1087,13 +1123,15 @@ export function OrganizerPage() {
                   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
                     <div className="w-full max-w-md rounded-2xl border border-amber-500/40 bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl space-y-4">
                       <div className="flex items-center gap-2 font-serif text-xl font-bold text-amber-300">
-                        <RotateCcw className="h-5 w-5" /> Restart Round Timer
+                        <RotateCcw className="h-5 w-5" />{' '}
+                        {restartTarget.mode === 'reopen' ? 'Reopen Ended Round' : 'Restart Round Timer'}
                       </div>
                       <div className="rounded-lg border border-amber-500/35 bg-amber-950/30 px-3 py-2 text-xs font-bold text-amber-200">
                         Call Superadmin to continue.
                       </div>
                       <p className="text-xs text-[#B89AA2] leading-relaxed">
-                        Enter the Superadmin DB-reset password to restart{' '}
+                        Enter the Superadmin DB-reset key to{' '}
+                        {restartTarget.mode === 'reopen' ? 'reopen' : 'restart'}{' '}
                         <span className="font-semibold text-[#F4E9E4]">{restartTarget.title}</span> from full duration.
                       </p>
                       <div className="space-y-1.5">
@@ -1127,7 +1165,10 @@ export function OrganizerPage() {
                           onClick={async () => {
                             setRestarting(true);
                             setRestartError('');
-                            const res = await restartRound(active.id, restartTarget.id, restartPassword);
+                            const res =
+                              restartTarget.mode === 'reopen'
+                                ? await updateRoundStatus(active.id, restartTarget.id, 'live', restartPassword)
+                                : await restartRound(active.id, restartTarget.id, restartPassword);
                             setRestarting(false);
                             if (res.ok) {
                               setRestartTarget(null);
@@ -1138,7 +1179,13 @@ export function OrganizerPage() {
                           }}
                           className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
                         >
-                          {restarting ? 'Restarting...' : 'Confirm Restart'}
+                          {restarting
+                            ? restartTarget.mode === 'reopen'
+                              ? 'Reopening...'
+                              : 'Restarting...'
+                            : restartTarget.mode === 'reopen'
+                            ? 'Confirm Reopen'
+                            : 'Confirm Restart'}
                         </button>
                       </div>
                     </div>
