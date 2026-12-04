@@ -550,19 +550,19 @@ export function OrganizerPage() {
           <div className="p-6">
             {tab === 'details' && (
               <form onSubmit={handleUpdate} className="grid gap-4 sm:grid-cols-3">
-                <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E0D8] bg-[#FAF9F6] px-4 py-3">
+                <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2A2229] bg-[#07070A] px-4 py-3">
                   <div className="flex items-center gap-2 text-xs">
                     {editingDetails ? (
                       <>
-                        <Pencil className="h-3.5 w-3.5 text-[#D94E28]" />
-                        <span className="font-semibold text-[#141413]">
+                        <Pencil className="h-3.5 w-3.5 text-[#E8C4B0]" />
+                        <span className="font-semibold text-[#F4E9E4]">
                           Editing unlocked — update fields below and click Save Event Changes.
                         </span>
                       </>
                     ) : (
                       <>
-                        <Lock className="h-3.5 w-3.5 text-[#6B6861]" />
-                        <span className="font-medium text-[#6B6861]">
+                        <Lock className="h-3.5 w-3.5 text-[#E8C4B0]" />
+                        <span className="font-medium text-[#B89AA2]">
                           Event details are locked to prevent accidental changes. Click Edit to modify.
                         </span>
                       </>
@@ -572,7 +572,7 @@ export function OrganizerPage() {
                     <button
                       type="button"
                       onClick={() => setEditingDetails(true)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#141413] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#D94E28] transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#07070A] hover:bg-[#F2D9A6] transition-colors"
                     >
                       <Pencil className="h-3.5 w-3.5" /> Edit Event Details
                     </button>
@@ -603,7 +603,7 @@ export function OrganizerPage() {
                         });
                         setEditingDetails(false);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7C1B5] bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#141413] hover:bg-[#F3F0EA] transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2229] bg-[#101015] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#F4E9E4] hover:border-[#E8C4B0] transition-colors"
                     >
                       Cancel
                     </button>
@@ -1097,18 +1097,18 @@ export function OrganizerPage() {
               const verifiedTotalAmount = assignedFee * verifiedPaymentsCount;
               return (
               <div className="space-y-4">
-                <div className="grid gap-3 sm:grid-cols-3 rounded-xl border border-[#E4E0D8] bg-[#FAF9F6] p-4">
+                <div className="grid gap-3 sm:grid-cols-3 rounded-xl border border-[#2A2229] bg-[#07070A] p-4">
                   <div>
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B6861]">Assigned Fee</div>
-                    <div className="mt-1 font-mono text-xl font-bold text-[#141413]">₹{assignedFee.toLocaleString('en-IN')}</div>
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">Assigned Fee</div>
+                    <div className="mt-1 font-mono text-xl font-bold text-[#F4E9E4]">₹{assignedFee.toLocaleString('en-IN')}</div>
                   </div>
                   <div>
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B6861]">Verified Payments</div>
-                    <div className="mt-1 font-mono text-xl font-bold text-emerald-700">{verifiedPaymentsCount}</div>
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">Verified Payments</div>
+                    <div className="mt-1 font-mono text-xl font-bold text-emerald-400">{verifiedPaymentsCount}</div>
                   </div>
                   <div>
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B6861]">Amount Total (Fee × Verified)</div>
-                    <div className="mt-1 font-mono text-xl font-bold text-[#D94E28]">₹{verifiedTotalAmount.toLocaleString('en-IN')}</div>
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">Amount Total (Fee × Verified)</div>
+                    <div className="mt-1 font-mono text-xl font-bold text-[#E8C4B0]">₹{verifiedTotalAmount.toLocaleString('en-IN')}</div>
                   </div>
                 </div>
 
