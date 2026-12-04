@@ -183,15 +183,6 @@ export function HomePage() {
           >
             Rounds &amp; Timeline
           </a>
-          {canEdit && (
-            <button
-              type="button"
-              onClick={() => setEditorTab(editorTab === 'hero' ? null : 'hero')}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#E8C4B0]/50 bg-[#101015] px-5 py-3 text-xs font-semibold text-[#E8C4B0] hover:bg-[#E8C4B0] hover:text-[#07070A]"
-            >
-              <Edit3 className="h-3.5 w-3.5" /> Edit Hero &amp; About
-            </button>
-          )}
         </div>
 
         {/* 1st College Logo, 2nd Forum Logo, 3rd Team Logo Strip */}

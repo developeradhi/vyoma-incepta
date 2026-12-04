@@ -241,12 +241,35 @@ export async function clearDemoDataInSupabase({ includeStaff = false } = {}) {
         }
       }
 
-      const usersQuery = includeStaff
-        ? client.from('users').delete().neq('role', 'superadmin')
-        : client.from('users').delete().in('role', ['participant', 'student']);
-      const { error: usersError } = await usersQuery;
-      if (usersError) {
-        errors.push(`users: ${usersError.message}`);
+      if (includeStaff) {
+        const { error: usersError } = await client
+          .from('users')
+          .delete()
+          .neq('role', 'superadmin');
+        if (usersError) {
+          errors.push(`users: ${usersError.message}`);
+        }
+      } else {
+        // Delete participant/student users AND any self-assigned non-superadmin users (no appointed_by)
+        const { error: partErr } = await client
+          .from('users')
+          .delete()
+          .in('role', ['participant', 'student']);
+        if (partErr) errors.push(`users(participants): ${partErr.message}`);
+
+        const { error: nullAppErr } = await client
+          .from('users')
+          .delete()
+          .is('appointed_by', null)
+          .neq('role', 'superadmin');
+        if (nullAppErr) errors.push(`users(self-null): ${nullAppErr.message}`);
+
+        const { error: emptyAppErr } = await client
+          .from('users')
+          .delete()
+          .eq('appointed_by', '')
+          .neq('role', 'superadmin');
+        if (emptyAppErr) errors.push(`users(self-empty): ${emptyAppErr.message}`);
       }
 
       if (errors.length > 0) {

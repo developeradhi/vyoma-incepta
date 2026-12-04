@@ -621,7 +621,16 @@ function sanitizeSheetPayload(obj) {
   return out;
 }
 
+function getTicketAttendedDays(t) {
+  const days = [];
+  if (t.day1CheckedIn || t.checkedIn) days.push('Day 1');
+  if (t.day2CheckedIn) days.push('Day 2');
+  if (t.day3CheckedIn) days.push('Day 3');
+  return days;
+}
+
 function buildTicketSheetPayload(t) {
+  const attendedDays = getTicketAttendedDays(t);
   return {
     type: 'registration',
     code: t.code,
@@ -633,14 +642,36 @@ function buildTicketSheetPayload(t) {
     membersText: Array.isArray(t.members) ? t.members.join(', ') : '',
     memberEmailsText: Array.isArray(t.memberEmails) ? t.memberEmails.join(', ') : '',
     status: t.status,
-    day1CheckedIn: t.day1CheckedIn ? 'YES' : 'NO',
+    day1CheckedIn: t.day1CheckedIn || t.checkedIn ? 'YES' : 'NO',
     day2CheckedIn: t.day2CheckedIn ? 'YES' : 'NO',
     day3CheckedIn: t.day3CheckedIn ? 'YES' : 'NO',
+    daysAttended: attendedDays.length > 0 ? attendedDays.join(', ') : 'None',
+    daysAttendedCount: attendedDays.length,
     assignedRoom: t.assignedRoom || '',
     seatNumber: t.seatNumber || '',
-    kitCollected: t.kitCollected ? 'YES' : 'NO',
-    foodRedeemed: t.foodRedeemed ? 'YES' : 'NO',
     bookedAt: t.bookedAt,
+  };
+}
+
+function buildJurySheetPayload(ev, sub) {
+  const roundObj = (ev?.rounds || []).find((r) => r.id === sub.roundId);
+  return {
+    type: 'jury_score',
+    submissionId: sub.id,
+    eventTitle: ev?.title || sub.eventId,
+    roundId: sub.roundId || '',
+    roundTitle: roundObj?.title || sub.roundId || '',
+    teamName: sub.teamName,
+    userName: sub.userName,
+    score: sub.score ?? '',
+    qualified: sub.qualified ? 'YES' : 'NO',
+    innovation: sub.rubric?.innovation ?? '',
+    technical: sub.rubric?.technical ?? '',
+    design: sub.rubric?.design ?? '',
+    presentation: sub.rubric?.presentation ?? '',
+    feedback: sub.feedback || '',
+    evaluatedBy: sub.evaluatedBy || '',
+    evaluatedAt: sub.evaluatedAt || '',
   };
 }
 
@@ -780,6 +811,7 @@ async function syncEventToGoogleSheets(ev, db) {
 
   const evTickets = db.tickets.filter((t) => t.eventId === ev.id);
   const evPayments = (db.payments || []).filter((pay) => pay.eventId === ev.id);
+  const evSubmissions = (db.submissions || []).filter((sub) => sub.eventId === ev.id);
 
   for (const u of db.users) {
     await pushRow({
@@ -811,12 +843,16 @@ async function syncEventToGoogleSheets(ev, db) {
       submittedAt: pay.submittedAt,
     });
   }
+  for (const sub of evSubmissions) {
+    await pushRow(buildJurySheetPayload(ev, sub));
+  }
 
   return {
     ok: true,
     users: db.users.length,
     tickets: evTickets.length,
     payments: evPayments.length,
+    juryScores: evSubmissions.length,
   };
 }
 
@@ -2071,9 +2107,12 @@ const server = http.createServer(async (req, res) => {
       saveDb(db);
       persistToSupabase('tickets', 'upsert', ticket);
 
+      const attendedDays = getTicketAttendedDays(ticket);
       forwardToGoogleSheets(ev, {
         type: 'attendance',
         day: checkDay,
+        daysAttended: attendedDays.length > 0 ? attendedDays.join(', ') : 'None',
+        daysAttendedCount: attendedDays.length,
         code: ticket.code,
         eventTitle: ticket.eventTitle,
         teamName: ticket.teamName,
@@ -2231,21 +2270,7 @@ const server = http.createServer(async (req, res) => {
       }
       saveDb(db);
       persistToSupabase('submissions', 'upsert', sub);
-      forwardToGoogleSheets(ev, {
-        type: 'jury_score',
-        eventTitle: ev?.title || eventId,
-        teamName: sub.teamName,
-        userName: sub.userName,
-        score: sub.score,
-        qualified: sub.qualified ? 'YES' : 'NO',
-        innovation: sub.rubric?.innovation ?? '',
-        technical: sub.rubric?.technical ?? '',
-        design: sub.rubric?.design ?? '',
-        presentation: sub.rubric?.presentation ?? '',
-        feedback: sub.feedback || '',
-        evaluatedBy: authUser.name,
-        evaluatedAt: nowIso,
-      });
+      forwardToGoogleSheets(ev, buildJurySheetPayload(ev, sub));
       return send(res, 200, { ok: true, submission: sub });
     }
 
@@ -2268,7 +2293,11 @@ const server = http.createServer(async (req, res) => {
       );
       saveDb(db);
       const updatedSub = db.submissions.find((s) => s.id === id);
-      if (updatedSub) persistToSupabase('submissions', 'upsert', updatedSub);
+      if (updatedSub) {
+        persistToSupabase('submissions', 'upsert', updatedSub);
+        const ev = db.events.find((e) => e.id === updatedSub.eventId);
+        forwardToGoogleSheets(ev, buildJurySheetPayload(ev, updatedSub));
+      }
       return send(res, 200, { ok: true, submission: updatedSub });
     }
 
@@ -2468,7 +2497,11 @@ const server = http.createServer(async (req, res) => {
       db.tickets = [];
       db.users = wipeStaff
         ? db.users.filter((u) => u.role === 'superadmin')
-        : db.users.filter((u) => u.role !== 'participant' && u.role !== 'student');
+        : db.users.filter(
+            (u) =>
+              u.role === 'superadmin' ||
+              (Boolean(u.appointedBy) && u.role !== 'participant' && u.role !== 'student')
+          );
 
       const cleared = {
         payments: prevPayments,
