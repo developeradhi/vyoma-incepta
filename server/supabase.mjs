@@ -19,13 +19,18 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const SUPABASE_URL = process.env.SUPABASE_URL;
+function normalizeSupabaseUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  return rawUrl.trim().replace(/\/rest\/v1\/?.*$/i, '').replace(/\/+$/, '');
+}
+
+const SUPABASE_URL = normalizeSupabaseUrl(process.env.SUPABASE_URL);
 const SUPABASE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.SUPABASE_KEY ||
   (process.env.NODE_ENV !== 'production' ? process.env.SUPABASE_ANON_KEY : undefined);
 
-const SUPABASE_BACKUP_URL = process.env.SUPABASE_BACKUP_URL;
+const SUPABASE_BACKUP_URL = normalizeSupabaseUrl(process.env.SUPABASE_BACKUP_URL);
 const SUPABASE_BACKUP_KEY =
   process.env.SUPABASE_BACKUP_SERVICE_ROLE_KEY ||
   process.env.SUPABASE_BACKUP_KEY;
