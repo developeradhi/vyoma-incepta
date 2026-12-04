@@ -58,6 +58,10 @@ function escapeHtml(val) {
     .replace(/'/g, '&#39;');
 }
 
+const EVENT_SCHEDULE_DATES = ['08-12-2026', '09-12-2026', '10-12-2026'];
+const EVENT_SCHEDULE_TIME = '02:00 PM - 04:00 PM';
+const EVENT_SCHEDULE_LABEL = '08, 09 & 10 Dec 2026 • 02:00 PM – 04:00 PM';
+
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
 }
@@ -454,8 +458,12 @@ export async function sendTeamRegistrationEmail(ev, ticket) {
             <td style="padding:10px 14px;font-size:13px;color:#111827;border-top:1px solid #ECE8E1;">${membersList}</td>
           </tr>
           <tr>
-            <td style="padding:10px 14px;font-size:12px;color:#78716C;border-top:1px solid #ECE8E1;">Date &amp; Venue</td>
-            <td style="padding:10px 14px;font-size:13px;color:#111827;border-top:1px solid #ECE8E1;">${escapeHtml(ev?.date || '08 Dec, 02:00 PM')} &bull; ${escapeHtml(ev?.venueName || 'SSM Culture Hall')}</td>
+            <td style="padding:10px 14px;font-size:12px;color:#78716C;border-top:1px solid #ECE8E1;">Dates &amp; Time</td>
+            <td style="padding:10px 14px;font-size:13px;color:#111827;border-top:1px solid #ECE8E1;">${escapeHtml(EVENT_SCHEDULE_LABEL)}</td>
+          </tr>
+          <tr style="background-color:#FAF9F6;">
+            <td style="padding:10px 14px;font-size:12px;color:#78716C;border-top:1px solid #ECE8E1;">Venue</td>
+            <td style="padding:10px 14px;font-size:13px;color:#111827;border-top:1px solid #ECE8E1;">${escapeHtml(ev?.venueName || 'SSM Culture Hall, BIET Davangere')}</td>
           </tr>
           <tr style="background-color:${statusBg};">
             <td style="padding:10px 14px;font-size:12px;color:${statusColor};border-top:1px solid #ECE8E1;">Status</td>
@@ -479,8 +487,8 @@ export async function sendTeamRegistrationEmail(ev, ticket) {
       ? `INCEPTA Welcome & Payment Confirmation Pending — ${ticket.teamName} (${ticket.code})`
       : `Welcome to INCEPTA — Registration Confirmed (${ticket.teamName} • ${ticket.code})`;
     const textBody = leaderPending
-      ? `Dear ${r.name},\n\nWelcome to ${ev?.title || 'INCEPTA'} (Organized by VYOMA & UniCS Forum, BIET Davangere)!\n\nTeam: ${ticket.teamName}\nTeam ID: ${ticket.code}\nMembers: ${(ticket.members || []).join(', ')}\nStatus: ${statusLabel}\n\nPlease wait for payment confirmation. Once verified, you and your team will receive your QR passes.\n\nOpen your pass portal: ${PORTAL_URL}/tickets`
-      : `Dear ${r.name},\n\nWelcome to ${ev?.title || 'INCEPTA'} (Organized by VYOMA & UniCS Forum, BIET Davangere)!\n\nYour registration is confirmed!\nTeam: ${ticket.teamName}\nTeam ID: ${ticket.code}\nMembers: ${(ticket.members || []).join(', ')}\nStatus: ${statusLabel}\n\nOpen your pass portal: ${PORTAL_URL}/tickets`;
+      ? `Dear ${r.name},\n\nWelcome to ${ev?.title || 'INCEPTA'} (Organized by VYOMA & UniCS Forum, BIET Davangere)!\n\nTeam: ${ticket.teamName}\nTeam ID: ${ticket.code}\nDates & Time: ${EVENT_SCHEDULE_LABEL}\nMembers: ${(ticket.members || []).join(', ')}\nStatus: ${statusLabel}\n\nPlease wait for payment confirmation. Once verified, you and your team will receive your QR passes.\n\nOpen your pass portal: ${PORTAL_URL}/tickets`
+      : `Dear ${r.name},\n\nWelcome to ${ev?.title || 'INCEPTA'} (Organized by VYOMA & UniCS Forum, BIET Davangere)!\n\nYour registration is confirmed!\nTeam: ${ticket.teamName}\nTeam ID: ${ticket.code}\nDates & Time: ${EVENT_SCHEDULE_LABEL}\nMembers: ${(ticket.members || []).join(', ')}\nStatus: ${statusLabel}\n\nOpen your pass portal: ${PORTAL_URL}/tickets`;
 
     const res = await sendMail({
       to: r.email,
@@ -504,7 +512,7 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
   const eventTitle = escapeHtml(ev?.title || ticket.eventTitle || 'INCEPTA');
   const teamName = escapeHtml(ticket.teamName);
   const code = escapeHtml(ticket.code);
-  const eventDate = escapeHtml(ev?.date || '08 Dec, 02:00 PM');
+  const eventDate = escapeHtml(EVENT_SCHEDULE_LABEL);
   const venue = escapeHtml(ev?.venueName || 'SSM Culture Hall, BIET Davangere');
   const room = escapeHtml(ticket.assignedRoom || ev?.venueName || 'Assigned at Check-In');
   const seat = escapeHtml(ticket.seatNumber || 'Assigned at Desk');
@@ -543,7 +551,7 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
     const safeParticipantCode = escapeHtml(participantCode);
     const qrFilename = `INCEPTA-3Day-Pass-${participantCode}.png`;
 
-    // Unique per-participant QR containing participant name, email, team name, and team ID
+    // Unique per-participant QR containing participant name, email, team name, team ID, dates, and time
     const qrPayload = JSON.stringify({
       participantCode,
       code: ticket.code,
@@ -552,6 +560,8 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
       eventId: ticket.eventId,
       name: r.name,
       email: r.email,
+      dates: EVENT_SCHEDULE_DATES,
+      time: EVENT_SCHEDULE_TIME,
     });
     const qrBuffer = await QRCode.toBuffer(qrPayload, {
       width: 360,
@@ -596,9 +606,10 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
                       ${membersList ? `<strong>Team Roster:</strong> ${membersList}` : ''}
                     </div>
                   </td>
-                  <td width="156" valign="middle" align="center" class="qr-col" style="background-color:#FFFFFF;border:1px solid #E5E0D8;border-radius:10px;padding:10px;">
+                  <td width="166" valign="middle" align="center" class="qr-col" style="background-color:#FFFFFF;border:1px solid #E5E0D8;border-radius:10px;padding:10px;">
                     <img src="cid:incepta-pass-qr" alt="QR Pass ${safeParticipantCode}" width="136" height="136" style="display:block;border:0;margin:0 auto;" />
-                    <div style="margin-top:6px;font-size:10px;color:#78716C;">Unique Personal QR &bull; Scan at Desk</div>
+                    <div style="margin-top:6px;font-size:10px;font-weight:700;color:#111827;">08, 09 &amp; 10 Dec 2026</div>
+                    <div style="margin-top:2px;font-size:10px;color:#9A3412;font-weight:600;">02:00 PM &ndash; 04:00 PM</div>
                   </td>
                 </tr>
               </table>
@@ -607,15 +618,15 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;border-top:1px solid #E5E0D8;padding-top:12px;">
                 <tr>
                   <td align="center" class="pill-col" style="padding:6px 4px;font-size:11px;font-weight:600;color:#292524;background-color:#FFFFFF;border:1px solid #E5E0D8;border-radius:6px;">
-                    Day 1 Check-In
+                    Day 1 &bull; 08 Dec (2&ndash;4 PM)
                   </td>
                   <td width="8" class="pill-gap"></td>
                   <td align="center" class="pill-col" style="padding:6px 4px;font-size:11px;font-weight:600;color:#292524;background-color:#FFFFFF;border:1px solid #E5E0D8;border-radius:6px;">
-                    Day 2 Check-In
+                    Day 2 &bull; 09 Dec (2&ndash;4 PM)
                   </td>
                   <td width="8" class="pill-gap"></td>
                   <td align="center" class="pill-col" style="padding:6px 4px;font-size:11px;font-weight:600;color:#292524;background-color:#FFFFFF;border:1px solid #E5E0D8;border-radius:6px;">
-                    Day 3 Check-In
+                    Day 3 &bull; 10 Dec (2&ndash;4 PM)
                   </td>
                 </tr>
               </table>
@@ -653,7 +664,7 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
     const res = await sendMail({
       to: r.email,
       subject: `Welcome to INCEPTA — Your Unique 3-Day QR Pass (${participantCode})`,
-      text: `Dear ${r.name},\n\nWelcome to INCEPTA — The Beginning of the Brilliance (Organized by VYOMA & UniCS Forum, BIET Davangere)!\n\nYour payment is verified and your unique personal 3-Day Pass is attached (${qrFilename}).\n\nParticipant: ${r.name} (${r.email}) • ${roleLabel}\nTeam: ${ticket.teamName} (Team ID: ${ticket.code})\nUnique Pass ID: ${participantCode}\nDate: ${ev?.date || '08 Dec, 02:00 PM'}\nVenue: ${ev?.venueName || 'SSM Culture Hall, BIET Davangere'}\nAssigned Hall/Seat: ${ticket.assignedRoom || ev?.venueName || 'Assigned at Check-In'} (${ticket.seatNumber || 'Assigned at Desk'})\nValidity: Day 1, Day 2 & Day 3 Check-Ins\n\nView pass online: ${PORTAL_URL}/tickets\nAdd to Calendar: ${calendarUrl}\nSupport: incepta@bietdvg.edu`,
+      text: `Dear ${r.name},\n\nWelcome to INCEPTA — The Beginning of the Brilliance (Organized by VYOMA & UniCS Forum, BIET Davangere)!\n\nYour payment is verified and your unique personal 3-Day Pass is attached (${qrFilename}).\n\nParticipant: ${r.name} (${r.email}) • ${roleLabel}\nTeam: ${ticket.teamName} (Team ID: ${ticket.code})\nUnique Pass ID: ${participantCode}\nDates & Time: ${EVENT_SCHEDULE_LABEL}\nVenue: ${ev?.venueName || 'SSM Culture Hall, BIET Davangere'}\nAssigned Hall/Seat: ${ticket.assignedRoom || ev?.venueName || 'Assigned at Check-In'} (${ticket.seatNumber || 'Assigned at Desk'})\nValidity: 08 Dec, 09 Dec & 10 Dec 2026 (2:00 PM – 4:00 PM daily)\n\nView pass online: ${PORTAL_URL}/tickets\nAdd to Calendar: ${calendarUrl}\nSupport: incepta@bietdvg.edu`,
       html,
       attachments: [
         ...getLogoAttachments(),
@@ -685,7 +696,7 @@ export async function sendCertificatesForTicket(ev, ticket) {
 
   const eventTitle = escapeHtml(ev?.title || ticket.eventTitle || 'INCEPTA');
   const teamName = escapeHtml(ticket.teamName);
-  const eventDate = escapeHtml(ev?.date || '2026');
+  const eventDate = escapeHtml(EVENT_SCHEDULE_LABEL);
 
   let sent = 0;
   for (let i = 0; i < recipients.length; i++) {
