@@ -15,7 +15,7 @@ export function AccountPage() {
 
   if (!currentUser) {
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md items-center px-4 py-12">
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md items-center px-4 py-12">
         <div className="w-full rounded-2xl border border-[#2A2229] bg-[#101015] p-8 text-center text-[#F4E9E4]">
           <span className="font-mono text-[11px] uppercase tracking-wider text-[#E8C4B0]">
             Account

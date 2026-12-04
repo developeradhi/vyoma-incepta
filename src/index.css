@@ -68,8 +68,9 @@ html.light-theme body {
   body {
     background-color: #07070A;
     color: #F4E9E4;
-    overflow-x: hidden;
+    overflow-x: clip;
     overscroll-behavior-y: none;
+    -webkit-overflow-scrolling: touch;
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
     padding-bottom: env(safe-area-inset-bottom);

@@ -96,7 +96,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md items-center px-4 py-12">
+    <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md items-center px-4 py-12">
       <div className="w-full rounded-2xl border border-[#2A2229] bg-[#101016] p-8 shadow-xl">
         <div className="mb-5 flex items-center justify-between border-b border-[#2A2229] pb-4">
           <BietEmblem className="h-9 w-auto opacity-95" />

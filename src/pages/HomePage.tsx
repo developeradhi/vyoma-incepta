@@ -145,7 +145,7 @@ export function HomePage() {
       />
 
       {/* 1. FULL-SCREEN HERO */}
-      <section className="relative flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center overflow-hidden border-b border-[#2A2229] px-4 py-12 text-center sm:px-6 lg:px-8">
+      <section className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center overflow-hidden border-b border-[#2A2229] px-4 py-12 text-center sm:px-6 lg:px-8">
         <div
           aria-hidden="true"
           className="pointer-events-none hidden sm:block absolute top-1/4 h-72 w-80 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(232,196,176,0.18)_0%,rgba(201,139,155,0.08)_45%,transparent_72%)] blur-3xl sm:h-96 sm:w-[38rem]"
