@@ -480,39 +480,39 @@ export function JudgePage() {
                       onClick={() => setSelectedSubId(sub.id)}
                       className={`p-3.5 rounded-xl border cursor-pointer transition-[border-color,background-color] duration-150 ease-out ${
                         isSelected
-                          ? 'border-[#D94E28] bg-orange-50/40 shadow-xs'
-                          : 'border-[#E4E0D8] hover:border-stone-400 bg-white'
+                          ? 'border-[#E8C4B0] bg-[#1B161F] shadow-xs'
+                          : 'border-[#2A2229] bg-[#101015] hover:border-[#4A3B45]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="font-bold text-sm text-[#141413] flex items-center gap-1.5">
+                          <div className="font-bold text-sm text-[#F4E9E4] flex items-center gap-1.5">
                             {sub.teamName}
                             {sub.qualified && (
-                              <Trophy className="w-3.5 h-3.5 text-amber-600 inline" />
+                              <Trophy className="w-3.5 h-3.5 text-amber-400 inline" />
                             )}
                           </div>
-                          <div className="text-[11px] text-[#6B6861] mt-0.5">
+                          <div className="text-[11px] text-[#B89AA2] mt-0.5">
                             Lead: {sub.userName}
                           </div>
                         </div>
 
                         <div>
                           {isEvaluated ? (
-                            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded font-mono font-bold text-[11px]">
+                            <span className="inline-flex items-center gap-1 bg-emerald-950/60 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded font-mono font-bold text-[11px]">
                               {sub.score}/100
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded font-mono text-[10px] uppercase font-semibold">
+                            <span className="inline-flex items-center gap-1 bg-amber-950/60 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded font-mono text-[10px] uppercase font-semibold">
                               Pending
                             </span>
                           )}
                         </div>
                       </div>
 
-                      <div className="mt-2.5 pt-2 border-t border-stone-100 flex items-center justify-between text-[11px] font-mono text-[#52504A]">
+                      <div className="mt-2.5 pt-2 border-t border-[#2A2229] flex items-center justify-between text-[11px] font-mono text-[#E8C4B0]">
                         <span className="truncate max-w-[200px]">{sub.content}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-[#52504A]" />
+                        <ChevronRight className="w-3.5 h-3.5 text-[#B89AA2]" />
                       </div>
                     </div>
                   );
