@@ -317,7 +317,13 @@ export function RegisterPage() {
           return;
         }
       } catch {
-        // Allow proceeding if offline check cannot reach server; final submit still validates
+        setErrors((prev) => ({
+          ...prev,
+          [step === 0 ? 'leaderEmail' : 'members']:
+            'Could not verify details with server. Please check your connection and try again.',
+        }));
+        setCheckingStep(false);
+        return;
       } finally {
         setCheckingStep(false);
       }
@@ -340,7 +346,14 @@ export function RegisterPage() {
     e?.preventDefault();
     clearLastError();
     if (step !== 3 || !selectedEvent || busy) return;
-    if (!validateStep(0) || !validateStep(1)) return;
+    if (!validateStep(0)) {
+      setStep(0);
+      return;
+    }
+    if (!validateStep(1)) {
+      setStep(1);
+      return;
+    }
     setBusy(true);
 
     if (!currentUser) {

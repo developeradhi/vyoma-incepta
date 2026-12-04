@@ -1891,6 +1891,9 @@ const server = http.createServer(async (req, res) => {
 
     // PRE-CHECK REGISTRATION EMAILS & UTR (BEFORE CREATING ACCOUNT/TICKET)
     if (req.method === 'POST' && p === '/api/registrations/check') {
+      if (isRateLimited(`reg-check:${clientIp}`, 45, 60_000)) {
+        return send(res, 429, { error: 'Too many verification requests. Please wait a minute.' });
+      }
       const { eventId, leaderEmail, memberEmails, utrNumber } = await readJson(req);
       const cleanLeaderEmail = String(leaderEmail || '').trim().toLowerCase();
       const cleanMembers = Array.isArray(memberEmails)
@@ -1976,7 +1979,16 @@ const server = http.createServer(async (req, res) => {
       if (isRateLimited(`tickets:${authUser.id}`, 10, 60_000)) {
         return send(res, 429, { error: 'Too many ticket requests. Please wait a minute.' });
       }
-      const maxMembers = Math.max(Number(ev.teamMax) || 4, 1);
+      const minMembers = Math.max(Number(ev.teamMin) || 2, 1);
+      const maxMembers = Math.max(Number(ev.teamMax) || 4, minMembers);
+      const cleanTeamName = String(teamName || '').trim();
+      if (cleanTeamName.length < 2 || cleanTeamName.length > 80) {
+        return send(res, 400, { error: 'Team name must be between 2 and 80 characters.' });
+      }
+      const cleanPhone = String(leaderPhone || '').replace(/\D/g, '');
+      if (cleanPhone.length !== 10) {
+        return send(res, 400, { error: 'A valid 10-digit team leader mobile number is required.' });
+      }
       const cleanMembers = Array.isArray(members)
         ? members.map((m) => String(m || '').trim()).filter(Boolean).slice(0, maxMembers)
         : [];
@@ -1984,8 +1996,29 @@ const server = http.createServer(async (req, res) => {
         ? memberEmails.map((em) => String(em || '').trim().toLowerCase()).filter(Boolean).slice(0, maxMembers)
         : [];
 
+      if (cleanMembers.length < minMembers || cleanMembers.length > maxMembers) {
+        return send(res, 400, { error: `Team must have ${minMembers} to ${maxMembers} members.` });
+      }
+      if (cleanMemberEmails.length !== cleanMembers.length) {
+        return send(res, 400, { error: 'Each team member must have a valid email address.' });
+      }
+      const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (cleanMemberEmails.some((em) => !EMAIL_REGEX.test(em))) {
+        return send(res, 400, { error: 'One or more team member email addresses are invalid.' });
+      }
       if (new Set(cleanMemberEmails).size !== cleanMemberEmails.length) {
         return send(res, 400, { error: 'Each team member must have a unique email address.' });
+      }
+      if (
+        db.tickets.some(
+          (t) =>
+            t.eventId === eventId &&
+            t.status !== 'cancelled' &&
+            t.teamName &&
+            t.teamName.trim().toLowerCase() === cleanTeamName.toLowerCase()
+        )
+      ) {
+        return send(res, 409, { error: `Team name "${cleanTeamName}" is already registered for this event.` });
       }
 
       const leaderEmailLower = authUser.email.toLowerCase();
@@ -2049,10 +2082,10 @@ const server = http.createServer(async (req, res) => {
         userId: authUser.id,
         userName: authUser.name || String(guestName || '').trim() || 'Participant',
         userEmail: authUser.email,
-        leaderPhone: String(leaderPhone || '').trim(),
+        leaderPhone: cleanPhone,
         visitorType: serverVisitorType,
-        teamName: String(teamName || authUser.name || 'Solo').trim(),
-        members: cleanMembers.length ? cleanMembers : [authUser.name || 'Participant'],
+        teamName: cleanTeamName,
+        members: cleanMembers,
         memberEmails: cleanMemberEmails,
         status: fee > 0 ? 'pending' : 'confirmed',
         bookedAt: new Date().toISOString().slice(0, 10),
