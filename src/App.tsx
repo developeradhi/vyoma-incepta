@@ -1,5 +1,8 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
+import { SplashScreen } from '@capacitor/splash-screen';
 import { MotionConfig } from 'framer-motion';
 import { CampusProvider, useCampus } from './store/CampusContext';
 import { Navbar } from './components/Navbar';
@@ -50,7 +53,7 @@ function PrivacyPage() {
   );
 }
 
-const MAINTENANCE_MODE = true;
+const MAINTENANCE_MODE = false;
 const CODE_RAIN_ROUTES = new Set(['/', '/login', '/register', '/tickets']);
 const CONSOLE_ROUTES = new Set(['/admin', '/organizer', '/payments', '/judge', '/volunteer', '/supervisor', '/scanner']);
 
@@ -82,9 +85,23 @@ function AppShell({
     const onVis = () => setTabHidden(document.hidden);
     document.addEventListener('visibilitychange', onVis);
     const timer = setTimeout(() => setIdleReady(true), 1200);
+
+    let backListenerPromise: Promise<{ remove: () => Promise<void> }> | null = null;
+    if (Capacitor.isNativePlatform()) {
+      SplashScreen.hide().catch(() => {});
+      backListenerPromise = CapApp.addListener('backButton', ({ canGoBack }) => {
+        if (canGoBack && window.location.pathname !== '/') {
+          window.history.back();
+        } else {
+          CapApp.exitApp();
+        }
+      });
+    }
+
     return () => {
       document.removeEventListener('visibilitychange', onVis);
       clearTimeout(timer);
+      backListenerPromise?.then((h) => h.remove()).catch(() => {});
     };
   }, []);
 
