@@ -266,6 +266,8 @@ function mapRecordToDb(table, r) {
         day3: Boolean(r.day3CheckedIn),
         day3At: r.day3CheckedInAt || null,
         day3Present: r.day3PresentMembers || [],
+        passEmailSentAt: r.passEmailSentAt || null,
+        certificateEmailSentAt: r.certificateEmailSentAt || null,
       },
       present_members: r.presentMembers || [],
       kit_collected: Boolean(r.kitCollected),
@@ -404,6 +406,8 @@ function mapTicketFromDb(t) {
     foodRedeemedAt: t.food_redeemed_at,
     assignedRoom: t.assigned_room,
     seatNumber: t.seat_number,
+    passEmailSentAt: dc.passEmailSentAt || null,
+    certificateEmailSentAt: dc.certificateEmailSentAt || null,
   };
 }
 

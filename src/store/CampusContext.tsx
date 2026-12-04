@@ -937,7 +937,10 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ password }),
         }
       );
-      const message = `3-Day Passes emailed: ${res.emailsSent} emails sent across ${res.ticketsCount} teams.`;
+      const message =
+        res.ticketsCount === 0
+          ? 'All confirmed teams have already been emailed their 3-Day Pass (0 new emails sent).'
+          : `3-Day Passes emailed: ${res.emailsSent} emails sent across ${res.ticketsCount} new teams.`;
       notify(message);
       return { ok: true, message };
     } catch (err) {
@@ -956,7 +959,10 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ password }),
         }
       );
-      const message = `E-Certificates emailed: ${res.emailsSent} emails sent across ${res.ticketsCount} teams.`;
+      const message =
+        res.ticketsCount === 0
+          ? 'All eligible checked-in teams have already been emailed their E-Certificate (0 new emails sent).'
+          : `E-Certificates emailed: ${res.emailsSent} emails sent across ${res.ticketsCount} new teams.`;
       notify(message);
       return { ok: true, message };
     } catch (err) {
