@@ -1400,11 +1400,11 @@ const server = http.createServer(async (req, res) => {
         return send(res, 400, { error: 'Valid email address is required' });
       }
       const existingUser = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
-      if (purpose === 'reset' && !existingUser) {
-        return send(res, 404, { error: 'No account found with that email address' });
+      if (purpose !== 'reset') {
+        return send(res, 400, { error: 'OTP is only used for password resets; signups do not require OTP.' });
       }
-      if (purpose === 'signup' && existingUser) {
-        return send(res, 409, { error: 'Email already registered. Please sign in instead.' });
+      if (!existingUser) {
+        return send(res, 404, { error: 'No account found with that email address' });
       }
       const otp = crypto.randomInt(100000, 1000000).toString();
       otpStore.set(cleanEmail, {
@@ -1457,7 +1457,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && p === '/api/auth/signup') {
-      const { name, email, password, college, otp } = await readJson(req);
+      const { name, email, password, college } = await readJson(req);
       if (!name || !email || !password) {
         return send(res, 400, { error: 'Name, email, and password are required' });
       }
@@ -1476,20 +1476,6 @@ const server = http.createServer(async (req, res) => {
       }
       if (db.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
         return send(res, 409, { error: 'Email already registered' });
-      }
-      const isBiet = cleanEmail.endsWith('@bietdvg.edu') || cleanEmail.endsWith('@biet.edu');
-      if (!isBiet && isMailerConfigured) {
-        const rec = otpStore.get(cleanEmail);
-        const otpInlineOk =
-          otp &&
-          rec &&
-          Date.now() <= rec.expiresAt &&
-          rec.otpHash === hashOtp(cleanEmail, String(otp).trim());
-        const otpVerifiedOk = rec && rec.verified && Date.now() <= rec.verifiedUntil;
-        if (!otpInlineOk && !otpVerifiedOk) {
-          return send(res, 400, { error: 'Email OTP verification is required for external participants' });
-        }
-        otpStore.delete(cleanEmail);
       }
       const newUser = {
         id: makeUniqueId('u'),
