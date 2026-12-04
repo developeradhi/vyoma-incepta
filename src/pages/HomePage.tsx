@@ -66,7 +66,7 @@ export function HomePage() {
   const { currentUser, events, submissions, updateEvent, notify } = useCampus();
   const { scrollYProgress } = useScroll();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [editorTab, setEditorTab] = useState<'hero' | 'rounds' | 'prizes' | 'organizers' | 'faqs' | null>(null);
+  const [editorTab, setEditorTab] = useState<'hero' | 'rounds' | 'prizes' | 'faqs' | null>(null);
 
   const canEdit = canEditSiteContent(currentUser);
 

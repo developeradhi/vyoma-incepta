@@ -3,17 +3,15 @@ import { Plus, Save, Trash2, X } from 'lucide-react';
 import type { EventItem, Round, RoundStatus } from '../types';
 import {
   DEFAULT_ABOUT_HEADING,
-  DEFAULT_ORGANIZERS,
   DEFAULT_PRIZES_AND_TRACKS,
   getSiteOverrides,
   saveSiteOverrides,
-  type OrganizerItem,
   type PrizeTrackItem,
 } from '../utils/siteContent';
 
 interface LandingContentEditorProps {
   event: EventItem;
-  initialTab?: 'hero' | 'rounds' | 'prizes' | 'organizers' | 'faqs';
+  initialTab?: 'hero' | 'rounds' | 'prizes' | 'faqs';
   onSave: (id: string, patch: Partial<EventItem>) => Promise<void>;
   onClose?: () => void;
   notify: (msg: string) => void;
@@ -50,7 +48,7 @@ export function LandingContentEditor({
   const overrides = getSiteOverrides(event.id);
   const merged = { ...event, ...overrides };
 
-  const [tab, setTab] = useState<'hero' | 'rounds' | 'prizes' | 'organizers' | 'faqs'>(initialTab);
+  const [tab, setTab] = useState<'hero' | 'rounds' | 'prizes' | 'faqs'>(initialTab);
   const [busy, setBusy] = useState(false);
 
   const [title, setTitle] = useState(
@@ -70,12 +68,6 @@ export function LandingContentEditor({
   const [prize, setPrize] = useState(merged.prize ?? '₹35,000');
   const [heroBadge, setHeroBadge] = useState(
     overrides.heroBadge ?? 'BIET Davangere • Presented By UniCS'
-  );
-
-  const [organizersList, setOrganizersList] = useState<OrganizerItem[]>(
-    merged.organizersList && merged.organizersList.length > 0
-      ? merged.organizersList.map((o) => ({ ...o }))
-      : DEFAULT_ORGANIZERS.map((o) => ({ ...o }))
   );
 
   const [prizesTracks, setPrizesTracks] = useState<PrizeTrackItem[]>(
@@ -107,10 +99,6 @@ export function LandingContentEditor({
       .map((f) => ({ q: f.q.trim(), a: f.a.trim() }))
       .filter((f) => f.q && f.a);
 
-    const cleanedOrganizers = organizersList
-      .map((o) => ({ name: o.name.trim(), email: o.email?.trim() || undefined }))
-      .filter((o) => o.name);
-
     const cleanedRounds: Round[] = roundsList
       .map((r, i) => ({
         id: r.id || `r-custom-${Date.now()}-${i}`,
@@ -136,7 +124,6 @@ export function LandingContentEditor({
       studentFee: Number(studentFee) || 0,
       outsiderFee: 0,
       prize: prize.trim(),
-      organizersList: cleanedOrganizers,
       prizesTracks: cleanedPrizes,
       faqs: cleanedFaqs,
       rounds: cleanedRounds,
@@ -164,7 +151,6 @@ export function LandingContentEditor({
               { id: 'hero', label: 'Hero & About' },
               { id: 'rounds', label: 'Rounds & Milestones' },
               { id: 'prizes', label: 'Prizes & Tracks' },
-              { id: 'organizers', label: 'Organizers' },
               { id: 'faqs', label: 'FAQs' },
             ] as const
           ).map((t) => (
@@ -504,54 +490,6 @@ export function LandingContentEditor({
             className="inline-flex items-center gap-1.5 rounded-full border border-[#2A2229] px-4 py-1.5 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0]"
           >
             <Plus className="h-3.5 w-3.5" /> Add Prize / Track
-          </button>
-        </div>
-      )}
-
-      {tab === 'organizers' && (
-        <div className="space-y-3">
-          {organizersList.map((org, idx) => (
-            <div key={idx} className="grid gap-2 rounded-xl border border-[#2A2229] bg-[#07070A] p-3 sm:grid-cols-12 sm:items-center">
-              <span className="font-mono text-xs font-bold text-[#F2D9A6] sm:col-span-1">
-                {String(idx + 1).padStart(2, '0')}
-              </span>
-              <input
-                value={org.name}
-                onChange={(e) =>
-                  setOrganizersList((prev) =>
-                    prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row))
-                  )
-                }
-                placeholder="Organizer name"
-                className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] sm:col-span-5"
-              />
-              <input
-                type="email"
-                value={org.email ?? ''}
-                onChange={(e) =>
-                  setOrganizersList((prev) =>
-                    prev.map((row, i) => (i === idx ? { ...row, email: e.target.value } : row))
-                  )
-                }
-                placeholder="Email (optional)"
-                className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 font-mono text-xs text-[#B89AA2] sm:col-span-5"
-              />
-              <button
-                type="button"
-                onClick={() => setOrganizersList((prev) => prev.filter((_, i) => i !== idx))}
-                className="justify-self-end text-[#C98B9B] hover:text-[#F4E9E4] sm:col-span-1"
-                aria-label={`Remove organizer ${idx + 1}`}
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={() => setOrganizersList((prev) => [...prev, { name: '', email: '' }])}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#2A2229] px-4 py-1.5 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0]"
-          >
-            <Plus className="h-3.5 w-3.5" /> Add Organizer
           </button>
         </div>
       )}
