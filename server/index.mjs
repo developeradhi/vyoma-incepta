@@ -2688,6 +2688,42 @@ const server = http.createServer(async (req, res) => {
       const { action, rejectionReason } = await readJson(req);
       const payment = (db.payments || []).find((pay) => pay.id === id);
       if (!payment) return send(res, 404, { error: 'Payment not found' });
+
+      if (action === 'revert') {
+        if (payment.status === 'pending') {
+          return send(res, 409, { error: 'Payment is already pending' });
+        }
+        payment.status = 'pending';
+        delete payment.reviewedAt;
+        delete payment.reviewedBy;
+        delete payment.rejectionReason;
+
+        const tkt = db.tickets.find((t) => t.id === payment.ticketId);
+        if (tkt && tkt.status !== 'cancelled') {
+          tkt.status = 'pending';
+          delete tkt.passEmailSentAt;
+          persistToSupabase('tickets', 'upsert', tkt);
+        }
+        saveDb(db);
+        persistToSupabase('payments', 'upsert', payment);
+        const ev = db.events.find((e) => e.id === payment.eventId);
+        forwardToGoogleSheets(ev, {
+          type: 'payment_review',
+          paymentId: payment.id,
+          code: tkt?.code || '',
+          eventTitle: payment.eventTitle,
+          teamName: payment.teamName,
+          userName: payment.userName,
+          userEmail: payment.userEmail,
+          amount: payment.amount,
+          utrNumber: payment.utrNumber,
+          status: payment.status,
+          reviewedBy: authUser.name,
+          reviewedAt: new Date().toISOString(),
+        });
+        return send(res, 200, { ok: true, payment });
+      }
+
       if (payment.status !== 'pending') {
         return send(res, 409, { error: `Payment has already been ${payment.status}` });
       }

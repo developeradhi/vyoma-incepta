@@ -59,6 +59,7 @@ export function AdminPage() {
     refreshBootstrap,
     approvePayment,
     rejectPayment,
+    revertPayment,
     addUser,
     removeUser,
     updateUserRole,
@@ -800,13 +801,30 @@ export function AdminPage() {
                             Reject
                           </button>
                         </>
-                      ) : isApproved ? (
-                        <div className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                          <CheckCircle className="h-4 w-4" /> Pass Confirmed
-                        </div>
                       ) : (
-                        <div className="inline-flex items-center gap-1 text-xs font-semibold text-red-700">
-                          <XCircle className="h-4 w-4" /> Rejected
+                        <div className="flex flex-col items-end gap-1.5">
+                          {isApproved ? (
+                            <div className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                              <CheckCircle className="h-4 w-4" /> Pass Confirmed
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1 text-xs font-semibold text-red-700">
+                              <XCircle className="h-4 w-4" /> Rejected
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isProcessing === p.id}
+                            onClick={async () => {
+                              setIsProcessing(p.id);
+                              await revertPayment(p.id);
+                              setIsProcessing(null);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 font-mono text-[10px] font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
+                          >
+                            <RefreshCw className="h-3 w-3" />
+                            {isProcessing === p.id ? 'Reverting...' : 'Revert to Pending'}
+                          </button>
                         </div>
                       )}
                     </div>

@@ -55,6 +55,7 @@ interface CampusContextValue {
   submitPayment: (ticketId: string, utrNumber: string) => Promise<Payment | null>;
   approvePayment: (paymentId: string) => Promise<boolean>;
   rejectPayment: (paymentId: string, reason?: string) => Promise<boolean>;
+  revertPayment: (paymentId: string) => Promise<boolean>;
   checkInTicket: (
     codeOrId: string,
     perks?: { kitCollected?: boolean; foodRedeemed?: boolean; day?: 1 | 2 | 3; presentMembers?: string[] }
@@ -566,6 +567,32 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       return true;
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Rejection failed');
+      return false;
+    }
+  };
+
+  const revertPayment = async (paymentId: string) => {
+    try {
+      const res = await api<{ ok: boolean; payment: Payment }>(`/api/payments/${paymentId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'revert' }),
+      });
+      setPayments((prev) => {
+        const next = prev.map((p) => (p.id === paymentId ? res.payment : p));
+        snapshotRef.current.payments = JSON.stringify(next);
+        return next;
+      });
+      setTickets((prev) => {
+        const next = prev.map((t) =>
+          t.id === res.payment.ticketId ? { ...t, status: 'pending' as const } : t
+        );
+        snapshotRef.current.tickets = JSON.stringify(next);
+        return next;
+      });
+      notify('Payment reverted to pending and pass locked.');
+      return true;
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Revert failed');
       return false;
     }
   };
@@ -1116,6 +1143,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         submitPayment,
         approvePayment,
         rejectPayment,
+        revertPayment,
         checkInTicket,
         toggleTicketPerk,
         assignTicketSeat,

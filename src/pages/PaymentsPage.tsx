@@ -23,6 +23,7 @@ export function PaymentsPage() {
     fetchPayments,
     approvePayment,
     rejectPayment,
+    revertPayment,
   } = useCampus();
 
   const authorized =
@@ -295,13 +296,26 @@ export function PaymentsPage() {
                     </button>
                   </div>
                 ) : (
-                  <div className="text-right font-mono text-[11px] text-[#B89AA2]">
+                  <div className="flex flex-col items-end gap-1.5 text-right font-mono text-[11px] text-[#B89AA2]">
                     {p.reviewedBy ? `Reviewed by ${p.reviewedBy}` : ''}
                     {p.rejectionReason && (
                       <div className="mt-0.5 text-rose-300 flex items-center justify-end gap-1">
                         <AlertCircle className="h-3 w-3" /> {p.rejectionReason}
                       </div>
                     )}
+                    <button
+                      type="button"
+                      disabled={processingId === p.id}
+                      onClick={async () => {
+                        setProcessingId(p.id);
+                        await revertPayment(p.id);
+                        setProcessingId(null);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 text-[10px] font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      {processingId === p.id ? 'Reverting...' : 'Revert to Pending'}
+                    </button>
                   </div>
                 )}
               </div>
