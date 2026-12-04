@@ -25,106 +25,192 @@ const SUPABASE_KEY =
   process.env.SUPABASE_KEY ||
   (process.env.NODE_ENV !== 'production' ? process.env.SUPABASE_ANON_KEY : undefined);
 
-export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_KEY);
+const SUPABASE_BACKUP_URL = process.env.SUPABASE_BACKUP_URL;
+const SUPABASE_BACKUP_KEY =
+  process.env.SUPABASE_BACKUP_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_BACKUP_KEY;
 
-export const supabase = isSupabaseConfigured
-  ? createClient(SUPABASE_URL, SUPABASE_KEY, {
-      auth: { persistSession: false },
-    })
-  : null;
+export const supabase =
+  SUPABASE_URL && SUPABASE_KEY
+    ? createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: false },
+      })
+    : null;
 
-if (isSupabaseConfigured) {
-  console.log('[supabase] Connected to Supabase project at', SUPABASE_URL);
-} else {
+export const backupSupabase =
+  SUPABASE_BACKUP_URL && SUPABASE_BACKUP_KEY
+    ? createClient(SUPABASE_BACKUP_URL, SUPABASE_BACKUP_KEY, {
+        auth: { persistSession: false },
+      })
+    : null;
+
+export const isSupabaseConfigured = Boolean(supabase || backupSupabase);
+
+const SUPABASE_TARGETS = [
+  supabase ? { name: 'primary', client: supabase } : null,
+  backupSupabase ? { name: 'backup', client: backupSupabase } : null,
+].filter(Boolean);
+
+if (supabase) {
+  console.log('[supabase] Connected to Primary Supabase at', SUPABASE_URL);
+}
+if (backupSupabase) {
+  console.log('[supabase] Connected to Backup Supabase at', SUPABASE_BACKUP_URL);
+}
+if (!isSupabaseConfigured) {
   console.log('[supabase] SUPABASE_URL not configured. Operating in high-speed local memory & JSON storage mode.');
 }
 
+async function fetchAllFromClient(client) {
+  const [uRes, eRes, tRes, pRes, sRes] = await Promise.all([
+    client.from('users').select('*'),
+    client.from('events').select('*'),
+    client.from('tickets').select('*'),
+    client.from('payments').select('*'),
+    client.from('submissions').select('*'),
+  ]);
+  const firstError = [uRes, eRes, tRes, pRes, sRes].find((r) => r.error)?.error;
+  return { uRes, eRes, tRes, pRes, sRes, firstError };
+}
+
+function applyDbSnapshot(localDb, { uRes, eRes, tRes, pRes, sRes }) {
+  if (!uRes.error && uRes.data?.length) {
+    const supaUsers = uRes.data.map(mapUserFromDb);
+    const supaIds = new Set(supaUsers.map((u) => u.id));
+    const preservedLocal = (localDb.users || []).filter((u) => !supaIds.has(u.id));
+    localDb.users = [...supaUsers, ...preservedLocal];
+  }
+  if (!eRes.error && eRes.data?.length) {
+    localDb.events = eRes.data.map(mapEventFromDb);
+  }
+  if (!tRes.error && tRes.data?.length) {
+    localDb.tickets = tRes.data.map(mapTicketFromDb);
+  }
+  if (!pRes.error && pRes.data?.length) {
+    localDb.payments = pRes.data.map(mapPaymentFromDb);
+  }
+  if (!sRes.error && sRes.data?.length) {
+    localDb.submissions = sRes.data.map(mapSubFromDb);
+  }
+}
+
+async function mirrorAllToClient(client, label, localDb) {
+  const tables = [
+    ['events', localDb.events || []],
+    ['users', localDb.users || []],
+    ['tickets', localDb.tickets || []],
+    ['payments', localDb.payments || []],
+    ['submissions', localDb.submissions || []],
+  ];
+  await Promise.allSettled(
+    tables.map(async ([table, rows]) => {
+      if (!rows.length) return;
+      const mapped = rows.map((r) => mapRecordToDb(table, r));
+      const { error } = await client.from(table).upsert(mapped);
+      if (error) {
+        console.warn(`[supabase:${label}] mirror ${table} error:`, error.message);
+      }
+    })
+  );
+}
+
 /**
- * Hydrates local memory from Supabase on startup if configured
+ * Hydrates local memory from Primary Supabase (with Backup failover & startup mirroring)
  */
 export async function syncFromSupabase(localDb) {
-  if (!supabase) return localDb;
+  if (!isSupabaseConfigured) return localDb;
   try {
-    const [uRes, eRes, tRes, pRes, sRes] = await Promise.all([
-      supabase.from('users').select('*'),
-      supabase.from('events').select('*'),
-      supabase.from('tickets').select('*'),
-      supabase.from('payments').select('*'),
-      supabase.from('submissions').select('*'),
-    ]);
+    let hydratedFrom = null;
 
-    if (!uRes.error && uRes.data?.length) {
-      const supaUsers = uRes.data.map(mapUserFromDb);
-      const supaIds = new Set(supaUsers.map((u) => u.id));
-      const preservedLocal = (localDb.users || []).filter((u) => !supaIds.has(u.id));
-      localDb.users = [...supaUsers, ...preservedLocal];
-    }
-    if (!eRes.error && eRes.data?.length) {
-      localDb.events = eRes.data.map(mapEventFromDb);
-    }
-    if (!tRes.error && tRes.data?.length) {
-      localDb.tickets = tRes.data.map(mapTicketFromDb);
-    }
-    if (!pRes.error && pRes.data?.length) {
-      localDb.payments = pRes.data.map(mapPaymentFromDb);
-    }
-    if (!sRes.error && sRes.data?.length) {
-      localDb.submissions = sRes.data.map(mapSubFromDb);
+    if (supabase) {
+      const primary = await fetchAllFromClient(supabase);
+      if (!primary.firstError) {
+        applyDbSnapshot(localDb, primary);
+        hydratedFrom = 'primary';
+
+        // Auto-seed initial events & users if Primary is brand new and empty
+        if (primary.eRes.data?.length === 0 && localDb.events?.length > 0) {
+          console.log('[supabase:primary] Events table is empty. Seeding initial event data...');
+          await mirrorAllToClient(supabase, 'primary', localDb);
+          console.log('[supabase:primary] Initial seed uploaded successfully.');
+        }
+      } else {
+        console.warn('[supabase:primary] Sync error, attempting backup failover:', primary.firstError.message);
+      }
     }
 
-    // Auto-seed initial events & users if Supabase tables are brand new and empty
-    if (!eRes.error && eRes.data?.length === 0 && localDb.events?.length > 0) {
-      console.log('[supabase] Supabase events table is empty. Seeding initial event data...');
-      const eventRows = localDb.events.map((e) => mapRecordToDb('events', e));
-      const userRows = (localDb.users || []).map((u) => mapRecordToDb('users', u));
-      await supabase.from('events').upsert(eventRows);
-      if (userRows.length) await supabase.from('users').upsert(userRows);
-      console.log('[supabase] Initial seed uploaded to Supabase successfully.');
+    if (!hydratedFrom && backupSupabase) {
+      const backup = await fetchAllFromClient(backupSupabase);
+      if (!backup.firstError) {
+        applyDbSnapshot(localDb, backup);
+        hydratedFrom = 'backup';
+        console.log('[supabase:backup] Failover hydration succeeded.');
+
+        if (backup.eRes.data?.length === 0 && localDb.events?.length > 0) {
+          await mirrorAllToClient(backupSupabase, 'backup', localDb);
+        }
+      } else {
+        console.warn('[supabase:backup] Backup sync error:', backup.firstError.message);
+      }
     }
 
-    console.log('[supabase] In-memory database successfully synchronized from Supabase.');
+    // Startup mirroring so Primary and Backup stay in sync
+    if (hydratedFrom === 'primary' && backupSupabase) {
+      void mirrorAllToClient(backupSupabase, 'backup', localDb);
+    } else if (hydratedFrom === 'backup' && supabase) {
+      void mirrorAllToClient(supabase, 'primary', localDb);
+    }
+
+    if (hydratedFrom) {
+      console.log(`[supabase] In-memory database synchronized from ${hydratedFrom}.`);
+    }
   } catch (err) {
     console.warn('[supabase] Sync error, falling back to local snapshot:', err.message);
   }
   return localDb;
 }
 
+async function writeRecordToClient(client, label, table, action, record, id) {
+  if (action === 'upsert' || action === 'insert') {
+    const dbRow = mapRecordToDb(table, record);
+    let { error } = await client.from(table).upsert(dbRow);
+    if (error && error.message && error.message.includes('schema cache') && table === 'submissions') {
+      const baseRow = {
+        id: record.id,
+        event_id: record.eventId,
+        round_id: record.roundId,
+        user_id: record.userId,
+        user_name: record.userName,
+        team_name: record.teamName,
+        content: record.content,
+        score: record.score ?? null,
+        qualified: Boolean(record.qualified),
+        submitted_at: record.submittedAt,
+      };
+      const fallbackRes = await client.from(table).upsert(baseRow);
+      if (!fallbackRes.error) error = null;
+    }
+    if (error) console.error(`[supabase:${label}] ${table} upsert error:`, error.message);
+  } else if (action === 'delete') {
+    const { error } = await client.from(table).delete().eq('id', id);
+    if (error) console.error(`[supabase:${label}] ${table} delete error:`, error.message);
+  }
+}
+
 /**
- * Async non-blocking write-through to Supabase for sub-millisecond API response
+ * Async non-blocking write-through to Primary & Backup Supabase via Promise.allSettled
  */
 export function persistToSupabase(table, action, record, id) {
-  if (!supabase) return;
-  // Non-blocking background worker
+  if (SUPABASE_TARGETS.length === 0) return;
   queueMicrotask(async () => {
     try {
-      if (action === 'upsert' || action === 'insert') {
-        const dbRow = mapRecordToDb(table, record);
-        let { error } = await supabase.from(table).upsert(dbRow);
-        if (error && error.message && error.message.includes('schema cache')) {
-          if (table === 'submissions') {
-            const baseRow = {
-              id: record.id,
-              event_id: record.eventId,
-              round_id: record.roundId,
-              user_id: record.userId,
-              user_name: record.userName,
-              team_name: record.teamName,
-              content: record.content,
-              score: record.score ?? null,
-              qualified: Boolean(record.qualified),
-              submitted_at: record.submittedAt,
-            };
-            const fallbackRes = await supabase.from(table).upsert(baseRow);
-            if (!fallbackRes.error) error = null;
-          }
-        }
-        if (error) console.error(`[supabase] ${table} upsert error:`, error.message);
-      } else if (action === 'delete') {
-        const { error } = await supabase.from(table).delete().eq('id', id);
-        if (error) console.error(`[supabase] ${table} delete error:`, error.message);
-      }
+      await Promise.allSettled(
+        SUPABASE_TARGETS.map(({ name, client }) =>
+          writeRecordToClient(client, name, table, action, record, id)
+        )
+      );
     } catch (err) {
-      console.error(`[supabase] background write failed:`, err);
+      console.error('[supabase] background write failed:', err);
     }
   });
 }
