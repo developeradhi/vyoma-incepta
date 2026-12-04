@@ -30,6 +30,9 @@ export function PaymentsPage() {
 
   const authorized =
     currentUser &&
+    ['treasurer', 'admin', 'superadmin'].includes(currentUser.role);
+  const canApprovePayments =
+    currentUser &&
     ['treasurer', 'superadmin'].includes(currentUser.role);
 
   const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
@@ -276,30 +279,34 @@ export function PaymentsPage() {
 
                 {isPending ? (
                   <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={processingId === p.id}
-                      onClick={async () => {
-                        setProcessingId(p.id);
-                        await approvePayment(p.id);
-                        setProcessingId(null);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#15803D] px-4 py-2 text-xs font-bold text-white hover:bg-[#166534] disabled:opacity-50"
-                    >
-                      <CheckCircle className="h-3.5 w-3.5" />{' '}
-                      {processingId === p.id ? 'Approving...' : 'Approve & Issue Pass'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={processingId === p.id}
-                      onClick={() => {
-                        setRejectId(p.id);
-                        setRejectReason('Invalid or unverified UPI note');
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/60 bg-rose-950/40 px-4 py-2 text-xs font-bold text-rose-200 hover:bg-rose-900/60 disabled:opacity-50"
-                    >
-                      <XCircle className="h-3.5 w-3.5" /> Reject
-                    </button>
+                    {canApprovePayments && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={processingId === p.id}
+                          onClick={async () => {
+                            setProcessingId(p.id);
+                            await approvePayment(p.id);
+                            setProcessingId(null);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#15803D] px-4 py-2 text-xs font-bold text-white hover:bg-[#166534] disabled:opacity-50"
+                        >
+                          <CheckCircle className="h-3.5 w-3.5" />{' '}
+                          {processingId === p.id ? 'Approving...' : 'Approve & Issue Pass'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={processingId === p.id}
+                          onClick={() => {
+                            setRejectId(p.id);
+                            setRejectReason('Invalid or unverified UPI note');
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/60 bg-rose-950/40 px-4 py-2 text-xs font-bold text-rose-200 hover:bg-rose-900/60 disabled:opacity-50"
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Reject
+                        </button>
+                      </>
+                    )}
                     {currentUser?.role === 'superadmin' && (
                       <button
                         type="button"

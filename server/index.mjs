@@ -1076,10 +1076,12 @@ const server = http.createServer(async (req, res) => {
 
   const isPaymentApprover =
     authUser && ['treasurer', 'superadmin'].includes(authUser.role);
+  const isPaymentViewer =
+    authUser && ['treasurer', 'admin', 'superadmin'].includes(authUser.role);
   const isOrganizerPlus =
     authUser && ['organizer', 'admin', 'superadmin'].includes(authUser.role);
   const isJudgePlus =
-    authUser && ['judge', 'organizer', 'admin', 'superadmin'].includes(authUser.role);
+    authUser && ['judge', 'admin', 'superadmin'].includes(authUser.role);
   const isStaffPlus =
     authUser && ['volunteer', 'supervisor', 'judge', 'organizer', 'admin', 'superadmin'].includes(authUser.role);
   const isAdminPlus =
@@ -1089,6 +1091,13 @@ const server = http.createServer(async (req, res) => {
   const clientIp = getClientIp(req);
 
   try {
+    if (
+      authUser?.role === 'admin' &&
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
+      !p.startsWith('/api/auth/')
+    ) {
+      return send(res, 403, { error: 'Admin role is view-only. Superadmin approval required to modify data.' });
+    }
     // --- Google OAuth ---
     if (req.method === 'GET' && p === '/api/auth/oauth/google') {
       const state = crypto.randomBytes(24).toString('hex');
@@ -1626,11 +1635,11 @@ const server = http.createServer(async (req, res) => {
       let scopedTickets = [];
       let scopedSubmissions = [];
       let scopedPayments = [];
-      if (isStaffPlus || isPaymentApprover) {
-        if (isPaymentApprover) backfillMissingPayments(db);
+      if (isStaffPlus || isPaymentViewer) {
+        if (isPaymentViewer) backfillMissingPayments(db);
         scopedTickets = db.tickets;
         scopedSubmissions = db.submissions;
-        scopedPayments = isPaymentApprover ? db.payments || [] : [];
+        scopedPayments = isPaymentViewer ? db.payments || [] : [];
       } else if (authUser) {
         scopedTickets = db.tickets.filter(
           (t) =>
@@ -2679,7 +2688,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && p === '/api/payments') {
-      if (!isPaymentApprover) return send(res, 403, { error: 'Payment Manager (Treasurer) or Superadmin access required' });
+      if (!isPaymentViewer) return send(res, 403, { error: 'Payment Manager (Treasurer), Admin, or Superadmin access required' });
       backfillMissingPayments(db);
       return send(res, 200, { payments: db.payments || [] });
     }

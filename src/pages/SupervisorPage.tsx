@@ -111,7 +111,7 @@ export function SupervisorPage() {
     }
   };
 
-  if (!currentUser || !['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'].includes(currentUser.role)) {
+  if (!currentUser || !['supervisor', 'admin', 'superadmin'].includes(currentUser.role)) {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center">
         <Shield className="mx-auto h-12 w-12 text-[#6B6861]" />

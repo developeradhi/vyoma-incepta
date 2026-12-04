@@ -59,7 +59,7 @@ export function QrScannerPage() {
 
   const isStaffPlus =
     currentUser &&
-    ['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'].includes(currentUser.role);
+    ['volunteer', 'admin', 'superadmin'].includes(currentUser.role);
   const isVolunteerOnly = currentUser?.role === 'volunteer';
 
   const [selectedEventId, setSelectedEventId] = useState<string>('all');

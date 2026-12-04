@@ -23,20 +23,20 @@ interface ConsoleLayoutProps {
 const CONSOLE_NAV: { to: string; label: string; icon: typeof LayoutDashboard; roles: UserRole[] }[] = [
   { to: '/admin', label: 'Admin', icon: LayoutDashboard, roles: ['admin', 'superadmin'] },
   { to: '/organizer', label: 'Organizer', icon: ClipboardList, roles: ['organizer', 'admin', 'superadmin'] },
-  { to: '/payments', label: 'Payments', icon: CreditCard, roles: ['treasurer', 'superadmin'] },
-  { to: '/judge', label: 'Jury', icon: Gavel, roles: ['judge', 'organizer', 'admin', 'superadmin'] },
-  { to: '/supervisor', label: 'Supervisor', icon: ShieldAlert, roles: ['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'] },
-  { to: '/scanner', label: 'Scanner', icon: QrCode, roles: ['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'] },
+  { to: '/payments', label: 'Payments', icon: CreditCard, roles: ['treasurer', 'admin', 'superadmin'] },
+  { to: '/judge', label: 'Jury', icon: Gavel, roles: ['judge', 'admin', 'superadmin'] },
+  { to: '/supervisor', label: 'Supervisor', icon: ShieldAlert, roles: ['supervisor', 'admin', 'superadmin'] },
+  { to: '/scanner', label: 'Scanner', icon: QrCode, roles: ['volunteer', 'admin', 'superadmin'] },
 ];
 
 const ROUTE_ROLES: Record<string, UserRole[]> = {
   '/admin': ['admin', 'superadmin'],
   '/organizer': ['organizer', 'admin', 'superadmin'],
-  '/payments': ['treasurer', 'superadmin'],
-  '/judge': ['judge', 'organizer', 'admin', 'superadmin'],
-  '/supervisor': ['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'],
-  '/volunteer': ['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'],
-  '/scanner': ['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'],
+  '/payments': ['treasurer', 'admin', 'superadmin'],
+  '/judge': ['judge', 'admin', 'superadmin'],
+  '/supervisor': ['supervisor', 'admin', 'superadmin'],
+  '/volunteer': ['volunteer', 'admin', 'superadmin'],
+  '/scanner': ['volunteer', 'admin', 'superadmin'],
 };
 
 export function ConsoleLayout({ children }: ConsoleLayoutProps) {
@@ -196,7 +196,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
                 {checkedIn} / {tickets.length}
               </div>
             </div>
-            {['treasurer', 'superadmin'].includes(currentUser.role) && pendingPayments > 0 && (
+            {['treasurer', 'admin', 'superadmin'].includes(currentUser.role) && pendingPayments > 0 && (
               <div className="rounded-xl border border-[#C98B9B]/50 bg-[#07070A] p-3">
                 <div className="font-mono text-[10px] uppercase text-[#C98B9B]">
                   Pending UPI
@@ -211,7 +211,10 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
 
         <div className="border-t border-[#2A2229] pt-3 font-mono text-[10px] text-[#B89AA2]">
           <div className="truncate font-semibold text-[#F4E9E4]">{currentUser.name}</div>
-          <div className="uppercase text-[#E8C4B0]">{currentUser.role}</div>
+          <div className="uppercase text-[#E8C4B0]">
+            {currentUser.role}
+            {currentUser.role === 'admin' ? ' • VIEW ONLY' : ''}
+          </div>
         </div>
       </aside>
 

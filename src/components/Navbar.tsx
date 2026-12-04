@@ -39,8 +39,10 @@ export function Navbar({
       roleLinks.push({ to: '/payments', label: 'Payments' });
     } else if (currentUser.role === 'judge') {
       roleLinks.push({ to: '/judge', label: 'Jury' });
-    } else if (currentUser.role === 'volunteer' || currentUser.role === 'supervisor') {
-      roleLinks.push({ to: '/supervisor', label: 'Volunteer' });
+    } else if (currentUser.role === 'supervisor') {
+      roleLinks.push({ to: '/supervisor', label: 'Supervisor' });
+    } else if (currentUser.role === 'volunteer') {
+      roleLinks.push({ to: '/scanner', label: 'Scanner' });
     } else {
       roleLinks.push({ to: '/tickets', label: 'My Pass' });
     }

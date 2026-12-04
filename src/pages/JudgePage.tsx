@@ -17,9 +17,9 @@ import { exportToCsv } from '../utils/exportCsv';
 export function JudgePage() {
   const { currentUser, events, tickets, submissions, gradeSubmission, gradeTeam } = useCampus();
 
-  // Access check: judge, organizer, admin, superadmin
+  // Access check: judge, admin (view-only), superadmin
   const isAuthorized =
-    currentUser && ['judge', 'organizer', 'admin', 'superadmin'].includes(currentUser.role);
+    currentUser && ['judge', 'admin', 'superadmin'].includes(currentUser.role);
 
   // Selected event filter
   const [selectedEventId, setSelectedEventId] = useState<string>(
