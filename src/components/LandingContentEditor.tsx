@@ -75,7 +75,6 @@ export function LandingContentEditor({
   const [heroBadge, setHeroBadge] = useState(
     overrides.heroBadge ?? 'BIET Davangere • Presented By UniCS'
   );
-  const [bannerImage, setBannerImage] = useState(overrides.bannerImage ?? '');
 
   const [organizersList, setOrganizersList] = useState<OrganizerItem[]>(
     merged.organizersList && merged.organizersList.length > 0
@@ -151,7 +150,6 @@ export function LandingContentEditor({
 
     saveSiteOverrides(event.id, {
       ...patch,
-      bannerImage: bannerImage.trim() || undefined,
       heroBadge: heroBadge.trim() || undefined,
     });
     await onSave(event.id, patch);
@@ -245,56 +243,6 @@ export function LandingContentEditor({
               placeholder="BIET Davangere • Presented By UniCS"
               className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4]"
             />
-          </div>
-          <div className="sm:col-span-2 space-y-2 rounded-xl border border-[#2A2229] bg-[#07070A] p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-[11px] font-semibold text-[#E8C4B0]">
-                Event Banner / Poster Image (URL or Upload)
-              </label>
-              <div className="flex items-center gap-2">
-                <label className="cursor-pointer rounded border border-[#E8C4B0]/50 px-2.5 py-1 text-[11px] font-semibold text-[#E8C4B0] hover:bg-[#E8C4B0]/15">
-                  Upload Image
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        if (typeof reader.result === 'string') {
-                          setBannerImage(reader.result);
-                        }
-                      };
-                      reader.readAsDataURL(file);
-                    }}
-                  />
-                </label>
-                {bannerImage && (
-                  <button
-                    type="button"
-                    onClick={() => setBannerImage('')}
-                    className="rounded border border-rose-500/40 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/15"
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-            </div>
-            <input
-              value={bannerImage}
-              onChange={(e) => setBannerImage(e.target.value)}
-              placeholder="Paste image URL (https://...) or click Upload Image"
-              className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4]"
-            />
-            {bannerImage && (
-              <img
-                src={bannerImage}
-                alt="Hero banner preview"
-                className="mt-2 max-h-40 w-full rounded-lg border border-[#2A2229] object-cover"
-              />
-            )}
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#E8C4B0]">Venue Name</label>

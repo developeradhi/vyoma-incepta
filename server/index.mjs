@@ -726,8 +726,14 @@ async function postToSheetsWebhook(sheetsHook, payload) {
   }
 }
 
+const DEFAULT_GOOGLE_SHEETS_WEBHOOK_URL =
+  'https://script.google.com/macros/s/AKfycbxkIrVbqhcpfkyz9j1ZSoD6sJGb5UBx30E7-8CQLfMVtAIPzLrwDz2kTx3rImCnsaU__g/exec';
+
 function forwardToGoogleSheets(ev, payload) {
-  const rawHook = ev?.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL;
+  const rawHook =
+    ev?.googleSheetsWebhook ||
+    process.env.GOOGLE_SHEETS_WEBHOOK_URL ||
+    DEFAULT_GOOGLE_SHEETS_WEBHOOK_URL;
   const sheetsHook =
     typeof rawHook === 'string' ? rawHook.trim().replace(/^["']|["']$/g, '').trim() : '';
   if (!isAllowedWebhookUrl(sheetsHook)) return;
@@ -740,7 +746,10 @@ function forwardToGoogleSheets(ev, payload) {
  * Push all users, registrations, and payments for an event to Google Sheets.
  */
 async function syncEventToGoogleSheets(ev, db) {
-  const rawHook = ev?.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL;
+  const rawHook =
+    ev?.googleSheetsWebhook ||
+    process.env.GOOGLE_SHEETS_WEBHOOK_URL ||
+    DEFAULT_GOOGLE_SHEETS_WEBHOOK_URL;
   const sheetsHook =
     typeof rawHook === 'string' ? rawHook.trim().replace(/^["']|["']$/g, '').trim() : '';
   if (!isAllowedWebhookUrl(sheetsHook)) {
@@ -2609,7 +2618,12 @@ const server = http.createServer(async (req, res) => {
   server.listen(PORT, () => {
     console.log(`INCEPTA API running on http://localhost:${PORT}`);
     const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
-    if (mainEv && (mainEv.googleSheetsWebhook || process.env.GOOGLE_SHEETS_WEBHOOK_URL)) {
+    if (
+      mainEv &&
+      (mainEv.googleSheetsWebhook ||
+        process.env.GOOGLE_SHEETS_WEBHOOK_URL ||
+        DEFAULT_GOOGLE_SHEETS_WEBHOOK_URL)
+    ) {
       const runStartupSheetsSync = (attempt = 1) => {
         syncEventToGoogleSheets(mainEv, db)
           .then((resSync) =>
