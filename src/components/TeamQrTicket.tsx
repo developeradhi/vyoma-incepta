@@ -1,6 +1,7 @@
 import { CheckCircle2, Lock, Mail, Users } from 'lucide-react';
 import type { EventItem, Ticket } from '../types';
 import { BietEmblem, UnicsLogo, VyomaLogo } from './BrandLogos';
+import { PendingPaymentQrBox } from './PendingPaymentQrBox';
 
 interface TeamQrTicketProps {
   ticket: Ticket;
@@ -8,7 +9,7 @@ interface TeamQrTicketProps {
   compact?: boolean;
 }
 
-export function TeamQrTicket({ ticket, compact = false }: TeamQrTicketProps) {
+export function TeamQrTicket({ ticket, event, compact = false }: TeamQrTicketProps) {
   const isConfirmed = ticket.status === 'confirmed';
 
   return (
@@ -96,6 +97,12 @@ export function TeamQrTicket({ ticket, compact = false }: TeamQrTicketProps) {
             )}
           </div>
         </div>
+
+        {!isConfirmed && ticket.status === 'pending' && (
+          <div className="mt-4">
+            <PendingPaymentQrBox ticket={ticket} event={event} compact={compact} />
+          </div>
+        )}
       </div>
     </div>
   );

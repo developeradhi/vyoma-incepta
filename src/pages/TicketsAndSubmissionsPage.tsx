@@ -5,6 +5,7 @@ import { useCampus } from '../store/CampusContext';
 import { CATEGORY_THEME } from '../data/seed';
 import { RoundTimer } from '../components/RoundTimer';
 import { TeamQrTicket } from '../components/TeamQrTicket';
+import { PendingPaymentQrBox } from '../components/PendingPaymentQrBox';
 import { CertificateModal } from '../components/CertificateModal';
 import type { EventItem, Ticket } from '../types';
 
@@ -109,19 +110,18 @@ function TicketStubCard({
             )}
           </>
         ) : (
-          <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 text-center">
-            <span className="font-mono text-xs font-bold text-amber-800 uppercase">
-              ⏳ Payment Approval Pending
-            </span>
-            <p className="mt-1 text-[11px] text-amber-700">
-              Official QR entry pass unlocks once admin approves the payment.
-            </p>
-            <Link
-              to={`/event/${ticket.eventId}`}
-              className="mt-2 inline-block rounded bg-[#141413] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#D94E28]"
-            >
-              View Payment Status →
-            </Link>
+          <div className="space-y-3">
+            <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 text-center">
+              <span className="font-mono text-xs font-bold text-amber-800 uppercase">
+                ⏳ Payment Approval Pending
+              </span>
+              <p className="mt-1 text-[11px] text-amber-700">
+                Your unique entry QR pass will be emailed once our Treasurer verifies your payment.
+              </p>
+            </div>
+            {ticket.status === 'pending' && (
+              <PendingPaymentQrBox ticket={ticket} event={event} compact />
+            )}
           </div>
         )}
         {children}
@@ -215,19 +215,18 @@ function LanyardPassCard({
               )}
             </>
           ) : (
-            <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 text-center">
-              <span className="font-mono text-xs font-bold text-amber-800 uppercase">
-                ⏳ Payment Approval Pending
-              </span>
-              <p className="mt-1 text-[11px] text-amber-700">
-                Official QR entry pass unlocks once admin approves the payment.
-              </p>
-              <Link
-                to={`/event/${ticket.eventId}`}
-                className="mt-2 inline-block rounded bg-[#141413] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#D94E28]"
-              >
-                View Payment Status →
-              </Link>
+            <div className="space-y-3">
+              <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 text-center">
+                <span className="font-mono text-xs font-bold text-amber-800 uppercase">
+                  ⏳ Payment Approval Pending
+                </span>
+                <p className="mt-1 text-[11px] text-amber-700">
+                  Your unique entry QR pass will be emailed once our Treasurer verifies your payment.
+                </p>
+              </div>
+              {ticket.status === 'pending' && (
+                <PendingPaymentQrBox ticket={ticket} event={event} compact />
+              )}
             </div>
           )}
           {children}
