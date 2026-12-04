@@ -1075,7 +1075,7 @@ const server = http.createServer(async (req, res) => {
   const authUser = session ? db.users.find((u) => u.id === session.id) : null;
 
   const isPaymentApprover =
-    authUser && ['treasurer', 'organizer', 'admin', 'superadmin'].includes(authUser.role);
+    authUser && ['treasurer', 'superadmin'].includes(authUser.role);
   const isOrganizerPlus =
     authUser && ['organizer', 'admin', 'superadmin'].includes(authUser.role);
   const isJudgePlus =
@@ -2679,7 +2679,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && p === '/api/payments') {
-      if (!isPaymentApprover) return send(res, 403, { error: 'Payment Approver, Organizer, or Admin access required' });
+      if (!isPaymentApprover) return send(res, 403, { error: 'Payment Manager (Treasurer) or Superadmin access required' });
       backfillMissingPayments(db);
       return send(res, 200, { payments: db.payments || [] });
     }
@@ -2693,7 +2693,7 @@ const server = http.createServer(async (req, res) => {
     };
 
     if (req.method === 'PATCH' && p.startsWith('/api/payments/')) {
-      if (!isPaymentApprover) return send(res, 403, { error: 'Payment Approver, Organizer, or Admin access required' });
+      if (!isPaymentApprover) return send(res, 403, { error: 'Payment Manager (Treasurer) or Superadmin access required' });
       const id = p.split('/').pop();
       const { action, rejectionReason, password } = await readJson(req);
       const payment = (db.payments || []).find((pay) => pay.id === id);
@@ -2971,7 +2971,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/send-passes$/)) {
       if (!isPaymentApprover) {
-        return send(res, 403, { error: 'Treasurer, Organizer, or Admin access required' });
+        return send(res, 403, { error: 'Payment Manager (Treasurer) or Superadmin access required' });
       }
       const { password } = await readJson(req);
       if (!password || !verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH)) {

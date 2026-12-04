@@ -23,7 +23,7 @@ interface ConsoleLayoutProps {
 const CONSOLE_NAV: { to: string; label: string; icon: typeof LayoutDashboard; roles: UserRole[] }[] = [
   { to: '/admin', label: 'Admin', icon: LayoutDashboard, roles: ['admin', 'superadmin'] },
   { to: '/organizer', label: 'Organizer', icon: ClipboardList, roles: ['organizer', 'admin', 'superadmin'] },
-  { to: '/payments', label: 'Payments', icon: CreditCard, roles: ['treasurer', 'organizer', 'admin', 'superadmin'] },
+  { to: '/payments', label: 'Payments', icon: CreditCard, roles: ['treasurer', 'superadmin'] },
   { to: '/judge', label: 'Jury', icon: Gavel, roles: ['judge', 'organizer', 'admin', 'superadmin'] },
   { to: '/supervisor', label: 'Supervisor', icon: ShieldAlert, roles: ['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'] },
   { to: '/scanner', label: 'Scanner', icon: QrCode, roles: ['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'] },
@@ -32,7 +32,7 @@ const CONSOLE_NAV: { to: string; label: string; icon: typeof LayoutDashboard; ro
 const ROUTE_ROLES: Record<string, UserRole[]> = {
   '/admin': ['admin', 'superadmin'],
   '/organizer': ['organizer', 'admin', 'superadmin'],
-  '/payments': ['treasurer', 'organizer', 'admin', 'superadmin'],
+  '/payments': ['treasurer', 'superadmin'],
   '/judge': ['judge', 'organizer', 'admin', 'superadmin'],
   '/supervisor': ['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'],
   '/volunteer': ['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'],
@@ -196,7 +196,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
                 {checkedIn} / {tickets.length}
               </div>
             </div>
-            {pendingPayments > 0 && (
+            {['treasurer', 'superadmin'].includes(currentUser.role) && pendingPayments > 0 && (
               <div className="rounded-xl border border-[#C98B9B]/50 bg-[#07070A] p-3">
                 <div className="font-mono text-[10px] uppercase text-[#C98B9B]">
                   Pending UPI

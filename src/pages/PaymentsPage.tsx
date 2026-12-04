@@ -30,7 +30,7 @@ export function PaymentsPage() {
 
   const authorized =
     currentUser &&
-    ['treasurer', 'organizer', 'admin', 'superadmin'].includes(currentUser.role);
+    ['treasurer', 'superadmin'].includes(currentUser.role);
 
   const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
   const [query, setQuery] = useState('');
@@ -91,7 +91,7 @@ export function PaymentsPage() {
             Payment Desk Access Required
           </h1>
           <p className="mt-1.5 text-sm text-[#B89AA2]">
-            Sign in with a Treasurer, Organizer, Admin, or Superadmin account to approve payments.
+            Sign in with a Payment Manager (Treasurer) or Superadmin account to approve payments.
           </p>
           <Link
             to="/login"
