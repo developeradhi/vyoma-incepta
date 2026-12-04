@@ -89,10 +89,16 @@ function applyDbSnapshot(localDb, { uRes, eRes, tRes, pRes, sRes }) {
     localDb.events = eRes.data.map(mapEventFromDb);
   }
   if (!tRes.error && Array.isArray(tRes.data)) {
-    localDb.tickets = tRes.data.map(mapTicketFromDb);
+    const supaTickets = tRes.data.map(mapTicketFromDb);
+    const supaTicketIds = new Set(supaTickets.map((t) => t.id));
+    const preservedTickets = (localDb.tickets || []).filter((t) => !supaTicketIds.has(t.id));
+    localDb.tickets = [...supaTickets, ...preservedTickets];
   }
   if (!pRes.error && Array.isArray(pRes.data)) {
-    localDb.payments = pRes.data.map(mapPaymentFromDb);
+    const supaPayments = pRes.data.map(mapPaymentFromDb);
+    const supaPayIds = new Set(supaPayments.map((p) => p.id));
+    const preservedPayments = (localDb.payments || []).filter((p) => !supaPayIds.has(p.id));
+    localDb.payments = [...supaPayments, ...preservedPayments];
   }
   if (!sRes.error && Array.isArray(sRes.data)) {
     localDb.submissions = sRes.data.map(mapSubFromDb);

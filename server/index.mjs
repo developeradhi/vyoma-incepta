@@ -713,6 +713,40 @@ function getEventFee(ev, visitorType) {
   return studentFee;
 }
 
+function backfillMissingPayments(db) {
+  if (!db || !Array.isArray(db.tickets)) return 0;
+  if (!Array.isArray(db.payments)) db.payments = [];
+  const existingTicketIds = new Set(db.payments.map((p) => p.ticketId));
+  let added = 0;
+  for (const t of db.tickets) {
+    if (!t || t.status === 'cancelled' || existingTicketIds.has(t.id)) continue;
+    const ev = (db.events || []).find((e) => e.id === t.eventId);
+    const fee = getEventFee(ev, t.visitorType);
+    if (fee <= 0) continue;
+    const pay = {
+      id: makeUniqueId('pay'),
+      ticketId: t.id,
+      eventId: t.eventId,
+      eventTitle: t.eventTitle || ev?.title || 'INCEPTA',
+      userId: t.userId,
+      userName: t.userName,
+      userEmail: t.userEmail,
+      teamName: t.teamName,
+      amount: fee,
+      utrNumber: `UPI Note: ${t.teamName} (${t.code})`,
+      status: t.status === 'confirmed' ? 'approved' : 'pending',
+      submittedAt: t.bookedAt ? `${t.bookedAt}T00:00:00.000Z` : new Date().toISOString(),
+      ...(t.status === 'confirmed' ? { reviewedBy: 'System Sync', reviewedAt: new Date().toISOString() } : {}),
+    };
+    db.payments.push(pay);
+    existingTicketIds.add(t.id);
+    persistToSupabase('payments', 'upsert', pay);
+    added++;
+  }
+  if (added > 0) saveDb(db);
+  return added;
+}
+
 function sanitizeEvent(ev, includeSecrets = false) {
   if (!ev || includeSecrets) return ev;
   const { googleSheetsWebhook: _, ...safe } = ev;
@@ -1593,6 +1627,7 @@ const server = http.createServer(async (req, res) => {
       let scopedSubmissions = [];
       let scopedPayments = [];
       if (isStaffPlus || isPaymentApprover) {
+        if (isPaymentApprover) backfillMissingPayments(db);
         scopedTickets = db.tickets;
         scopedSubmissions = db.submissions;
         scopedPayments = isPaymentApprover ? db.payments || [] : [];
@@ -2643,6 +2678,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && p === '/api/payments') {
       if (!isPaymentApprover) return send(res, 403, { error: 'Payment Approver, Organizer, or Admin access required' });
+      backfillMissingPayments(db);
       return send(res, 200, { payments: db.payments || [] });
     }
 
@@ -2924,6 +2960,7 @@ const server = http.createServer(async (req, res) => {
         }
         console.log('[seed] Restored default events to Supabase.');
       }
+      backfillMissingPayments(db);
       saveDb(db);
     } catch (e) {
       console.warn('[supabase] Initial sync failed, continuing with local store:', e.message);
