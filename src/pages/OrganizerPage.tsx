@@ -725,41 +725,6 @@ export function OrganizerPage() {
                     <input type="number" min={0} value={editForm.outsiderFee} onChange={(e) => setEditForm({ ...editForm, outsiderFee: Number(e.target.value) })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
                   </div>
                 </div>
-
-                <div className="sm:col-span-3 border-t border-[#E4E0D8] pt-3">
-                  <span className="text-[11px] font-semibold text-[#6B6861] block mb-2">Event Perks &amp; Provisions</span>
-                  <div className="flex flex-wrap items-center gap-6 text-xs">
-                    <label className="flex items-center gap-2 cursor-pointer font-medium text-[#141413]">
-                      <input
-                        type="checkbox"
-                        checked={editForm.providesKit}
-                        onChange={(e) => setEditForm({ ...editForm, providesKit: e.target.checked })}
-                        className="rounded border-[#E4E0D8]"
-                      />
-                      <span>Provides Welcome Kit</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 cursor-pointer font-medium text-[#141413]">
-                      <input
-                        type="checkbox"
-                        checked={editForm.providesMeal}
-                        onChange={(e) => setEditForm({ ...editForm, providesMeal: e.target.checked })}
-                        className="rounded border-[#E4E0D8]"
-                      />
-                      <span>Provides Meal / Food Token</span>
-                    </label>
-
-                    {editForm.providesMeal && (
-                      <input
-                        type="text"
-                        placeholder="Meal Details (e.g. Lunch &amp; Midnight Coffee)"
-                        value={editForm.mealType}
-                        onChange={(e) => setEditForm({ ...editForm, mealType: e.target.value })}
-                        className="border border-[#E4E0D8] px-3 py-1.5 text-xs w-64 rounded bg-white"
-                      />
-                    )}
-                  </div>
-                </div>
                 </fieldset>
 
                 <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#2A2229]">

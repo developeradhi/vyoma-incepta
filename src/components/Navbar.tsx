@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, Sparkles, Ticket, LogIn, UserPlus } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
-import { BietEmblem, BinaryBloomsLogo, UnicsLogo, VyomaLogo } from './BrandLogos';
+import { BietEmblem, UnicsLogo, VyomaLogo } from './BrandLogos';
 
 interface NavbarProps {
   effectsEnabled?: boolean;
@@ -67,19 +67,16 @@ export function Navbar({
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-[#2A2229] bg-[#07070A]/98 md:bg-[#07070A]/95 md:backdrop-blur-md">
-        {/* Top Row: Full-width 4-Logo Bar (1st: BIET, 2nd: UniCS, 3rd: Binary Blooms, 4th: Vyoma) */}
+        {/* Top Row: Full-width 3-Logo Bar (Left: BIET, Middle: UniCS, Right: Vyoma) */}
         <div className="border-b border-[#2A2229]/70 bg-[#07070A]">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
-            <Link to="/" className="flex items-center group" aria-label="BIET Davangere">
+          <div className="mx-auto grid max-w-7xl grid-cols-3 items-center px-4 py-2 sm:px-6 lg:px-8">
+            <Link to="/" className="justify-self-start flex items-center group" aria-label="BIET Davangere">
               <BietEmblem className="h-9 sm:h-11 w-auto shrink-0 transition-transform group-hover:scale-105" />
             </Link>
-            <Link to="/" className="flex items-center group" aria-label="UniCS Forum">
+            <Link to="/" className="justify-self-center flex items-center group" aria-label="UniCS Forum">
               <UnicsLogo className="h-9 sm:h-11 w-auto shrink-0 transition-transform group-hover:scale-105" />
             </Link>
-            <Link to="/" className="flex items-center group" aria-label="Binary Blooms">
-              <BinaryBloomsLogo className="h-9 sm:h-11 w-auto shrink-0 transition-transform group-hover:scale-105" />
-            </Link>
-            <Link to="/" className="flex items-center group" aria-label="Team Vyoma">
+            <Link to="/" className="justify-self-end flex items-center group" aria-label="Team Vyoma">
               <VyomaLogo className="h-10 sm:h-12 w-auto shrink-0 transition-transform group-hover:scale-105" />
             </Link>
           </div>

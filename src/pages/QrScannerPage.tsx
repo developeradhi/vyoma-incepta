@@ -15,8 +15,6 @@ import {
   VolumeX,
   FlipHorizontal,
   Clock,
-  Gift,
-  Utensils,
 } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
 import type { EventItem, Ticket } from '../types';
@@ -56,7 +54,6 @@ export function QrScannerPage() {
     tickets,
     checkInTicket,
     verifyTicketCode,
-    toggleTicketPerk,
     refreshBootstrap,
   } = useCampus();
 
@@ -66,9 +63,16 @@ export function QrScannerPage() {
   const isVolunteerOnly = currentUser?.role === 'volunteer';
 
   const [selectedEventId, setSelectedEventId] = useState<string>('all');
-  const [checkInDay, setCheckInDay] = useState<1 | 2 | 3>(() =>
+  const activeStartIso =
+    (selectedEventId !== 'all'
+      ? events.find((e) => e.id === selectedEventId)?.startIso
+      : events[0]?.startIso) || events[0]?.startIso;
+  const currentFestDay = getFestDayForNow(activeStartIso);
+  const [selectedCheckInDay, setCheckInDay] = useState<1 | 2 | 3>(() =>
     getFestDayForNow(events[0]?.startIso)
   );
+  const checkInDay: 1 | 2 | 3 =
+    selectedCheckInDay < currentFestDay ? currentFestDay : selectedCheckInDay;
   const [manualCode, setManualCode] = useState('');
   const [cameraActive, setCameraActive] = useState(true);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
@@ -389,20 +393,29 @@ export function QrScannerPage() {
             </div>
           ) : (
             <div className="flex rounded-lg border border-[#2A2229] bg-[#101015] p-1 font-mono text-xs">
-              {([1, 2, 3] as const).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setCheckInDay(d)}
-                  className={`rounded-md px-2.5 py-1 font-bold transition-colors ${
-                    checkInDay === d
-                      ? 'bg-[#E8C4B0] text-[#07070A]'
-                      : 'text-[#B89AA2] hover:text-[#F4E9E4]'
-                  }`}
-                >
-                  Day {d}
-                </button>
-              ))}
+              {([1, 2, 3] as const).map((d) => {
+                const dayEnded = d < currentFestDay;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    disabled={dayEnded}
+                    onClick={() => {
+                      if (!dayEnded) setCheckInDay(d);
+                    }}
+                    title={dayEnded ? `Day ${d} has ended and is blocked for scanning` : `Scan for Day ${d}`}
+                    className={`rounded-md px-2.5 py-1 font-bold transition-colors ${
+                      dayEnded
+                        ? 'text-[#6B6861] line-through opacity-45 cursor-not-allowed'
+                        : checkInDay === d
+                        ? 'bg-[#E8C4B0] text-[#07070A]'
+                        : 'text-[#B89AA2] hover:text-[#F4E9E4]'
+                    }`}
+                  >
+                    Day {d}{dayEnded ? ' (Ended)' : ''}
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -714,49 +727,6 @@ export function QrScannerPage() {
                     </button>
                   )}
                 </div>
-
-                {/* Kit & Meal Perks Checklist (Hidden for scanner-only volunteers) */}
-                {!isVolunteerOnly && (matchedEvent?.providesKit || matchedEvent?.providesMeal) && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#E4E0D8]">
-                    {matchedEvent?.providesKit && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!scannedTicket) return;
-                          await toggleTicketPerk(scannedTicket.id, 'kit');
-                          setScannedTicket((prev) => (prev ? { ...prev, kitCollected: !prev.kitCollected } : null));
-                        }}
-                        className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border text-xs font-semibold transition-colors duration-150 ease-out active:scale-[0.98] ${
-                          scannedTicket.kitCollected
-                            ? 'bg-indigo-50 border-indigo-300 text-indigo-700 font-bold'
-                            : 'bg-white border-[#E4E0D8] text-[#6B6861] hover:border-[#141413]'
-                        }`}
-                      >
-                        <Gift className="h-3.5 w-3.5" />
-                        {scannedTicket.kitCollected ? '✓ Kit Given' : 'Give Welcome Kit'}
-                      </button>
-                    )}
-
-                    {matchedEvent?.providesMeal && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!scannedTicket) return;
-                          await toggleTicketPerk(scannedTicket.id, 'food');
-                          setScannedTicket((prev) => (prev ? { ...prev, foodRedeemed: !prev.foodRedeemed } : null));
-                        }}
-                        className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border text-xs font-semibold transition-colors duration-150 ease-out active:scale-[0.98] ${
-                          scannedTicket.foodRedeemed
-                            ? 'bg-rose-50 border-rose-300 text-rose-700 font-bold'
-                            : 'bg-white border-[#E4E0D8] text-[#6B6861] hover:border-[#141413]'
-                        }`}
-                      >
-                        <Utensils className="h-3.5 w-3.5" />
-                        {scannedTicket.foodRedeemed ? '✓ Meal Claimed' : `Meal Coupon${matchedEvent.mealType ? ` (${matchedEvent.mealType})` : ''}`}
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
             ) : verificationError ? (
               <div className="my-auto py-8 text-center space-y-3">

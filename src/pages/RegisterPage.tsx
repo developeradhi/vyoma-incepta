@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, ChevronLeft, ChevronRight, Lock, QrCode, ShieldCheck, Users } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Lock, QrCode, ShieldCheck, Users } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useCampus } from '../store/CampusContext';
 import { BietEmblem, UnicsLogo, VyomaLogo } from '../components/BrandLogos';
@@ -476,6 +476,19 @@ export function RegisterPage() {
           </span>
         </div>
 
+        {fee > 0 && (
+          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-500/40 bg-amber-950/25 px-4 py-3 text-xs text-amber-200">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            <div className="leading-relaxed">
+              <strong className="font-semibold text-amber-100">
+                Heads up before registering:
+              </strong>{' '}
+              On Step 4, after paying <span className="font-mono font-bold text-[#F2D9A6]">₹{fee}</span> via UPI, remember to{' '}
+              <strong className="text-amber-100">copy the 12-digit UTR / UPI Reference Number</strong> from your payment receipt (GPay / PhonePe / Paytm) so you can paste it to complete registration.
+            </div>
+          </div>
+        )}
+
         {!currentUser && (
           <div className="mt-4 space-y-3 rounded-2xl border border-[#F2D9A6]/40 bg-[#07070A] p-4 text-xs text-[#F4E9E4]">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -737,6 +750,12 @@ export function RegisterPage() {
                 </div>
               ) : (
                 <>
+                  <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-200">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                    <span>
+                      <strong>Copy your UTR number</strong> from your UPI app right after paying ₹{fee}, then paste it below before submitting.
+                    </span>
+                  </div>
                   <div className="flex flex-col items-center gap-4 sm:flex-row">
                     <div className="qr-light-box shrink-0 rounded-xl border-2 border-[#E8C4B0] bg-white p-2">
                       {upiQr ? (

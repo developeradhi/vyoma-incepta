@@ -12,8 +12,6 @@ import {
   Clock,
   CreditCard,
   AlertTriangle,
-  Gift,
-  Utensils,
 } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
 import { ConfettiBurst } from '../components/ConfettiBurst';
@@ -23,7 +21,6 @@ import { TeamQrTicket } from '../components/TeamQrTicket';
 import { FlipClockUnit } from '../components/FlipClockUnit';
 import { UpiPaymentModal } from '../components/UpiPaymentModal';
 import { CATEGORY_THEME } from '../data/seed';
-import { getSiteOverrides } from '../utils/siteContent';
 
 function useEventCountdown(targetIso: string) {
   const [now, setNow] = useState(() => Date.now());
@@ -180,16 +177,6 @@ export function EventDetailPage() {
           </div>
         </div>
 
-        {getSiteOverrides(event.id).bannerImage && (
-          <div className="mt-4 overflow-hidden rounded-xl border border-[#2A2229] bg-[#07070A]">
-            <img
-              src={getSiteOverrides(event.id).bannerImage}
-              alt={`${event.title} banner`}
-              className="h-44 w-full object-cover sm:h-64 lg:h-72"
-            />
-          </div>
-        )}
-
         <div className="mt-4 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="font-serif text-4xl font-bold tracking-[-0.02em] text-[#F4E9E4] sm:text-5xl">
@@ -262,22 +249,6 @@ export function EventDetailPage() {
             </div>
           </div>
         </div>
-
-        {(event.providesKit || event.providesMeal) && (
-          <div className="mt-4 flex flex-wrap items-center gap-2 pt-3 border-t border-[#E4E0D8]">
-            {event.providesKit && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 font-mono text-[11px] font-semibold text-indigo-800">
-                <Gift className="h-3.5 w-3.5 text-indigo-600" /> Official Welcome Kit Included
-              </span>
-            )}
-            {event.providesMeal && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-3 py-1 font-mono text-[11px] font-semibold text-rose-800">
-                <Utensils className="h-3.5 w-3.5 text-rose-600" />
-                {event.mealType ? `Meals Included: ${event.mealType}` : 'Event Meals Included'}
-              </span>
-            )}
-          </div>
-        )}
         </div>
       </header>
 

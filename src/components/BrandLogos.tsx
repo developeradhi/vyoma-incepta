@@ -48,15 +48,3 @@ export const UnicsLogo: React.FC<BrandLogoProps> = ({ className = 'h-9 w-auto' }
     />
   </picture>
 );
-
-export const BinaryBloomsLogo: React.FC<BrandLogoProps> = ({ className = 'h-9 w-auto' }) => (
-  <img
-    src="/brand/binary-blooms-logo.jpg"
-    alt="Binary Blooms"
-    width={44}
-    height={44}
-    className={`vyoma-logo-blend select-none object-contain rounded-full ${className}`}
-    decoding="async"
-    fetchPriority="high"
-  />
-);

@@ -69,7 +69,6 @@ export type SiteOverrides = Partial<
     | 'faqs'
   >
 > & {
-  bannerImage?: string;
   heroBadge?: string;
 };
 

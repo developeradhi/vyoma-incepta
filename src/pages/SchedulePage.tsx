@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, Clock, MapPin, Trophy, Gift, Utensils, ArrowRight } from 'lucide-react';
+import { Calendar, Clock, MapPin, Trophy, ArrowRight } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
 
 interface LiveScheduleEntry {
@@ -196,18 +196,6 @@ export function SchedulePage() {
                       <MapPin className="w-3.5 h-3.5 text-[#E8C4B0]" />
                       <span>{item.venue}</span>
                     </span>
-
-                    {item.providesKit && (
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#F2D9A6] bg-[#F2D9A6]/10 border border-[#F2D9A6]/25 px-2 py-0.5 rounded">
-                        <Gift className="w-3 h-3 text-[#F2D9A6]" /> Welcome Kit
-                      </span>
-                    )}
-
-                    {item.providesMeal && (
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-rose-300 bg-rose-500/10 border border-rose-500/25 px-2 py-0.5 rounded">
-                        <Utensils className="w-3 h-3 text-rose-300" /> {item.mealType || 'Meal Token'}
-                      </span>
-                    )}
                   </div>
 
                   <Link

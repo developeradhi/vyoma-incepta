@@ -8,8 +8,6 @@ import {
   AlertTriangle,
   QrCode,
   Search,
-  Gift,
-  Utensils,
   Layers,
   Send,
 } from 'lucide-react';
@@ -17,7 +15,7 @@ import { useCampus } from '../store/CampusContext';
 import { Link } from 'react-router-dom';
 
 export function SupervisorPage() {
-  const { currentUser, events, tickets, toggleTicketPerk, assignTicketSeat, notify } = useCampus();
+  const { currentUser, events, tickets, assignTicketSeat, notify } = useCampus();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'seated' | 'unseated'>('all');
@@ -306,36 +304,6 @@ export function SupervisorPage() {
                     >
                       <Layers className="h-3.5 w-3.5" />
                       {t.seatNumber ? `Seat: ${t.seatNumber}` : '+ Assign Seat'}
-                    </button>
-                  )}
-
-                  {/* Kit Toggle (Only if event provides it) */}
-                  {assignedEvent?.providesKit && (
-                    <button
-                      onClick={() => toggleTicketPerk(t.id, 'kit')}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                        t.kitCollected
-                          ? 'bg-indigo-500/15 border-indigo-400/40 text-indigo-300'
-                          : 'bg-[#07070A] border-[#2A2229] text-[#B89AA2] hover:border-[#E8C4B0]/50 hover:text-[#F4E9E4]'
-                      }`}
-                    >
-                      <Gift className="h-3.5 w-3.5" />
-                      {t.kitCollected ? 'Kit Done' : 'Kit Pending'}
-                    </button>
-                  )}
-
-                  {/* Food Coupon Toggle (Only if event provides it) */}
-                  {assignedEvent?.providesMeal && (
-                    <button
-                      onClick={() => toggleTicketPerk(t.id, 'food')}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                        t.foodRedeemed
-                          ? 'bg-rose-500/15 border-rose-400/40 text-rose-300'
-                          : 'bg-[#07070A] border-[#2A2229] text-[#B89AA2] hover:border-[#E8C4B0]/50 hover:text-[#F4E9E4]'
-                      }`}
-                    >
-                      <Utensils className="h-3.5 w-3.5" />
-                      {t.foodRedeemed ? 'Meal Claimed' : 'Meal Coupon'}
                     </button>
                   )}
                 </div>

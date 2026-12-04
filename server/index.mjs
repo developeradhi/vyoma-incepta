@@ -182,9 +182,9 @@ function createSeedDb() {
         status: 'live',
         accentColor: '#D94E28',
         leaderboardPublished: false,
-        providesKit: true,
-        providesMeal: true,
-        mealType: 'Refreshments & Event Kit',
+        providesKit: false,
+        providesMeal: false,
+        mealType: '',
         certificateEnabled: true,
         rounds: [
           {
@@ -728,6 +728,27 @@ async function postToSheetsWebhook(sheetsHook, payload) {
 
 const DEFAULT_GOOGLE_SHEETS_WEBHOOK_URL =
   'https://script.google.com/macros/s/AKfycbxkIrVbqhcpfkyz9j1ZSoD6sJGb5UBx30E7-8CQLfMVtAIPzLrwDz2kTx3rImCnsaU__g/exec';
+
+function toIstDayNumber(isoOrDate) {
+  const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(d.getTime())) return 0;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+  const [y, m, day] = parts.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, day) / 86_400_000);
+}
+
+function getEventFestDayNow(startIso) {
+  if (!startIso) return 1;
+  const diff = toIstDayNumber(new Date()) - toIstDayNumber(startIso);
+  if (diff <= 0) return 1;
+  if (diff === 1) return 2;
+  return 3;
+}
 
 function forwardToGoogleSheets(ev, payload) {
   const rawHook =
@@ -2008,6 +2029,16 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      const ev = db.events.find((e) => e.id === ticket.eventId);
+      const currentFestDay = getEventFestDayNow(ev?.startIso);
+      if (checkDay < currentFestDay) {
+        return send(res, 400, {
+          error: `Day ${checkDay} has ended and is blocked for scanning. Please scan for Day ${currentFestDay}.`,
+          dayEnded: true,
+          ticket,
+        });
+      }
+
       if (ticket[dayKey]) {
         return send(res, 409, {
           error: `ALREADY CHECKED IN FOR DAY ${checkDay} at ${new Date(ticket[dayAtKey]).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} by ${ticket[dayByKey] || 'Staff'}!`,
@@ -2040,7 +2071,6 @@ const server = http.createServer(async (req, res) => {
       saveDb(db);
       persistToSupabase('tickets', 'upsert', ticket);
 
-      const ev = db.events.find((e) => e.id === ticket.eventId);
       forwardToGoogleSheets(ev, {
         type: 'attendance',
         day: checkDay,

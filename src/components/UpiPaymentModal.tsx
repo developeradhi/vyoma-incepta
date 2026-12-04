@@ -125,6 +125,13 @@ export function UpiPaymentModal({ ticket, event, amount, onClose, onSuccess }: U
                 ₹{amount}
               </div>
 
+              <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-left text-[11px] text-amber-900">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <span>
+                  <strong>Remember to copy your 12-digit UTR / UPI Ref ID</strong> from your payment app after paying, then paste it below.
+                </span>
+              </div>
+
               {/* QR Code Image */}
               <div className="qr-light-box mt-3 relative rounded-lg border-2 border-[#141413] p-2 bg-white shadow-sm">
                 {qrUrl ? (
