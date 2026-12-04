@@ -888,7 +888,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         method: 'PUT',
         body: JSON.stringify(ev),
       });
-      setEvents((prev) => prev.map((e) => (e.id === id ? event : e)));
+      setEvents((prev) => {
+        const next = prev.map((e) => (e.id === id ? event : e));
+        snapshotRef.current.events = JSON.stringify(next);
+        return next;
+      });
       notify('Event details updated!');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Update failed');

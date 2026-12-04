@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { useCampus } from '../store/CampusContext';
 import { BietEmblem, UnicsLogo, VyomaLogo } from '../components/BrandLogos';
 import { TeamQrTicket } from '../components/TeamQrTicket';
+import { getSiteOverrides } from '../utils/siteContent';
 import type { Ticket } from '../types';
 
 const DRAFT_KEY = 'incepta_reg_draft_v2';
@@ -105,10 +106,11 @@ export function RegisterPage() {
   const [createdTicket, setCreatedTicket] = useState<Ticket | null>(null);
   const [leaderPassword, setLeaderPassword] = useState('');
 
-  const selectedEvent = useMemo(
-    () => events.find((e) => e.id === draft.eventId) ?? defaultEvent,
-    [events, draft.eventId, defaultEvent]
-  );
+  const selectedEvent = useMemo(() => {
+    const raw = events.find((e) => e.id === draft.eventId) ?? defaultEvent;
+    if (!raw) return undefined;
+    return { ...getSiteOverrides(raw.id), ...raw };
+  }, [events, draft.eventId, defaultEvent]);
 
   const selectedTitle =
     selectedEvent?.title && !/hack\s*biet/i.test(selectedEvent.title)
