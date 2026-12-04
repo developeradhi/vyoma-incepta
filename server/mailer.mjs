@@ -364,19 +364,19 @@ function getTicketRecipients(ticket) {
 }
 
 /**
- * 1. Send 6-digit OTP email for manual email verification.
+ * 1. Send 6-digit OTP email for password reset.
  */
 export async function sendOtpEmail(email, otp) {
   const safeOtp = escapeHtml(otp);
   const html = wrapOfficialLayout({
-    preheader: `Welcome to INCEPTA — your verification code is ${otp}`,
-    eyebrow: 'WELCOME TO INCEPTA • VYOMA & UniCS',
-    title: 'Welcome to INCEPTA — Confirm your email',
+    preheader: `INCEPTA password reset code: ${otp} (expires in 10 minutes)`,
+    eyebrow: 'PASSWORD RESET • VYOMA & UniCS',
+    title: 'Reset your INCEPTA password',
     subtitle:
-      'We are excited to have you join BIET Davangere’s flagship technical event. Enter this one-time code to complete your signup.',
+      'Use the one-time verification code below on the Reset Password screen to set a new password.',
     bodyHtml: `
       <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#374151;">
-        Welcome aboard! Use the 6-digit verification code below to verify your email and get started with your INCEPTA registration.
+        We received a request to reset the password for your INCEPTA account. Enter this 6-digit OTP to continue:
       </p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;">
         <tr>
@@ -385,13 +385,13 @@ export async function sendOtpEmail(email, otp) {
           </td>
         </tr>
       </table>
-      <p style="margin:0;font-size:13px;color:#57534E;">This code expires in <strong>10 minutes</strong>. If you did not request it, you can safely ignore this message.</p>
+      <p style="margin:0;font-size:13px;color:#57534E;">This code expires in <strong>10 minutes</strong>. If you did not request a password reset, you can safely ignore this message.</p>
     `,
   });
   return sendMail({
     to: email,
-    subject: `Welcome to INCEPTA — ${otp} is your verification code`,
-    text: `Welcome to INCEPTA!\n\nYour verification code is: ${otp}\nThis code expires in 10 minutes.\n\n— Organized by VYOMA & UniCS Forum, BIET Davangere`,
+    subject: `INCEPTA Password Reset — ${otp} is your OTP`,
+    text: `INCEPTA Password Reset\n\nYour 6-digit OTP is: ${otp}\nThis code expires in 10 minutes. If you did not request a password reset, please ignore this email.\n\n— Organized by VYOMA & UniCS Forum, BIET Davangere`,
     html,
     attachments: getLogoAttachments(),
   });
@@ -529,11 +529,14 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
           { title: 'Frontend Website Building', type: 'Google AI Studio', durationMinutes: 60 },
         ];
 
+  let roundCounter = 0;
   const roadmapRowsHtml = rounds
     .map((rnd, idx) => {
       const bg = idx % 2 === 0 ? 'background-color:#FAF9F6;' : '';
       const borderTop = idx > 0 ? 'border-top:1px solid #ECE8E1;' : '';
-      const label = /session/i.test(rnd.title || '') ? 'Session' : `Round ${idx + 1}`;
+      const isSession = /session/i.test(rnd.title || '');
+      if (!isSession) roundCounter += 1;
+      const label = isSession ? 'Session' : `Round ${roundCounter}`;
       const dur = rnd.durationMinutes ? ` (${rnd.durationMinutes} mins)` : '';
       return `<tr style="${bg}">
         <td style="padding:9px 12px;font-weight:700;color:#9A3412;width:24%;${borderTop}">${escapeHtml(label)}</td>
