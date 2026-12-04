@@ -85,6 +85,7 @@ export function RegisterPage() {
   const [upiQr, setUpiQr] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [checkingStep, setCheckingStep] = useState(false);
   const [createdTicket, setCreatedTicket] = useState<Ticket | null>(null);
   const [leaderPassword, setLeaderPassword] = useState('');
   const [postRegPassword, setPostRegPassword] = useState('');
@@ -227,8 +228,54 @@ export function RegisterPage() {
     return Object.keys(nextErr).length === 0;
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
+    clearLastError();
     if (!validateStep(step)) return;
+
+    if ((step === 0 || step === 1) && selectedEvent) {
+      setCheckingStep(true);
+      try {
+        const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token');
+        const res = await fetch('/api/registrations/check', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            eventId: selectedEvent.id,
+            leaderEmail: draft.leaderEmail.trim(),
+            memberEmails: step === 1 ? draft.members.map((m) => m.email.trim()) : [],
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = data.error || 'Cannot proceed with these details.';
+          if (data.field === 'leaderEmail') {
+            setErrors((prev) => ({ ...prev, leaderEmail: msg }));
+          } else if (data.field === 'memberEmail' && data.email) {
+            const idx = draft.members.findIndex(
+              (m) => m.email.trim().toLowerCase() === String(data.email).toLowerCase()
+            );
+            if (idx >= 0) {
+              setErrors((prev) => ({ ...prev, [`m_email_${idx}`]: msg }));
+            } else {
+              setErrors((prev) => ({ ...prev, members: msg }));
+            }
+          } else {
+            setErrors((prev) => ({ ...prev, members: msg }));
+          }
+          setCheckingStep(false);
+          return;
+        }
+      } catch {
+        // Allow proceeding if offline check cannot reach server; final submit still validates
+      } finally {
+        setCheckingStep(false);
+      }
+    }
+
     if (step === 0) {
       setDraft((prev) => {
         const nextMembers = [...prev.members];
@@ -756,10 +803,11 @@ export function RegisterPage() {
             {step < 3 ? (
               <button
                 type="button"
+                disabled={checkingStep}
                 onClick={handleNext}
-                className="inline-flex items-center gap-1 rounded-full bg-[#E8C4B0] px-6 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
+                className="inline-flex items-center gap-1 rounded-full bg-[#E8C4B0] px-6 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6] disabled:opacity-60"
               >
-                Continue <ChevronRight className="h-4 w-4" />
+                {checkingStep ? 'Checking...' : 'Continue'} <ChevronRight className="h-4 w-4" />
               </button>
             ) : (
               <button

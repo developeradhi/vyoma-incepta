@@ -1707,6 +1707,63 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
+    // PRE-CHECK REGISTRATION EMAILS (BEFORE PAYMENT STEP)
+    if (req.method === 'POST' && p === '/api/registrations/check') {
+      const { eventId, leaderEmail, memberEmails } = await readJson(req);
+      const cleanLeaderEmail = String(leaderEmail || '').trim().toLowerCase();
+      const cleanMembers = Array.isArray(memberEmails)
+        ? memberEmails.map((em) => String(em || '').trim().toLowerCase()).filter(Boolean)
+        : [];
+
+      if (cleanLeaderEmail && !authUser && db.users.some((u) => u.email.toLowerCase() === cleanLeaderEmail)) {
+        return send(res, 409, {
+          step: 0,
+          field: 'leaderEmail',
+          error: 'An account with this email already exists. Please sign in first.',
+        });
+      }
+
+      if (new Set(cleanMembers).size !== cleanMembers.length) {
+        return send(res, 400, {
+          step: 1,
+          field: 'members',
+          error: 'Each team member must have a unique email address.',
+        });
+      }
+
+      const incomingEmails = new Set([cleanLeaderEmail, ...cleanMembers].filter(Boolean));
+      for (const existing of db.tickets) {
+        if (existing.eventId !== eventId || existing.status === 'cancelled') continue;
+        if (
+          (authUser && existing.userId === authUser.id) ||
+          (cleanLeaderEmail && existing.userEmail && existing.userEmail.toLowerCase() === cleanLeaderEmail)
+        ) {
+          return send(res, 409, {
+            step: 0,
+            field: 'leaderEmail',
+            error: 'This leader email is already registered for this event.',
+          });
+        }
+        const existingEmails = [
+          existing.userEmail ? existing.userEmail.toLowerCase() : '',
+          ...(Array.isArray(existing.memberEmails)
+            ? existing.memberEmails.map((em) => String(em || '').trim().toLowerCase())
+            : []),
+        ].filter(Boolean);
+        const dupEmail = existingEmails.find((em) => incomingEmails.has(em));
+        if (dupEmail) {
+          return send(res, 409, {
+            step: 1,
+            field: 'memberEmail',
+            email: dupEmail,
+            error: `${dupEmail} is already registered in team "${existing.teamName}" for this event.`,
+          });
+        }
+      }
+
+      return send(res, 200, { ok: true });
+    }
+
     // TICKETS
     if (req.method === 'POST' && p === '/api/tickets') {
       const { eventId, teamName, members, visitorType, guestName, guestEmail, leaderPhone, memberEmails, code: requestedCode } = await readJson(req);
