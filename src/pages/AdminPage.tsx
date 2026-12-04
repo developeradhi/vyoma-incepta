@@ -80,6 +80,14 @@ export function AdminPage() {
   const [mailAuthSuccess, setMailAuthSuccess] = useState('');
   const [mailSending, setMailSending] = useState(false);
 
+  // Hard Reset Database modal (Superadmin only)
+  const [hardResetOpen, setHardResetOpen] = useState(false);
+  const [hardResetPassword, setHardResetPassword] = useState('');
+  const [hardResetIncludeStaff, setHardResetIncludeStaff] = useState(false);
+  const [hardResetBusy, setHardResetBusy] = useState(false);
+  const [hardResetError, setHardResetError] = useState('');
+  const [hardResetSuccess, setHardResetSuccess] = useState('');
+
   const isAdminPlus =
     currentUser && ['admin', 'superadmin'].includes(currentUser.role);
 
@@ -458,6 +466,23 @@ export function AdminPage() {
           >
             Open Organizer Desk →
           </Link>
+          {currentUser?.role === 'superadmin' && (
+            <button
+              type="button"
+              onClick={() => {
+                setHardResetOpen(true);
+                setHardResetPassword('');
+                setHardResetIncludeStaff(false);
+                setHardResetError('');
+                setHardResetSuccess('');
+              }}
+              className="inline-flex items-center gap-1.5 rounded border border-red-500/40 bg-red-950/30 px-3 py-2 text-xs font-semibold text-red-300 hover:border-red-400 hover:bg-red-900/40 hover:text-red-200 transition-colors"
+              title="Wipe all runtime data from Primary & Backup Supabase and local DB"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Hard Reset DB
+            </button>
+          )}
           <button
             type="button"
             onClick={lockAdmin}
@@ -1094,6 +1119,110 @@ export function AdminPage() {
                 className="rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold uppercase text-[#07070A] hover:bg-[#F2D9A6] disabled:opacity-50"
               >
                 {mailSending ? 'Sending...' : 'Verify & Send'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {/* Hard Reset Database Confirmation Modal (Superadmin + Admin Lock Password) */}
+      {hardResetOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!hardResetPassword || hardResetBusy) return;
+              setHardResetBusy(true);
+              setHardResetError('');
+              setHardResetSuccess('');
+              try {
+                const token =
+                  sessionStorage.getItem('biet_auth_token') ||
+                  localStorage.getItem('biet_auth_token') ||
+                  '';
+                const resp = await fetch('/api/admin/hard-reset', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                  },
+                  body: JSON.stringify({
+                    password: hardResetPassword,
+                    includeStaff: hardResetIncludeStaff,
+                  }),
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) {
+                  setHardResetError(data.error || 'Hard reset failed.');
+                } else {
+                  const c = data.cleared || {};
+                  const supaCount = (data.supabase?.results || []).filter((r: { ok: boolean }) => r.ok).length;
+                  setHardResetSuccess(
+                    `Reset complete! Cleared ${c.tickets ?? 0} tickets, ${c.payments ?? 0} payments, ${c.submissions ?? 0} submissions, ${c.users ?? 0} users across local DB & ${supaCount} Supabase target(s). Events & Superadmin preserved.`
+                  );
+                  setHardResetPassword('');
+                  await Promise.all([refreshBootstrap(), fetchUsers(), fetchPayments()]);
+                }
+              } catch (err) {
+                setHardResetError(err instanceof Error ? err.message : 'Network error during hard reset.');
+              } finally {
+                setHardResetBusy(false);
+              }
+            }}
+            className="w-full max-w-md rounded-2xl border border-red-500/40 bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl space-y-4"
+          >
+            <div className="flex items-center gap-2 text-red-400">
+              <Trash2 className="h-5 w-5" />
+              <h3 className="font-serif text-xl font-bold">Hard Reset Database</h3>
+            </div>
+            <p className="text-xs text-[#B89AA2] leading-relaxed">
+              This will permanently wipe all <strong className="text-[#F4E9E4]">tickets, payments, submissions, and participant accounts</strong> from the local database AND both <strong className="text-[#F4E9E4]">Primary & Backup Supabase</strong>. Event configuration and your Superadmin account are preserved. Google Sheets must be cleared manually.
+            </p>
+            <label className="flex items-center gap-2.5 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2.5 text-xs text-[#F4E9E4] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={hardResetIncludeStaff}
+                onChange={(e) => setHardResetIncludeStaff(e.target.checked)}
+                className="h-4 w-4 accent-red-500"
+              />
+              <span>Also delete non-superadmin staff accounts (organizers, treasurers, volunteers, admins)</span>
+            </label>
+            <input
+              type="password"
+              autoFocus
+              value={hardResetPassword}
+              onChange={(e) => setHardResetPassword(e.target.value)}
+              placeholder="Enter your admin lock password"
+              className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-red-400"
+            />
+            {hardResetError && (
+              <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                {hardResetError}
+              </div>
+            )}
+            {hardResetSuccess && (
+              <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+                {hardResetSuccess}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setHardResetOpen(false);
+                  setHardResetPassword('');
+                  setHardResetError('');
+                  setHardResetSuccess('');
+                }}
+                className="rounded-lg border border-[#2A2229] px-4 py-2 text-xs font-semibold text-[#B89AA2] hover:text-[#F4E9E4]"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                disabled={hardResetBusy || !hardResetPassword}
+                className="rounded-lg bg-red-600 px-4 py-2 text-xs font-bold uppercase text-white hover:bg-red-500 disabled:opacity-50"
+              >
+                {hardResetBusy ? 'Resetting...' : 'Wipe All DBs'}
               </button>
             </div>
           </form>

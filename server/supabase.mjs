@@ -220,6 +220,53 @@ export function persistToSupabase(table, action, record, id) {
   });
 }
 
+/**
+ * Clear all demo/runtime rows (payments, submissions, tickets, and participant/student users,
+ * or all non-superadmin users when includeStaff=true) across BOTH Primary and Backup Supabase.
+ * Events and superadmin accounts are always preserved.
+ */
+export async function clearDemoDataInSupabase({ includeStaff = false } = {}) {
+  if (SUPABASE_TARGETS.length === 0) {
+    return { configured: false, results: [] };
+  }
+
+  const results = await Promise.allSettled(
+    SUPABASE_TARGETS.map(async ({ name, client }) => {
+      const errors = [];
+      // Delete in FK-safe order: payments -> submissions -> tickets -> users
+      for (const table of ['payments', 'submissions', 'tickets']) {
+        const { error } = await client.from(table).delete().neq('id', '');
+        if (error) {
+          errors.push(`${table}: ${error.message}`);
+        }
+      }
+
+      const usersQuery = includeStaff
+        ? client.from('users').delete().neq('role', 'superadmin')
+        : client.from('users').delete().in('role', ['participant', 'student']);
+      const { error: usersError } = await usersQuery;
+      if (usersError) {
+        errors.push(`users: ${usersError.message}`);
+      }
+
+      if (errors.length > 0) {
+        console.error(`[supabase:${name}] hard reset errors:`, errors);
+        throw new Error(errors.join('; '));
+      }
+      return { name, ok: true };
+    })
+  );
+
+  return {
+    configured: true,
+    results: results.map((r, idx) => ({
+      name: SUPABASE_TARGETS[idx]?.name || `target-${idx}`,
+      ok: r.status === 'fulfilled',
+      error: r.status === 'rejected' ? r.reason?.message || String(r.reason) : null,
+    })),
+  };
+}
+
 function mapRecordToDb(table, r) {
   if (table === 'users') {
     return {

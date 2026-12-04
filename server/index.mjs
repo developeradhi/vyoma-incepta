@@ -4,7 +4,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { isSupabaseConfigured, syncFromSupabase, persistToSupabase } from './supabase.mjs';
+import {
+  isSupabaseConfigured,
+  syncFromSupabase,
+  persistToSupabase,
+  clearDemoDataInSupabase,
+} from './supabase.mjs';
 import {
   isMailerConfigured,
   sendOtpEmail,
@@ -1744,13 +1749,30 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // PRE-CHECK REGISTRATION EMAILS (BEFORE PAYMENT STEP)
+    // PRE-CHECK REGISTRATION EMAILS & UTR (BEFORE CREATING ACCOUNT/TICKET)
     if (req.method === 'POST' && p === '/api/registrations/check') {
-      const { eventId, leaderEmail, memberEmails } = await readJson(req);
+      const { eventId, leaderEmail, memberEmails, utrNumber } = await readJson(req);
       const cleanLeaderEmail = String(leaderEmail || '').trim().toLowerCase();
       const cleanMembers = Array.isArray(memberEmails)
         ? memberEmails.map((em) => String(em || '').trim().toLowerCase()).filter(Boolean)
         : [];
+      const cleanUtr = String(utrNumber || '').trim();
+
+      if (cleanUtr) {
+        const dupUtr = (db.payments || []).find(
+          (pay) =>
+            pay.utrNumber &&
+            pay.utrNumber.toLowerCase() === cleanUtr.toLowerCase() &&
+            (pay.status === 'pending' || pay.status === 'approved')
+        );
+        if (dupUtr) {
+          return send(res, 409, {
+            step: 3,
+            field: 'utrNumber',
+            error: 'This UTR / Transaction ID has already been submitted by another team.',
+          });
+        }
+      }
 
       if (cleanLeaderEmail && !authUser && db.users.some((u) => u.email.toLowerCase() === cleanLeaderEmail)) {
         return send(res, 409, {
@@ -2382,10 +2404,55 @@ const server = http.createServer(async (req, res) => {
       return send(res, 400, { error: 'Invalid action. Must be approve or reject' });
     }
 
-    // BULK PASS & E-CERTIFICATE MAILING (Organizer / Admin / Treasurer)
+    // BULK PASS & E-CERTIFICATE MAILING + SUPERADMIN HARD RESET
     const BULK_MAIL_PASSWORD_HASH =
       process.env.BULK_MAIL_PASSWORD_HASH ||
       'cf80beb390f031c361d861821ccd80ee:73575bc9aa26287c6cd8f94fd69bb5f3d9a06f2ee6dc89fa929112a87564eb8a05156e7ad2d9f66e21e0aa125f2359c812bf8f2d7bb5766f08d766770e7cbc23';
+
+    if (req.method === 'POST' && p === '/api/admin/hard-reset') {
+      if (authUser?.role !== 'superadmin') {
+        return send(res, 403, { error: 'Superadmin access required for hard database reset' });
+      }
+      const { password, includeStaff = false } = await readJson(req);
+      if (!password || !authUser.passwordHash || !verifyPassword(String(password), authUser.passwordHash)) {
+        return send(res, 403, { error: 'Invalid admin lock password. Hard reset blocked.' });
+      }
+
+      const wipeStaff = Boolean(includeStaff);
+      const prevPayments = db.payments.length;
+      const prevSubmissions = db.submissions.length;
+      const prevTickets = db.tickets.length;
+      const prevUsers = db.users.length;
+
+      db.payments = [];
+      db.submissions = [];
+      db.tickets = [];
+      db.users = wipeStaff
+        ? db.users.filter((u) => u.role === 'superadmin')
+        : db.users.filter((u) => u.role !== 'participant' && u.role !== 'student');
+
+      const cleared = {
+        payments: prevPayments,
+        submissions: prevSubmissions,
+        tickets: prevTickets,
+        users: prevUsers - db.users.length,
+      };
+
+      saveDb(db);
+      const supa = await clearDemoDataInSupabase({ includeStaff: wipeStaff });
+      const failedTargets = (supa.results || []).filter((r) => !r.ok);
+      if (failedTargets.length > 0) {
+        return send(res, 500, {
+          error: `Local DB cleared, but Supabase reset failed on: ${failedTargets
+            .map((t) => `${t.name} (${t.error})`)
+            .join(', ')}`,
+          cleared,
+          supabase: supa,
+        });
+      }
+
+      return send(res, 200, { ok: true, cleared, supabase: supa });
+    }
 
     if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/send-passes$/)) {
       if (!isPaymentApprover) {

@@ -184,7 +184,7 @@ export function EventDetailPage() {
             <h1 className="font-serif text-4xl font-bold tracking-[-0.02em] text-[#F4E9E4] sm:text-5xl">
               {event.title}
             </h1>
-            <p className="mt-2 max-w-2xl text-base text-[#B89AA2]">{event.tagline}</p>
+            <p className="mt-2 max-w-2xl whitespace-pre-line text-base text-[#B89AA2]">{event.tagline}</p>
           </div>
 
           <div className="inline-flex shrink-0 flex-col gap-1.5 self-start rounded-sm border-2 border-[#141413] bg-white px-3.5 py-2.5 shadow-xs lg:self-end">

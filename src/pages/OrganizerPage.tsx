@@ -1,9 +1,53 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Play, Pause, Square, Trash2, Save, CheckCircle, XCircle, Copy, Check, UserCheck, UserPlus, QrCode, Download, Gavel, Trophy, ExternalLink, Sliders, RefreshCw, Pencil } from 'lucide-react';
-import { CAMPUS_VENUES, CATEGORY_THEME } from '../data/seed';
+import { CATEGORY_THEME } from '../data/seed';
 import { useCampus } from '../store/CampusContext';
 import type { EventCategory } from '../types';
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function splitIsoToDateAndTime(iso?: string): { datePart: string; timePart: string } {
+  if (!iso) return { datePart: '2026-12-08', timePart: '14:00' };
+  const m = iso.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+  if (m) return { datePart: m[1], timePart: m[2] };
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { datePart: '2026-12-08', timePart: '14:00' };
+  const datePart = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+  const timePart = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+  return { datePart, timePart };
+}
+
+function format12Hour(timePart: string): string {
+  const [hh, mm] = (timePart || '14:00').split(':').map(Number);
+  const h24 = Number.isFinite(hh) ? hh : 14;
+  const min = Number.isFinite(mm) ? mm : 0;
+  const ampm = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, '0')}:${String(min).padStart(2, '0')} ${ampm}`;
+}
+
+function formatDisplayDateTime(datePart: string, timePart: string) {
+  const [, mStr, dStr] = (datePart || '2026-12-08').split('-');
+  const monthIdx = Math.max(0, Math.min(11, Number(mStr) - 1));
+  const t12 = format12Hour(timePart);
+  return {
+    date: `${dStr || '08'} ${MONTHS_SHORT[monthIdx]}, ${t12}`,
+    time: `${t12} onwards`,
+    startIso: `${datePart || '2026-12-08'}T${timePart || '14:00'}:00+05:30`,
+  };
+}
+
+function formatDeadlineDisplay(datePart: string, timePart: string): string {
+  const [, mStr, dStr] = (datePart || '2026-12-07').split('-');
+  const monthIdx = Math.max(0, Math.min(11, Number(mStr) - 1));
+  return `${dStr || '07'} ${MONTHS_SHORT[monthIdx]}, ${format12Hour(timePart)}`;
+}
 
 const ALL_CATEGORIES: EventCategory[] = [
   'Hackathon',
@@ -89,13 +133,14 @@ export function OrganizerPage() {
   const [time, setTime] = useState('10:00 AM');
   const [deadline, setDeadline] = useState('14 Dec, 6:00 PM');
   const [startIso, setStartIso] = useState('2026-12-15T10:00:00+05:30');
-  const [venueId, setVenueId] = useState(CAMPUS_VENUES[0].id);
+  const [venueName, setVenueName] = useState('SSM Culture Hall, BIET Davangere');
   const [teamMin, setTeamMin] = useState(1);
   const [teamMax, setTeamMax] = useState(4);
-  const [capacity, setCapacity] = useState(120);
   const [studentFee, setStudentFee] = useState(0);
   const [outsiderFee, setOutsiderFee] = useState(150);
   const [prize, setPrize] = useState('₹25,000 Pool');
+  const [savingEvent, setSavingEvent] = useState(false);
+  const [eventSaved, setEventSaved] = useState(false);
 
   // Edit active event fields
   const active = events.find((e) => e.id === selectedId) ?? events[0];
@@ -108,10 +153,11 @@ export function OrganizerPage() {
     time: '',
     deadline: '',
     startIso: '',
-    venueId: CAMPUS_VENUES[0].id,
+    venueId: 'v-custom',
+    venueName: '',
     teamMin: 1,
     teamMax: 4,
-    capacity: 100,
+    capacity: 0,
     studentFee: 0,
     outsiderFee: 150,
     prize: '',
@@ -119,6 +165,8 @@ export function OrganizerPage() {
     providesMeal: false,
     mealType: '',
   });
+  const [deadlineDatePart, setDeadlineDatePart] = useState('2026-12-07');
+  const [deadlineTimePart, setDeadlineTimePart] = useState('18:00');
 
   useEffect(() => {
     if (!active) return;
@@ -131,7 +179,8 @@ export function OrganizerPage() {
       time: active.time,
       deadline: active.deadline,
       startIso: active.startIso,
-      venueId: active.venueId,
+      venueId: active.venueId || 'v-custom',
+      venueName: active.venueName || '',
       teamMin: active.teamMin,
       teamMax: active.teamMax,
       capacity: active.capacity,
@@ -142,6 +191,7 @@ export function OrganizerPage() {
       providesMeal: Boolean(active.providesMeal),
       mealType: active.mealType ?? '',
     });
+    setEventSaved(false);
   }, [active?.id]);
 
   // Add Round
@@ -257,7 +307,6 @@ export function OrganizerPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const venue = CAMPUS_VENUES.find((v) => v.id === venueId) ?? CAMPUS_VENUES[0];
     const created = await createEvent({
       title,
       tagline,
@@ -268,11 +317,11 @@ export function OrganizerPage() {
       deadline,
       startIso,
       prize,
-      venueId: venue.id,
-      venueName: venue.name,
+      venueId: 'v-custom',
+      venueName: venueName.trim() || 'BIET Campus',
       teamMin,
       teamMax,
-      capacity,
+      capacity: 0,
       studentFee,
       outsiderFee,
       status: 'open',
@@ -301,14 +350,20 @@ export function OrganizerPage() {
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!active) return;
-    const venue =
-      CAMPUS_VENUES.find((v) => v.id === editForm.venueId) ?? CAMPUS_VENUES[0];
-    await updateEvent(active.id, {
-      ...editForm,
-      venueName: venue.name,
-      accentColor: CATEGORY_THEME[editForm.category]?.color ?? '#D94E28',
-    });
+    if (!active || savingEvent) return;
+    setSavingEvent(true);
+    setEventSaved(false);
+    try {
+      await updateEvent(active.id, {
+        ...editForm,
+        venueName: editForm.venueName.trim() || active.venueName || 'BIET Campus',
+        accentColor: CATEGORY_THEME[editForm.category]?.color ?? '#D94E28',
+      });
+      setEventSaved(true);
+      setTimeout(() => setEventSaved(false), 2600);
+    } finally {
+      setSavingEvent(false);
+    }
   };
 
   return (
@@ -345,7 +400,7 @@ export function OrganizerPage() {
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Short Tagline</label>
-            <input required value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="e.g. Flagship Campus Tech Event" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <textarea required rows={2} value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="e.g. Flagship Campus Tech Event (Enter for new line)" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm resize-y" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Category</label>
@@ -358,26 +413,50 @@ export function OrganizerPage() {
             <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Full event description & rules..." className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="text-[11px] font-semibold text-[#6B6861]">Display Date</label>
-            <input value={date} onChange={(e) => setDate(e.target.value)} placeholder="e.g. 15 Dec, 10:00 AM" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <label className="text-[11px] font-semibold text-[#6B6861]">Event Date (Calendar)</label>
+            <input
+              type="date"
+              style={{ colorScheme: 'dark' }}
+              value={splitIsoToDateAndTime(startIso).datePart}
+              onChange={(e) => {
+                const { timePart } = splitIsoToDateAndTime(startIso);
+                const formatted = formatDisplayDateTime(e.target.value, timePart);
+                setDate(formatted.date);
+                setTime(formatted.time);
+                setStartIso(formatted.startIso);
+              }}
+              className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm"
+            />
           </div>
           <div>
-            <label className="text-[11px] font-semibold text-[#6B6861]">Start Time</label>
-            <input value={time} onChange={(e) => setTime(e.target.value)} placeholder="e.g. 10:00 AM" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <label className="text-[11px] font-semibold text-[#6B6861]">Start Time (Clock)</label>
+            <input
+              type="time"
+              style={{ colorScheme: 'dark' }}
+              value={splitIsoToDateAndTime(startIso).timePart}
+              onChange={(e) => {
+                const { datePart } = splitIsoToDateAndTime(startIso);
+                const formatted = formatDisplayDateTime(datePart, e.target.value);
+                setDate(formatted.date);
+                setTime(formatted.time);
+                setStartIso(formatted.startIso);
+              }}
+              className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm"
+            />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Registration Deadline</label>
             <input value={deadline} onChange={(e) => setDeadline(e.target.value)} placeholder="e.g. 14 Dec, 6:00 PM" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="text-[11px] font-semibold text-[#6B6861]">Countdown Start (ISO 8601)</label>
-            <input value={startIso} onChange={(e) => setStartIso(e.target.value)} placeholder="2026-12-15T10:00:00+05:30" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 font-mono text-xs" />
-          </div>
-          <div>
-            <label className="text-[11px] font-semibold text-[#6B6861]">Campus Venue</label>
-            <select value={venueId} onChange={(e) => setVenueId(e.target.value)} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm">
-              {CAMPUS_VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-            </select>
+            <label className="text-[11px] font-semibold text-[#6B6861]">Venue Name (Manual)</label>
+            <input
+              required
+              value={venueName}
+              onChange={(e) => setVenueName(e.target.value)}
+              placeholder="e.g. SSM Culture Hall, BIET Davangere"
+              className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm"
+            />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Prize Pool</label>
@@ -390,10 +469,6 @@ export function OrganizerPage() {
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Max Team Size</label>
             <input type="number" min={1} value={teamMax} onChange={(e) => setTeamMax(Number(e.target.value))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label className="text-[11px] font-semibold text-[#6B6861]">Max Capacity (Seats)</label>
-            <input type="number" min={1} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">BIET Student Fee (₹)</label>
@@ -475,7 +550,7 @@ export function OrganizerPage() {
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-[#6B6861]">Tagline</label>
-                  <input required value={editForm.tagline} onChange={(e) => setEditForm({ ...editForm, tagline: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                  <textarea required rows={2} value={editForm.tagline} onChange={(e) => setEditForm({ ...editForm, tagline: e.target.value })} placeholder="Press Enter for a new line" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm resize-y" />
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-[#6B6861]">Category</label>
@@ -488,47 +563,92 @@ export function OrganizerPage() {
                   <textarea rows={3} value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-[#6B6861]">Date</label>
-                  <input value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                  <label className="text-[11px] font-semibold text-[#B89AA2]">Event Start Date (Calendar)</label>
+                  <input
+                    type="date"
+                    style={{ colorScheme: 'dark' }}
+                    value={splitIsoToDateAndTime(editForm.startIso).datePart}
+                    onChange={(e) => {
+                      const { timePart } = splitIsoToDateAndTime(editForm.startIso);
+                      const formatted = formatDisplayDateTime(e.target.value, timePart);
+                      setEditForm({ ...editForm, ...formatted });
+                    }}
+                    className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                  />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-[#6B6861]">Time</label>
-                  <input value={editForm.time} onChange={(e) => setEditForm({ ...editForm, time: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                  <label className="text-[11px] font-semibold text-[#B89AA2]">Start Time (Clock)</label>
+                  <input
+                    type="time"
+                    style={{ colorScheme: 'dark' }}
+                    value={splitIsoToDateAndTime(editForm.startIso).timePart}
+                    onChange={(e) => {
+                      const { datePart } = splitIsoToDateAndTime(editForm.startIso);
+                      const formatted = formatDisplayDateTime(datePart, e.target.value);
+                      setEditForm({ ...editForm, ...formatted });
+                    }}
+                    className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                  />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-[#6B6861]">Registration Deadline</label>
-                  <input value={editForm.deadline} onChange={(e) => setEditForm({ ...editForm, deadline: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-[#6B6861]">Countdown Start (ISO)</label>
-                  <input value={editForm.startIso} onChange={(e) => setEditForm({ ...editForm, startIso: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 font-mono text-xs" />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-[#6B6861]">Venue</label>
-                  <select value={editForm.venueId} onChange={(e) => setEditForm({ ...editForm, venueId: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm">
-                    {CAMPUS_VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-[#6B6861]">Prize Pool</label>
-                  <input value={editForm.prize} onChange={(e) => setEditForm({ ...editForm, prize: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-[#6B6861]">Team Min / Max</label>
+                  <label className="text-[11px] font-semibold text-[#B89AA2]">
+                    Registration Deadline ({editForm.deadline || 'Set via pickers'})
+                  </label>
                   <div className="mt-1 flex gap-2">
-                    <input type="number" min={1} value={editForm.teamMin} onChange={(e) => setEditForm({ ...editForm, teamMin: Number(e.target.value) })} className="w-1/2 border border-[#E4E0D8] px-3 py-2 text-sm" />
-                    <input type="number" min={1} value={editForm.teamMax} onChange={(e) => setEditForm({ ...editForm, teamMax: Number(e.target.value) })} className="w-1/2 border border-[#E4E0D8] px-3 py-2 text-sm" />
+                    <input
+                      type="date"
+                      style={{ colorScheme: 'dark' }}
+                      value={deadlineDatePart}
+                      onChange={(e) => {
+                        setDeadlineDatePart(e.target.value);
+                        setEditForm({
+                          ...editForm,
+                          deadline: formatDeadlineDisplay(e.target.value, deadlineTimePart),
+                        });
+                      }}
+                      className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-2.5 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                    />
+                    <input
+                      type="time"
+                      style={{ colorScheme: 'dark' }}
+                      value={deadlineTimePart}
+                      onChange={(e) => {
+                        setDeadlineTimePart(e.target.value);
+                        setEditForm({
+                          ...editForm,
+                          deadline: formatDeadlineDisplay(deadlineDatePart, e.target.value),
+                        });
+                      }}
+                      className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-2.5 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                    />
                   </div>
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-[#6B6861]">Capacity</label>
-                  <input type="number" min={1} value={editForm.capacity} onChange={(e) => setEditForm({ ...editForm, capacity: Number(e.target.value) })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+                  <label className="text-[11px] font-semibold text-[#B89AA2]">Venue (Manual)</label>
+                  <input
+                    required
+                    value={editForm.venueName}
+                    onChange={(e) => setEditForm({ ...editForm, venueName: e.target.value })}
+                    placeholder="e.g. SSM Culture Hall, BIET Davangere"
+                    className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                  />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-[#6B6861]">Student Fee / Outsider Fee (₹)</label>
+                  <label className="text-[11px] font-semibold text-[#B89AA2]">Prize Pool</label>
+                  <input value={editForm.prize} onChange={(e) => setEditForm({ ...editForm, prize: e.target.value })} className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#B89AA2]">Team Min / Max</label>
                   <div className="mt-1 flex gap-2">
-                    <input type="number" min={0} value={editForm.studentFee} onChange={(e) => setEditForm({ ...editForm, studentFee: Number(e.target.value) })} className="w-1/2 border border-[#E4E0D8] px-3 py-2 text-sm" />
-                    <input type="number" min={0} value={editForm.outsiderFee} onChange={(e) => setEditForm({ ...editForm, outsiderFee: Number(e.target.value) })} className="w-1/2 border border-[#E4E0D8] px-3 py-2 text-sm" />
+                    <input type="number" min={1} value={editForm.teamMin} onChange={(e) => setEditForm({ ...editForm, teamMin: Number(e.target.value) })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                    <input type="number" min={1} value={editForm.teamMax} onChange={(e) => setEditForm({ ...editForm, teamMax: Number(e.target.value) })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#B89AA2]">Student Fee / Outsider Fee (₹)</label>
+                  <div className="mt-1 flex gap-2">
+                    <input type="number" min={0} value={editForm.studentFee} onChange={(e) => setEditForm({ ...editForm, studentFee: Number(e.target.value) })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                    <input type="number" min={0} value={editForm.outsiderFee} onChange={(e) => setEditForm({ ...editForm, outsiderFee: Number(e.target.value) })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
                   </div>
                 </div>
 
@@ -568,8 +688,24 @@ export function OrganizerPage() {
                 </div>
 
                 <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#2A2229]">
-                  <button type="submit" className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8C4B0] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#07070A] hover:bg-[#F2D9A6] transition-colors">
-                    <Save className="h-3.5 w-3.5" /> Save Event Changes
+                  <button
+                    type="submit"
+                    disabled={savingEvent}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${
+                      eventSaved
+                        ? 'bg-emerald-600 text-white scale-[1.02] shadow-lg shadow-emerald-600/25'
+                        : 'bg-[#E8C4B0] text-[#07070A] hover:bg-[#F2D9A6]'
+                    } disabled:opacity-60`}
+                  >
+                    {eventSaved ? (
+                      <>
+                        <CheckCircle className="h-3.5 w-3.5 animate-bounce" /> Saved!
+                      </>
+                    ) : (
+                      <>
+                        <Save className="h-3.5 w-3.5" /> {savingEvent ? 'Saving...' : 'Save Event Changes'}
+                      </>
+                    )}
                   </button>
                   <button
                     type="button"

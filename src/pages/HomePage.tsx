@@ -123,7 +123,7 @@ export function HomePage() {
           <VyomaLogo className="w-[62vw] max-w-[520px] h-auto" />
         </div>
 
-        <p className="relative mt-3 max-w-2xl text-sm leading-relaxed text-[#B89AA2] sm:text-base">
+        <p className="relative mt-3 max-w-2xl whitespace-pre-line text-sm leading-relaxed text-[#B89AA2] sm:text-base">
           {mainEvent?.tagline ??
             'Flagship Campus Innovation & Tech Event Conducted by Vyoma'}
         </p>

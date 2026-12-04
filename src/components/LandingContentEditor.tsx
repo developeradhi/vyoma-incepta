@@ -220,11 +220,13 @@ export function LandingContentEditor({
           </div>
           <div className="sm:col-span-2">
             <label className="text-[11px] font-semibold text-[#E8C4B0]">Hero Tagline</label>
-            <input
+            <textarea
               required
+              rows={2}
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4]"
+              placeholder="Press Enter for a new line"
+              className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] resize-y"
             />
           </div>
           <div>

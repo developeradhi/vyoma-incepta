@@ -294,6 +294,39 @@ export function RegisterPage() {
     clearLastError();
     if (!validateStep(3) || !selectedEvent) return;
     setBusy(true);
+
+    if (fee > 0 && draft.utrNumber.trim()) {
+      try {
+        const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token');
+        const checkRes = await fetch('/api/registrations/check', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            eventId: selectedEvent.id,
+            leaderEmail: draft.leaderEmail.trim(),
+            memberEmails: draft.members.map((m) => m.email.trim()),
+            utrNumber: draft.utrNumber.trim(),
+          }),
+        });
+        const checkData = await checkRes.json().catch(() => ({}));
+        if (!checkRes.ok) {
+          const msg = checkData.error || 'Duplicate registration or UTR detected.';
+          if (checkData.field === 'utrNumber') {
+            setErrors((prev) => ({ ...prev, utrNumber: msg }));
+          } else {
+            setErrors((prev) => ({ ...prev, utrNumber: msg }));
+          }
+          setBusy(false);
+          return;
+        }
+      } catch {
+        // Fallback to server validation during submit
+      }
+    }
     if (!currentUser) {
       const account = await registerLeaderAccount(
         draft.leaderName.trim(),

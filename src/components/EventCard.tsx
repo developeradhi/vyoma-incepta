@@ -141,7 +141,7 @@ export function EventCard({ event, index, bookedCount }: EventCardProps) {
               {event.title}
             </h2>
           </Link>
-          <p className="mt-1 text-xs leading-relaxed text-[#B89AA2]">
+          <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-[#B89AA2]">
             {event.tagline}
           </p>
 
