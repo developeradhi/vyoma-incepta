@@ -203,11 +203,13 @@ export function HomePage() {
 
         {/* 1st College Logo, 2nd Forum Logo, 3rd Team Logo Strip */}
         <div className="relative mt-10 flex flex-wrap items-center justify-center gap-4 rounded-2xl border border-[#2A2229] bg-[#101015]/75 px-6 py-4">
+          <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
           <BietEmblem className="h-20 w-20 shrink-0 sm:h-24 sm:w-24" />
           <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
           <UnicsLogo className="h-20 w-20 shrink-0 sm:h-24 sm:w-24" />
           <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
           <VyomaLogo className="h-16 w-auto shrink-0 sm:h-20" />
+          <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
           <div className="w-full text-center pt-1">
             <span className="block font-mono text-[10px] uppercase tracking-wider text-[#C98B9B]">
               BIET Davangere &bull; UniCS Forum (Beyond Academics) &bull; Team Vyoma
