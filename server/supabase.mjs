@@ -546,7 +546,7 @@ function mapSubFromDb(s) {
     userName: s.user_name,
     teamName: s.team_name,
     content: s.content,
-    score: s.score ? Number(s.score) : undefined,
+    score: s.score !== null && s.score !== undefined ? Number(s.score) : undefined,
     qualified: Boolean(s.qualified),
     rubric: s.rubric || {},
     feedback: s.feedback || '',

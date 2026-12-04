@@ -265,7 +265,14 @@ export function TicketsAndSubmissionsPage() {
     );
   }
 
-  const myTickets = tickets.filter((t) => t.userId === currentUser.id);
+  const userEmailLower = currentUser.email.toLowerCase();
+  const myTickets = tickets.filter(
+    (t) =>
+      t.userId === currentUser.id ||
+      (t.userEmail && t.userEmail.toLowerCase() === userEmailLower) ||
+      (Array.isArray(t.memberEmails) &&
+        t.memberEmails.some((em) => String(em || '').toLowerCase() === userEmailLower))
+  );
   const mySubmissions = submissions.filter((s) => s.userId === currentUser.id);
 
   return (
@@ -312,7 +319,10 @@ export function TicketsAndSubmissionsPage() {
                 <div className="space-y-3">
                   {activeRounds.map((r) => {
                     const existingSub = submissions.find(
-                      (s) => s.eventId === t.eventId && s.roundId === r.id
+                      (s) =>
+                        s.eventId === t.eventId &&
+                        s.roundId === r.id &&
+                        (s.userId === t.userId || s.userId === currentUser.id)
                     );
                     const isLive = r.status === 'live';
 

@@ -99,12 +99,20 @@ export function QrScannerPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const lastScannedCodeRef = useRef<string | null>(null);
   const scanCooloffRef = useRef(false);
+  const audioCtxRef = useRef<AudioContext | null>(null);
 
   // Play synthesized audio chime on scan
   const playBeep = (success = true) => {
     if (!soundEnabled) return;
     try {
-      const audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new Ctx();
+      }
+      const audioCtx = audioCtxRef.current;
+      if (audioCtx.state === 'suspended') {
+        void audioCtx.resume();
+      }
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.connect(gain);
@@ -296,10 +304,16 @@ export function QrScannerPage() {
       // Background sync with server in case status/check-in changed on another device
       verifyTicketCode(parsedCode).then((res) => {
         if (res.ticket) {
-          setScannedTicket(res.ticket);
-          if (res.event) setMatchedEvent(res.event);
-          if (isCheckedInForDay(res.ticket, checkInDay) && !isCheckedInForDay(localMatch, checkInDay)) {
+          const statusChanged = res.ticket.status !== localMatch.status;
+          const checkInChanged =
+            isCheckedInForDay(res.ticket, checkInDay) !== isCheckedInForDay(localMatch, checkInDay);
+          if (statusChanged || checkInChanged) {
+            setVerificationError(null);
+            setAlreadyCheckedInInfo(null);
             applyTicketResult(res.ticket, res.event || localEv);
+          } else {
+            setScannedTicket(res.ticket);
+            if (res.event) setMatchedEvent(res.event);
           }
         }
       });
@@ -957,7 +971,7 @@ export function QrScannerPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E0D8] pb-3">
           <div className="flex items-center gap-2 font-serif text-lg font-bold text-[#141413]">
             <Clock className="h-4 w-4 text-[#D94E28]" />
-            Recent Check-Ins ({activeTickets.filter((t) => t.checkedIn).length})
+            Recent Check-Ins ({activeTickets.filter((t) => isCheckedInForDay(t, checkInDay)).length})
           </div>
           <button
             type="button"
@@ -981,14 +995,14 @@ export function QrScannerPage() {
           </button>
         </div>
 
-        {activeTickets.filter((t) => t.checkedIn).length === 0 ? (
+        {activeTickets.filter((t) => isCheckedInForDay(t, checkInDay)).length === 0 ? (
           <p className="text-xs text-[#6B6861] py-4 text-center">
             No attendees checked in yet today. Scanned passes will be listed here.
           </p>
         ) : (
           <div className="divide-y divide-[#E4E0D8]">
             {activeTickets
-              .filter((t) => t.checkedIn)
+              .filter((t) => isCheckedInForDay(t, checkInDay))
               .slice(0, 10)
               .map((t) => (
                 <div

@@ -33,8 +33,9 @@ export function PaymentsPage() {
   const [query, setQuery] = useState('');
   const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState('Invalid or unverified UTR reference');
+  const [rejectReason, setRejectReason] = useState('Invalid or unverified UPI note');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authorized) return;
@@ -52,10 +53,10 @@ export function PaymentsPage() {
     const rejected = payments.filter((p) => p.status === 'rejected').length;
     const feeByEventId = new Map(events.map((ev) => [ev.id, Number(ev.studentFee) || 0]));
     const collected = approvedList.reduce((sum, p) => {
-      const assignedFee = feeByEventId.has(p.eventId)
-        ? (feeByEventId.get(p.eventId) ?? 0)
-        : Number(p.amount) || 0;
-      return sum + assignedFee;
+      const amt = Number(p.amount);
+      if (amt > 0) return sum + amt;
+      const fallbackFee = feeByEventId.get(p.eventId) ?? 0;
+      return sum + fallbackFee;
     }, 0);
     return { pending, approved, rejected, collected };
   }, [payments, events]);
@@ -270,18 +271,25 @@ export function PaymentsPage() {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => approvePayment(p.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#15803D] px-4 py-2 text-xs font-bold text-white hover:bg-[#166534]"
+                      disabled={processingId === p.id}
+                      onClick={async () => {
+                        setProcessingId(p.id);
+                        await approvePayment(p.id);
+                        setProcessingId(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#15803D] px-4 py-2 text-xs font-bold text-white hover:bg-[#166534] disabled:opacity-50"
                     >
-                      <CheckCircle className="h-3.5 w-3.5" /> Approve &amp; Issue Pass
+                      <CheckCircle className="h-3.5 w-3.5" />{' '}
+                      {processingId === p.id ? 'Approving...' : 'Approve & Issue Pass'}
                     </button>
                     <button
                       type="button"
+                      disabled={processingId === p.id}
                       onClick={() => {
                         setRejectId(p.id);
-                        setRejectReason('Invalid or unverified UTR reference');
+                        setRejectReason('Invalid or unverified UPI note');
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/60 bg-rose-950/40 px-4 py-2 text-xs font-bold text-rose-200 hover:bg-rose-900/60"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/60 bg-rose-950/40 px-4 py-2 text-xs font-bold text-rose-200 hover:bg-rose-900/60 disabled:opacity-50"
                     >
                       <XCircle className="h-3.5 w-3.5" /> Reject
                     </button>
@@ -324,13 +332,17 @@ export function PaymentsPage() {
               </button>
               <button
                 type="button"
+                disabled={processingId === rejectId}
                 onClick={async () => {
-                  await rejectPayment(rejectId, rejectReason.trim() || 'Invalid UTR');
+                  const id = rejectId;
+                  setProcessingId(id);
+                  await rejectPayment(id, rejectReason.trim() || 'Invalid payment');
+                  setProcessingId(null);
                   setRejectId(null);
                 }}
-                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700"
+                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
               >
-                Confirm Reject
+                {processingId === rejectId ? 'Rejecting...' : 'Confirm Reject'}
               </button>
             </div>
           </div>

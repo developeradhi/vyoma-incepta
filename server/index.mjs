@@ -687,8 +687,11 @@ function buildJurySheetPayload(ev, sub) {
   };
 }
 
+const passDispatchInFlight = new Set();
+
 function dispatchPassEmailIfNeeded(ev, ticket, db) {
-  if (!ev || !ticket || ticket.passEmailSentAt) return;
+  if (!ev || !ticket || ticket.passEmailSentAt || passDispatchInFlight.has(ticket.id)) return;
+  passDispatchInFlight.add(ticket.id);
   sendIndividualPassesForTicket(ev, ticket)
     .then((resMail) => {
       if ((resMail?.sent || 0) > 0) {
@@ -697,7 +700,8 @@ function dispatchPassEmailIfNeeded(ev, ticket, db) {
         persistToSupabase('tickets', 'upsert', ticket);
       }
     })
-    .catch((err) => console.warn('[mailer] pass dispatch failed:', err.message));
+    .catch((err) => console.warn('[mailer] pass dispatch failed:', err.message))
+    .finally(() => passDispatchInFlight.delete(ticket.id));
 }
 
 function getEventFee(ev, visitorType) {
@@ -706,7 +710,7 @@ function getEventFee(ev, visitorType) {
   if (visitorType === 'outsider') {
     return outsiderFee > 0 ? outsiderFee : studentFee;
   }
-  return studentFee > 0 ? studentFee : outsiderFee;
+  return studentFee;
 }
 
 function sanitizeEvent(ev, includeSecrets = false) {
@@ -983,8 +987,16 @@ function handleOAuthSuccess(res, baseUrl, { email, name, provider, nextPath }) {
     saveDb(db);
     persistToSupabase('users', 'insert', user);
   } else {
-    const isPrivileged = ['superadmin', 'admin', 'organizer', 'treasurer'].includes(user.role);
-    if (isPrivileged && user.authProvider && user.authProvider !== provider) {
+    const isPrivileged = [
+      'superadmin',
+      'admin',
+      'organizer',
+      'treasurer',
+      'judge',
+      'supervisor',
+      'volunteer',
+    ].includes(user.role);
+    if (isPrivileged && user.authProvider !== provider) {
       return redirect(
         res,
         `${baseUrl}/login?oauth_error=Privileged+account+must+sign+in+with+original+provider`
@@ -1038,6 +1050,7 @@ const server = http.createServer(async (req, res) => {
     authUser && ['volunteer', 'supervisor', 'judge', 'organizer', 'admin', 'superadmin'].includes(authUser.role);
   const isAdminPlus =
     authUser && ['admin', 'superadmin'].includes(authUser.role);
+  const isSuperAdmin = authUser?.role === 'superadmin';
 
   const clientIp = getClientIp(req);
 
@@ -1553,7 +1566,9 @@ const server = http.createServer(async (req, res) => {
         scopedTickets = db.tickets.filter(
           (t) =>
             t.userId === authUser.id ||
-            (t.userEmail && t.userEmail.toLowerCase() === authUser.email.toLowerCase())
+            (t.userEmail && t.userEmail.toLowerCase() === authUser.email.toLowerCase()) ||
+            (Array.isArray(t.memberEmails) &&
+              t.memberEmails.some((em) => String(em || '').toLowerCase() === authUser.email.toLowerCase()))
         );
         scopedSubmissions = db.submissions.filter((s) => s.userId === authUser.id);
         scopedPayments = (db.payments || []).filter(
@@ -1678,13 +1693,16 @@ const server = http.createServer(async (req, res) => {
       if (target.id === authUser.id) {
         return send(res, 400, { error: 'Cannot remove your own account' });
       }
-      if (['organizer', 'admin', 'superadmin'].includes(target.role) && !isAdminPlus) {
-        return send(res, 403, { error: 'Only administrators can remove organizers or admins' });
+      if (['treasurer', 'organizer', 'admin', 'superadmin'].includes(target.role) && !isAdminPlus) {
+        return send(res, 403, { error: 'Only administrators can remove treasurers, organizers, or admins' });
       }
       if (['admin', 'superadmin'].includes(target.role) && authUser.role !== 'superadmin') {
         return send(res, 403, { error: 'Only superadmin can remove admins' });
       }
       if (isAdminPlus) {
+        if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+          return send(res, 429, { error: 'Too many passkey attempts. Please wait a minute.' });
+        }
         const { password } = await readJson(req);
         if (!password || !verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH)) {
           return send(res, 403, { error: 'Invalid action passkey. User removal blocked.' });
@@ -1968,7 +1986,12 @@ const server = http.createServer(async (req, res) => {
       }
       const cleanReqCode = String(requestedCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
       let ticketCode = '';
-      if (cleanReqCode && cleanReqCode.length >= 5 && !db.tickets.some((t) => t.code === cleanReqCode)) {
+      if (
+        cleanReqCode &&
+        cleanReqCode.length >= 5 &&
+        !/-P\d+$/i.test(cleanReqCode) &&
+        !db.tickets.some((t) => t.code === cleanReqCode)
+      ) {
         ticketCode = cleanReqCode;
       } else {
         for (let attempt = 0; attempt < 20; attempt++) {
@@ -2079,6 +2102,7 @@ const server = http.createServer(async (req, res) => {
       saveDb(db);
       persistToSupabase('tickets', 'upsert', ticket);
       const ev = db.events.find((e) => e.id === ticket.eventId);
+      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket, db));
       if (ticket.status === 'confirmed' && prevStatus !== 'confirmed' && ev) {
         dispatchPassEmailIfNeeded(ev, ticket, db);
       }
@@ -2087,6 +2111,9 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'DELETE' && p.match(/^\/api\/tickets\/[^/]+$/)) {
       if (!isSuperAdmin) return send(res, 403, { error: 'Superadmin access required to delete teams' });
+      if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many passkey attempts. Please wait a minute.' });
+      }
       const { password } = await readJson(req);
       if (!password || !verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH)) {
         return send(res, 403, { error: 'Invalid action passkey. Team deletion blocked.' });
@@ -2151,9 +2178,9 @@ const server = http.createServer(async (req, res) => {
             : -1;
         const resolvedIdx = idx >= 0 ? idx : 0;
         scannedParticipant = {
-          participantCode: participantCode || `${ticket.code}-P${resolvedIdx + 1}`,
-          name: participantName || members[resolvedIdx] || ticket.userName,
-          email: participantEmail || memberEmails[resolvedIdx] || ticket.userEmail,
+          participantCode: `${ticket.code}-P${resolvedIdx + 1}`,
+          name: members[resolvedIdx] || ticket.userName,
+          email: memberEmails[resolvedIdx] || ticket.userEmail,
           index: resolvedIdx,
           role: resolvedIdx === 0 ? 'Team Leader' : 'Team Member',
         };
@@ -2317,34 +2344,6 @@ const server = http.createServer(async (req, res) => {
       persistToSupabase('tickets', 'upsert', ticket);
       const ev = db.events.find((e) => e.id === ticket.eventId);
       forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket, db));
-      return send(res, 200, { ok: true, ticket });
-    }
-
-    if (req.method === 'PATCH' && p.startsWith('/api/tickets/')) {
-      if (!isOrganizerPlus) {
-        return send(res, 403, { error: 'Organizer or Admin access required to update ticket status' });
-      }
-      const targetId = p.split('/').pop();
-      const ticket = db.tickets.find((t) => t.id === targetId);
-      if (!ticket) return send(res, 404, { error: 'Ticket not found' });
-
-      const { status } = await readJson(req);
-      const allowedStatuses = ['pending', 'confirmed', 'waitlisted', 'cancelled'];
-      if (!allowedStatuses.includes(status)) {
-        return send(res, 400, { error: `Invalid status. Allowed: ${allowedStatuses.join(', ')}` });
-      }
-
-      const prevStatus = ticket.status;
-      ticket.status = status;
-      saveDb(db);
-      persistToSupabase('tickets', 'upsert', ticket);
-
-      const ev = db.events.find((e) => e.id === ticket.eventId);
-      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket, db));
-
-      if (status === 'confirmed' && prevStatus !== 'confirmed' && ev) {
-        dispatchPassEmailIfNeeded(ev, ticket, db);
-      }
       return send(res, 200, { ok: true, ticket });
     }
 
@@ -2558,19 +2557,24 @@ const server = http.createServer(async (req, res) => {
       const { action, rejectionReason } = await readJson(req);
       const payment = (db.payments || []).find((pay) => pay.id === id);
       if (!payment) return send(res, 404, { error: 'Payment not found' });
+      if (payment.status !== 'pending') {
+        return send(res, 409, { error: `Payment has already been ${payment.status}` });
+      }
 
       if (action === 'approve') {
+        const tkt = db.tickets.find((t) => t.id === payment.ticketId);
+        if (!tkt) return send(res, 404, { error: 'Linked ticket not found' });
+        if (tkt.status === 'cancelled') {
+          return send(res, 409, { error: 'Cannot approve payment for a cancelled ticket' });
+        }
         payment.status = 'approved';
         payment.reviewedAt = new Date().toISOString();
         payment.reviewedBy = authUser.name;
         delete payment.rejectionReason;
 
         // Auto-confirm the corresponding ticket
-        const tkt = db.tickets.find((t) => t.id === payment.ticketId);
-        if (tkt) {
-          tkt.status = 'confirmed';
-          persistToSupabase('tickets', 'upsert', tkt);
-        }
+        tkt.status = 'confirmed';
+        persistToSupabase('tickets', 'upsert', tkt);
         saveDb(db);
         persistToSupabase('payments', 'upsert', payment);
         const ev = db.events.find((e) => e.id === payment.eventId);

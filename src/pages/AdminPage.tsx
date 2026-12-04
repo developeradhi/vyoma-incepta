@@ -322,11 +322,12 @@ export function AdminPage() {
   }
 
   const allowedRoles: UserRole[] = [
-    'superadmin',
+    ...(isSuperAdmin ? (['superadmin'] as UserRole[]) : []),
     'admin',
     'organizer',
     'treasurer',
     'judge',
+    'supervisor',
     'volunteer',
     'participant',
   ];

@@ -106,6 +106,7 @@ export function OrganizerPage() {
   const [editRoundType, setEditRoundType] = useState('');
   const [editRoundMins, setEditRoundMins] = useState('60');
   const [isRefreshingPayments, setIsRefreshingPayments] = useState(false);
+  const [processingPaymentId, setProcessingPaymentId] = useState<string | null>(null);
 
   useEffect(() => {
     if (authorized) {
@@ -1189,17 +1190,30 @@ export function OrganizerPage() {
                             {isPending ? (
                               <>
                                 <button
-                                  onClick={() => approvePayment(p.id)}
-                                  className="inline-flex items-center gap-1 rounded bg-emerald-700 px-3 py-1.5 font-bold uppercase text-white hover:bg-emerald-800 text-[11px]"
+                                  type="button"
+                                  disabled={processingPaymentId === p.id}
+                                  onClick={async () => {
+                                    setProcessingPaymentId(p.id);
+                                    await approvePayment(p.id);
+                                    setProcessingPaymentId(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded bg-emerald-700 px-3 py-1.5 font-bold uppercase text-white hover:bg-emerald-800 text-[11px] disabled:opacity-50"
                                 >
-                                  <CheckCircle className="h-3.5 w-3.5" /> Approve
+                                  <CheckCircle className="h-3.5 w-3.5" />{' '}
+                                  {processingPaymentId === p.id ? 'Approving...' : 'Approve'}
                                 </button>
                                 <button
-                                  onClick={() => {
-                                    const reason = prompt('Rejection reason (shown to participant):', 'UTR not found in statement');
-                                    if (reason !== null) rejectPayment(p.id, reason);
+                                  type="button"
+                                  disabled={processingPaymentId === p.id}
+                                  onClick={async () => {
+                                    const reason = prompt('Rejection reason (shown to participant):', 'Payment note not found in statement');
+                                    if (reason !== null) {
+                                      setProcessingPaymentId(p.id);
+                                      await rejectPayment(p.id, reason);
+                                      setProcessingPaymentId(null);
+                                    }
                                   }}
-                                  className="inline-flex items-center gap-1 rounded border border-red-300 bg-red-50 px-3 py-1.5 font-bold uppercase text-red-700 hover:bg-red-100 text-[11px]"
+                                  className="inline-flex items-center gap-1 rounded border border-red-300 bg-red-50 px-3 py-1.5 font-bold uppercase text-red-700 hover:bg-red-100 text-[11px] disabled:opacity-50"
                                 >
                                   <XCircle className="h-3.5 w-3.5" /> Reject
                                 </button>

@@ -189,7 +189,7 @@ export function RegisterPage() {
         }
       });
     } else if (oauthError) {
-      notify(`OAuth error: ${decodeURIComponent(oauthError)}`);
+      notify(`OAuth error: ${oauthError}`);
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams, loginWithOAuthToken, notify]);
@@ -197,16 +197,20 @@ export function RegisterPage() {
   useEffect(() => {
     if (!currentUser) return;
     setDraft((prev) => {
-      if (prev.leaderName && prev.leaderEmail) return prev;
+      const sameUser =
+        prev.leaderEmail &&
+        prev.leaderEmail.trim().toLowerCase() === currentUser.email.toLowerCase();
+      if (sameUser && prev.leaderName) return prev;
       const nextMembers = [...prev.members];
       nextMembers[0] = {
-        name: prev.leaderName || currentUser.name,
-        email: prev.leaderEmail || currentUser.email,
+        name: currentUser.name,
+        email: currentUser.email,
       };
       return {
         ...prev,
-        leaderName: prev.leaderName || currentUser.name,
-        leaderEmail: prev.leaderEmail || currentUser.email,
+        leaderName: currentUser.name,
+        leaderEmail: currentUser.email,
+        college: prev.college || currentUser.college || '',
         members: nextMembers,
       };
     });
