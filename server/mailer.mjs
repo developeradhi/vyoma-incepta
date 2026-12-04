@@ -66,15 +66,6 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
 }
 
-function buildCalendarUrl(ev) {
-  const title = encodeURIComponent(`${ev?.title || 'INCEPTA'} — VYOMA & UniCS`);
-  const details = encodeURIComponent(
-    'INCEPTA: Three-Round Technical Competition (Canva, HackerRank, LinkedIn Session, Google AI Studio) conducted by VYOMA & UniCS Forum at BIET Davangere.'
-  );
-  const location = encodeURIComponent(ev?.venueName || 'SSM Culture Hall, BIET Davangere');
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=20261208T083000Z/20261208T133000Z&details=${details}&location=${location}`;
-}
-
 function getLogoAttachments() {
   const list = [];
   if (bietLogoBuffer) {
@@ -517,7 +508,6 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
   const room = escapeHtml(ticket.assignedRoom || ev?.venueName || 'Assigned at Check-In');
   const seat = escapeHtml(ticket.seatNumber || 'Assigned at Desk');
   const membersList = (ticket.members || []).map(escapeHtml).join(', ');
-  const calendarUrl = buildCalendarUrl(ev);
 
   const rounds =
     Array.isArray(ev?.rounds) && ev.rounds.length > 0
@@ -643,10 +633,6 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
             <td class="btn-col" style="background-color:#111827;border-radius:8px;">
               <a href="${PORTAL_URL}/tickets" class="btn-link" style="display:inline-block;padding:11px 18px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">View Digital Pass</a>
             </td>
-            <td width="10" class="btn-gap"></td>
-            <td class="btn-col" style="background-color:#FFFFFF;border:1px solid #D6D3CD;border-radius:8px;">
-              <a href="${calendarUrl}" class="btn-link" style="display:inline-block;padding:10px 16px;font-size:13px;font-weight:600;color:#111827;text-decoration:none;">Add to Google Calendar</a>
-            </td>
           </tr>
         </table>
 
@@ -667,7 +653,7 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
     const res = await sendMail({
       to: r.email,
       subject: `Welcome to INCEPTA — Your Unique 3-Day QR Pass (${participantCode})`,
-      text: `Dear ${r.name},\n\nWelcome to INCEPTA — The Beginning of the Brilliance (Organized by VYOMA & UniCS Forum, BIET Davangere)!\n\nYour payment is verified and your unique personal 3-Day Pass is attached (${qrFilename}).\n\nParticipant: ${r.name} (${r.email}) • ${roleLabel}\nTeam: ${ticket.teamName} (Team ID: ${ticket.code})\nUnique Pass ID: ${participantCode}\nDates & Time: ${EVENT_SCHEDULE_LABEL}\nVenue: ${ev?.venueName || 'SSM Culture Hall, BIET Davangere'}\nAssigned Hall/Seat: ${ticket.assignedRoom || ev?.venueName || 'Assigned at Check-In'} (${ticket.seatNumber || 'Assigned at Desk'})\nValidity: 08 Dec, 09 Dec & 10 Dec 2026 (2:00 PM – 4:00 PM daily)\n\nView pass online: ${PORTAL_URL}/tickets\nAdd to Calendar: ${calendarUrl}\nSupport: incepta@bietdvg.edu`,
+      text: `Dear ${r.name},\n\nWelcome to INCEPTA — The Beginning of the Brilliance (Organized by VYOMA & UniCS Forum, BIET Davangere)!\n\nYour payment is verified and your unique personal 3-Day Pass is attached (${qrFilename}).\n\nParticipant: ${r.name} (${r.email}) • ${roleLabel}\nTeam: ${ticket.teamName} (Team ID: ${ticket.code})\nUnique Pass ID: ${participantCode}\nDates & Time: ${EVENT_SCHEDULE_LABEL}\nVenue: ${ev?.venueName || 'SSM Culture Hall, BIET Davangere'}\nAssigned Hall/Seat: ${ticket.assignedRoom || ev?.venueName || 'Assigned at Check-In'} (${ticket.seatNumber || 'Assigned at Desk'})\nValidity: 08 Dec, 09 Dec & 10 Dec 2026 (2:00 PM – 4:00 PM daily)\n\nView pass online: ${PORTAL_URL}/tickets\nSupport: incepta@bietdvg.edu`,
       html,
       attachments: [
         ...getLogoAttachments(),

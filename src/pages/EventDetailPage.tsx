@@ -5,7 +5,6 @@ import {
   MapPin,
   Ticket as TicketIcon,
   Trophy,
-  CalendarPlus,
   Sparkles,
   Users,
   QrCode,
@@ -15,7 +14,6 @@ import {
 } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
 import { ConfettiBurst } from '../components/ConfettiBurst';
-import { getGoogleCalendarUrl } from '../utils/shareAndCalendar';
 import { ShareMenu } from '../components/ShareMenu';
 import { TeamQrTicket } from '../components/TeamQrTicket';
 import { FlipClockUnit } from '../components/FlipClockUnit';
@@ -165,14 +163,6 @@ export function EventDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={getGoogleCalendarUrl(event)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-sm border border-[#141413] bg-white px-3 py-1.5 text-xs font-semibold text-[#141413] transition-colors hover:bg-[#FAF8F5]"
-            >
-              <CalendarPlus className="h-3.5 w-3.5" style={{ color: accent }} /> Add to Calendar
-            </a>
             <ShareMenu event={event} />
           </div>
         </div>

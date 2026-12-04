@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CalendarPlus, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import type { EventItem } from '../types';
 import { CATEGORY_THEME } from '../data/seed';
-import { getGoogleCalendarUrl } from '../utils/shareAndCalendar';
 import { ShareMenu } from './ShareMenu';
 
 interface EventCardProps {
@@ -179,16 +178,6 @@ export function EventCard({ event, index, bookedCount }: EventCardProps) {
           </Link>
 
           <div className="flex items-center gap-1.5">
-            <a
-              href={getGoogleCalendarUrl(event)}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Add to Google Calendar"
-              aria-label={`Add ${event.title} to Google Calendar`}
-              className="rounded-lg border border-[#2A2229] bg-[#07070A] p-2 text-[#B89AA2] transition-[border-color,color,transform] duration-150 hover:border-[#E8C4B0] hover:text-[#E8C4B0] active:scale-[0.95]"
-            >
-              <CalendarPlus className="h-3.5 w-3.5" />
-            </a>
             <ShareMenu event={event} compact />
           </div>
         </div>
