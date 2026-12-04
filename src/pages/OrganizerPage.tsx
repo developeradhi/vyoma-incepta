@@ -88,7 +88,7 @@ export function OrganizerPage() {
     ['organizer', 'admin', 'superadmin'].includes(currentUser.role);
 
   const [selectedId, setSelectedId] = useState(events[0]?.id ?? '');
-  const [tab, setTab] = useState<'details' | 'customize' | 'rounds' | 'tickets' | 'payments' | 'staff' | 'scoring' | 'notices'>('details');
+  const [tab, setTab] = useState<'details' | 'customize' | 'rounds' | 'tickets' | 'payments' | 'staff' | 'scoring' | 'notices'>('customize');
   const [customizeNotice, setCustomizeNotice] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
@@ -104,7 +104,7 @@ export function OrganizerPage() {
   const [editingRoundId, setEditingRoundId] = useState<string | null>(null);
   const [editRoundTitle, setEditRoundTitle] = useState('');
   const [editRoundType, setEditRoundType] = useState('');
-  const [editRoundMins, setEditRoundMins] = useState(60);
+  const [editRoundMins, setEditRoundMins] = useState('60');
   const [isRefreshingPayments, setIsRefreshingPayments] = useState(false);
 
   useEffect(() => {
@@ -129,13 +129,15 @@ export function OrganizerPage() {
   const [category, setCategory] = useState<EventCategory>('Hackathon');
   const [date, setDate] = useState('15 Dec, 10:00 AM');
   const [time, setTime] = useState('10:00 AM');
-  const [deadline, setDeadline] = useState('14 Dec, 6:00 PM');
+  const [deadline, setDeadline] = useState('14-12-2026, 06:00 PM');
+  const [createDeadlineDate, setCreateDeadlineDate] = useState('2026-12-14');
+  const [createDeadlineTime, setCreateDeadlineTime] = useState('18:00');
   const [startIso, setStartIso] = useState('2026-12-15T10:00:00+05:30');
   const [venueName, setVenueName] = useState('SSM Culture Hall, BIET Davangere');
-  const [teamMin, setTeamMin] = useState(1);
-  const [teamMax, setTeamMax] = useState(4);
-  const [studentFee, setStudentFee] = useState(0);
-  const [outsiderFee, setOutsiderFee] = useState(150);
+  const [teamMin, setTeamMin] = useState('1');
+  const [teamMax, setTeamMax] = useState('4');
+  const [studentFee, setStudentFee] = useState('0');
+  const [outsiderFee, setOutsiderFee] = useState('150');
   const [prize, setPrize] = useState('₹25,000 Pool');
   const [savingEvent, setSavingEvent] = useState(false);
   const [eventSaved, setEventSaved] = useState(false);
@@ -154,11 +156,11 @@ export function OrganizerPage() {
     startIso: '',
     venueId: 'v-custom',
     venueName: '',
-    teamMin: 1,
-    teamMax: 4,
+    teamMin: '1',
+    teamMax: '4',
     capacity: 0,
-    studentFee: 0,
-    outsiderFee: 150,
+    studentFee: '0',
+    outsiderFee: '150',
     prize: '',
     providesKit: false,
     providesMeal: false,
@@ -180,11 +182,11 @@ export function OrganizerPage() {
       startIso: active.startIso,
       venueId: active.venueId || 'v-custom',
       venueName: active.venueName || '',
-      teamMin: active.teamMin,
-      teamMax: active.teamMax,
+      teamMin: String(active.teamMin),
+      teamMax: String(active.teamMax),
       capacity: active.capacity,
-      studentFee: active.studentFee,
-      outsiderFee: active.outsiderFee,
+      studentFee: String(active.studentFee),
+      outsiderFee: String(active.outsiderFee),
       prize: active.prize ?? '',
       providesKit: Boolean(active.providesKit),
       providesMeal: Boolean(active.providesMeal),
@@ -197,7 +199,7 @@ export function OrganizerPage() {
   // Add Round
   const [roundTitle, setRoundTitle] = useState('');
   const [roundType, setRoundType] = useState('Coding');
-  const [roundMins, setRoundMins] = useState(60);
+  const [roundMins, setRoundMins] = useState('60');
 
   // Announcement
   const [annTitle, setAnnTitle] = useState('');
@@ -319,11 +321,11 @@ export function OrganizerPage() {
       prize,
       venueId: 'v-custom',
       venueName: venueName.trim() || 'BIET Campus',
-      teamMin,
-      teamMax,
+      teamMin: Math.max(1, Number(teamMin) || 1),
+      teamMax: Math.max(1, Number(teamMax) || 4),
       capacity: 0,
-      studentFee,
-      outsiderFee,
+      studentFee: Number(studentFee) || 0,
+      outsiderFee: Number(outsiderFee) || 0,
       status: 'open',
       accentColor: CATEGORY_THEME[category]?.color ?? '#D94E28',
       rounds: [
@@ -356,6 +358,10 @@ export function OrganizerPage() {
     try {
       await updateEvent(active.id, {
         ...editForm,
+        teamMin: Math.max(1, Number(editForm.teamMin) || 1),
+        teamMax: Math.max(1, Number(editForm.teamMax) || 1),
+        studentFee: Number(editForm.studentFee) || 0,
+        outsiderFee: Number(editForm.outsiderFee) || 0,
         venueName: editForm.venueName.trim() || active.venueName || 'BIET Campus',
         accentColor: CATEGORY_THEME[editForm.category]?.color ?? '#D94E28',
       });
@@ -446,8 +452,31 @@ export function OrganizerPage() {
             />
           </div>
           <div>
-            <label className="text-[11px] font-semibold text-[#6B6861]">Registration Deadline</label>
-            <input autoComplete="off" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <label className="text-[11px] font-semibold text-[#6B6861]">
+              Registration Deadline ({deadline})
+            </label>
+            <div className="mt-1 flex gap-2">
+              <input
+                type="date"
+                style={{ colorScheme: 'dark' }}
+                value={createDeadlineDate}
+                onChange={(e) => {
+                  setCreateDeadlineDate(e.target.value);
+                  setDeadline(formatDeadlineDisplay(e.target.value, createDeadlineTime));
+                }}
+                className="w-1/2 border border-[#E4E0D8] px-3 py-2 text-sm"
+              />
+              <input
+                type="time"
+                style={{ colorScheme: 'dark' }}
+                value={createDeadlineTime}
+                onChange={(e) => {
+                  setCreateDeadlineTime(e.target.value);
+                  setDeadline(formatDeadlineDisplay(createDeadlineDate, e.target.value));
+                }}
+                className="w-1/2 border border-[#E4E0D8] px-3 py-2 text-sm"
+              />
+            </div>
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Venue Name (Manual)</label>
@@ -465,19 +494,19 @@ export function OrganizerPage() {
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Min Team Size</label>
-            <input type="number" min={1} value={teamMin} onChange={(e) => setTeamMin(Number(e.target.value))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <input type="text" inputMode="numeric" autoComplete="off" value={teamMin} onChange={(e) => setTeamMin(e.target.value.replace(/\D/g, ''))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Max Team Size</label>
-            <input type="number" min={1} value={teamMax} onChange={(e) => setTeamMax(Number(e.target.value))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <input type="text" inputMode="numeric" autoComplete="off" value={teamMax} onChange={(e) => setTeamMax(e.target.value.replace(/\D/g, ''))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">BIET Student Fee (₹)</label>
-            <input type="number" min={0} value={studentFee} onChange={(e) => setStudentFee(Number(e.target.value))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <input type="text" inputMode="numeric" autoComplete="off" value={studentFee} onChange={(e) => setStudentFee(e.target.value.replace(/\D/g, ''))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Outsider Fee (₹)</label>
-            <input type="number" min={0} value={outsiderFee} onChange={(e) => setOutsiderFee(Number(e.target.value))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <input type="text" inputMode="numeric" autoComplete="off" value={outsiderFee} onChange={(e) => setOutsiderFee(e.target.value.replace(/\D/g, ''))} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
           </div>
           <button type="submit" className="sm:col-span-3 bg-[#D94E28] py-2.5 text-xs font-bold uppercase tracking-wider text-white">
             Publish Event
@@ -587,11 +616,11 @@ export function OrganizerPage() {
                           startIso: active.startIso,
                           venueId: active.venueId || 'v-custom',
                           venueName: active.venueName || '',
-                          teamMin: active.teamMin,
-                          teamMax: active.teamMax,
+                          teamMin: String(active.teamMin),
+                          teamMax: String(active.teamMax),
                           capacity: active.capacity,
-                          studentFee: active.studentFee,
-                          outsiderFee: active.outsiderFee,
+                          studentFee: String(active.studentFee),
+                          outsiderFee: String(active.outsiderFee),
                           prize: active.prize ?? '',
                           providesKit: Boolean(active.providesKit),
                           providesMeal: Boolean(active.providesMeal),
@@ -710,15 +739,15 @@ export function OrganizerPage() {
                 <div>
                   <label className="text-[11px] font-semibold text-[#B89AA2]">Team Min / Max</label>
                   <div className="mt-1 flex gap-2">
-                    <input type="number" min={1} value={editForm.teamMin} onChange={(e) => setEditForm({ ...editForm, teamMin: Number(e.target.value) })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
-                    <input type="number" min={1} value={editForm.teamMax} onChange={(e) => setEditForm({ ...editForm, teamMax: Number(e.target.value) })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                    <input type="text" inputMode="numeric" autoComplete="off" value={editForm.teamMin} onChange={(e) => setEditForm({ ...editForm, teamMin: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                    <input type="text" inputMode="numeric" autoComplete="off" value={editForm.teamMax} onChange={(e) => setEditForm({ ...editForm, teamMax: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
                   </div>
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-[#B89AA2]">Student Fee / Outsider Fee (₹)</label>
                   <div className="mt-1 flex gap-2">
-                    <input type="number" min={0} value={editForm.studentFee} onChange={(e) => setEditForm({ ...editForm, studentFee: Number(e.target.value) })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
-                    <input type="number" min={0} value={editForm.outsiderFee} onChange={(e) => setEditForm({ ...editForm, outsiderFee: Number(e.target.value) })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                    <input type="text" inputMode="numeric" autoComplete="off" value={editForm.studentFee} onChange={(e) => setEditForm({ ...editForm, studentFee: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                    <input type="text" inputMode="numeric" autoComplete="off" value={editForm.outsiderFee} onChange={(e) => setEditForm({ ...editForm, outsiderFee: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
                   </div>
                 </div>
                 </fieldset>
@@ -827,7 +856,7 @@ export function OrganizerPage() {
                                 setEditingRoundId(r.id);
                                 setEditRoundTitle(r.title);
                                 setEditRoundType(r.type);
-                                setEditRoundMins(r.durationMinutes);
+                                setEditRoundMins(String(r.durationMinutes));
                               }
                             }}
                             className="inline-flex items-center gap-1 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 text-xs font-semibold text-[#E8C4B0] hover:border-[#E8C4B0] disabled:opacity-50"
@@ -894,11 +923,12 @@ export function OrganizerPage() {
                               Duration (min)
                             </label>
                             <input
-                              type="number"
-                              min={5}
+                              type="text"
+                              inputMode="numeric"
+                              autoComplete="off"
                               required
                               value={editRoundMins}
-                              onChange={(e) => setEditRoundMins(Number(e.target.value))}
+                              onChange={(e) => setEditRoundMins(e.target.value.replace(/\D/g, ''))}
                               className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
                             />
                           </div>
@@ -922,7 +952,7 @@ export function OrganizerPage() {
                     await addRound(active.id, {
                       title: roundTitle,
                       type: roundType,
-                      durationMinutes: roundMins,
+                      durationMinutes: Math.max(5, Number(roundMins) || 60),
                       description: `${roundType} round`,
                       maxScore: 100,
                     });
@@ -957,10 +987,11 @@ export function OrganizerPage() {
                       Duration (min)
                     </label>
                     <input
-                      type="number"
-                      min={5}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
                       value={roundMins}
-                      onChange={(e) => setRoundMins(Number(e.target.value))}
+                      onChange={(e) => setRoundMins(e.target.value.replace(/\D/g, ''))}
                       className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
                     />
                   </div>
@@ -1547,6 +1578,7 @@ export function OrganizerPage() {
                 <LandingContentEditor
                   key={active.id}
                   event={active}
+                  showPreview
                   onSave={updateEvent}
                   notify={(msg) => {
                     setCustomizeNotice(msg);

@@ -81,6 +81,11 @@ export function QrScannerPage() {
 
   // Scanned verification state
   const [scannedTicket, setScannedTicket] = useState<Ticket | null>(null);
+  const [scannedParticipant, setScannedParticipant] = useState<{
+    participantCode: string;
+    name: string;
+    email?: string;
+  } | null>(null);
   const [matchedEvent, setMatchedEvent] = useState<EventItem | null>(null);
   const [verificationError, setVerificationError] = useState<string | null>(null);
   const [alreadyCheckedInInfo, setAlreadyCheckedInInfo] = useState<string | null>(null);
@@ -197,21 +202,66 @@ export function QrScannerPage() {
     setVerificationError(null);
     setAlreadyCheckedInInfo(null);
 
-    // Extract ticket code from JSON payload or direct string
+    // Extract ticket code & optional participant info from JSON payload or direct string
     let parsedCode = rawCode.trim();
+    let pInfo: { participantCode: string; name: string; email?: string } | null = null;
     if (parsedCode.startsWith('{')) {
       try {
         const parsed = JSON.parse(parsedCode);
-        if (parsed.code) parsedCode = parsed.code;
+        const base = String(parsed.code || parsed.teamId || '').trim();
+        if (base) parsedCode = base;
+        if (parsed.participantCode || parsed.name) {
+          pInfo = {
+            participantCode: String(parsed.participantCode || base),
+            name: String(parsed.name || ''),
+            email: parsed.email ? String(parsed.email) : undefined,
+          };
+        }
       } catch {}
+    } else {
+      const suffixMatch = parsedCode.match(/^([A-Z0-9-]+)-P(\d+)$/i);
+      if (suffixMatch) {
+        parsedCode = suffixMatch[1].toUpperCase();
+        pInfo = { participantCode: rawCode.trim().toUpperCase(), name: '' };
+      }
     }
 
     const applyTicketResult = (tkt: Ticket, ev: EventItem | null) => {
       setScannedTicket(tkt);
       setMatchedEvent(ev);
-      setPresentMembers(tkt.members || []);
+      if (pInfo) {
+        const idxMatch = pInfo.participantCode.match(/-P(\d+)$/i);
+        const idx = idxMatch ? Math.max(0, Number(idxMatch[1]) - 1) : 0;
+        const resolvedName = pInfo.name || tkt.members?.[idx] || tkt.userName;
+        const resolvedEmail = pInfo.email || tkt.memberEmails?.[idx] || tkt.userEmail;
+        setScannedParticipant({
+          participantCode: pInfo.participantCode,
+          name: resolvedName,
+          email: resolvedEmail,
+        });
+        setPresentMembers(resolvedName ? [resolvedName] : tkt.members || []);
+      } else {
+        setScannedParticipant(null);
+        setPresentMembers(tkt.members || []);
+      }
 
-      if (isCheckedInForDay(tkt, checkInDay)) {
+      const dayMembersKey =
+        checkInDay === 2
+          ? 'day2PresentMembers'
+          : checkInDay === 3
+          ? 'day3PresentMembers'
+          : 'day1PresentMembers';
+      const existingPresent =
+        ((tkt as unknown as Record<string, string[] | undefined>)[dayMembersKey]) ||
+        [];
+      const resolvedTargetName = pInfo
+        ? pInfo.name || tkt.members?.[Number(pInfo.participantCode.match(/-P(\d+)$/i)?.[1] || 1) - 1]
+        : null;
+      const alreadyCheckedIn =
+        isCheckedInForDay(tkt, checkInDay) &&
+        (!resolvedTargetName || existingPresent.includes(resolvedTargetName));
+
+      if (alreadyCheckedIn) {
         const atKey =
           checkInDay === 2
             ? tkt.day2CheckedInAt
@@ -392,7 +442,10 @@ export function QrScannerPage() {
   const handleAdmit = async () => {
     if (!scannedTicket) return;
     setIsProcessing(true);
-    const res = await checkInTicket(scannedTicket.code, { day: checkInDay, presentMembers });
+    const res = await checkInTicket(
+      scannedParticipant?.participantCode || scannedTicket.code,
+      { day: checkInDay, presentMembers }
+    );
     setIsProcessing(false);
 
     if (res.ok && res.ticket) {
@@ -723,18 +776,25 @@ export function QrScannerPage() {
                     <span>{scannedTicket.assignedRoom || 'Unassigned Room'}</span>
                   </div>
                   <div className="mt-2.5 font-serif text-2xl font-bold text-[#F4E9E4]">
-                    {scannedTicket.userName}
+                    {scannedParticipant?.name || scannedTicket.userName}
                   </div>
                   <div className="mt-0.5 font-mono text-xs text-[#E8C4B0]">
-                    Team: {scannedTicket.teamName} &bull; {scannedTicket.code}
+                    Team: {scannedTicket.teamName} &bull; {scannedParticipant?.participantCode || scannedTicket.code}
                   </div>
+                  {scannedParticipant?.email && (
+                    <div className="mt-0.5 font-mono text-[11px] text-[#B89AA2]">
+                      {scannedParticipant.email}
+                    </div>
+                  )}
                 </div>
 
                 {/* Ticket Details */}
                 <div className="rounded-xl border border-[#E4E0D8] bg-[#FAF8F5] p-4 space-y-2.5 font-mono text-xs">
                   <div className="flex justify-between items-center border-b border-[#E4E0D8] pb-2">
-                    <span className="text-[#6B6861]">Ticket Code:</span>
-                    <span className="text-sm font-bold text-[#141413]">{scannedTicket.code}</span>
+                    <span className="text-[#6B6861]">Pass ID:</span>
+                    <span className="text-sm font-bold text-[#141413]">
+                      {scannedParticipant?.participantCode || scannedTicket.code}
+                    </span>
                   </div>
 
                   <div className="flex justify-between">

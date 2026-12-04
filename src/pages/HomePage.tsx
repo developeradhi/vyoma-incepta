@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { getStaffHomePath } from '../utils/roleRouting';
 import { motion, useScroll } from 'framer-motion';
 import {
   ArrowRight,
@@ -64,9 +65,19 @@ function HeroCountdown({ targetIso }: { targetIso: string }) {
 
 export function HomePage() {
   const { currentUser, events, submissions, updateEvent, notify } = useCampus();
+  const navigate = useNavigate();
   const { scrollYProgress } = useScroll();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [editorTab, setEditorTab] = useState<'hero' | 'rounds' | 'prizes' | 'faqs' | null>(null);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const staffPath = getStaffHomePath(currentUser.role);
+    if (!staffPath) return;
+    if (sessionStorage.getItem('incepta_role_entry_routed') === currentUser.id) return;
+    sessionStorage.setItem('incepta_role_entry_routed', currentUser.id);
+    navigate(staffPath, { replace: true });
+  }, [currentUser, navigate]);
 
   const canEdit = canEditSiteContent(currentUser);
 

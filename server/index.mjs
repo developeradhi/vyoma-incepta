@@ -2021,21 +2021,64 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
+    const resolveTicketAndParticipant = (rawCode) => {
+      const cleanCode = String(rawCode || '').trim();
+      let baseCode = cleanCode;
+      let participantCode = null;
+      let participantName = null;
+      let participantEmail = null;
+      let memberIndex = null;
+
+      if (cleanCode.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(cleanCode);
+          if (parsed.code || parsed.teamId) baseCode = String(parsed.code || parsed.teamId).trim();
+          if (parsed.participantCode) participantCode = String(parsed.participantCode).trim().toUpperCase();
+          if (parsed.name) participantName = String(parsed.name).trim();
+          if (parsed.email) participantEmail = String(parsed.email).trim().toLowerCase();
+        } catch {}
+      }
+
+      const suffixMatch = (participantCode || baseCode).match(/^([A-Z0-9-]+)-P(\d+)$/i);
+      if (suffixMatch) {
+        baseCode = suffixMatch[1].toUpperCase();
+        participantCode = `${baseCode}-P${suffixMatch[2]}`;
+        memberIndex = Math.max(0, Number(suffixMatch[2]) - 1);
+      }
+
+      const upperBase = baseCode.toUpperCase();
+      const ticket = db.tickets.find(
+        (t) => t.code.toUpperCase() === upperBase || t.id === baseCode || t.id === cleanCode
+      );
+      if (!ticket) return { ticket: null, scannedParticipant: null };
+
+      let scannedParticipant = null;
+      if (participantCode || participantName || participantEmail) {
+        const members = Array.isArray(ticket.members) ? ticket.members : [];
+        const memberEmails = Array.isArray(ticket.memberEmails) ? ticket.memberEmails : [];
+        const idx =
+          memberIndex !== null && memberIndex < members.length
+            ? memberIndex
+            : participantEmail
+            ? memberEmails.findIndex((em) => String(em || '').trim().toLowerCase() === participantEmail)
+            : -1;
+        const resolvedIdx = idx >= 0 ? idx : 0;
+        scannedParticipant = {
+          participantCode: participantCode || `${ticket.code}-P${resolvedIdx + 1}`,
+          name: participantName || members[resolvedIdx] || ticket.userName,
+          email: participantEmail || memberEmails[resolvedIdx] || ticket.userEmail,
+          index: resolvedIdx,
+          role: resolvedIdx === 0 ? 'Team Leader' : 'Team Member',
+        };
+      }
+      return { ticket, scannedParticipant };
+    };
+
     // TICKET QR VERIFY
     if (req.method === 'POST' && p === '/api/tickets/verify') {
       if (!isStaffPlus) return send(res, 403, { error: 'Staff access required for ticket verification' });
       const { code } = await readJson(req);
-      const cleanCode = String(code || '').trim();
-      let ticket = db.tickets.find((t) => t.code.toUpperCase() === cleanCode.toUpperCase() || t.id === cleanCode);
-
-      if (!ticket && cleanCode.startsWith('{')) {
-        try {
-          const parsed = JSON.parse(cleanCode);
-          if (parsed.code) {
-            ticket = db.tickets.find((t) => t.code.toUpperCase() === parsed.code.toUpperCase() || t.id === parsed.code);
-          }
-        } catch {}
-      }
+      const { ticket, scannedParticipant } = resolveTicketAndParticipant(code);
 
       if (!ticket) {
         return send(res, 404, { error: 'Invalid QR Code: Ticket not found in BIET registry.' });
@@ -2046,6 +2089,7 @@ const server = http.createServer(async (req, res) => {
         valid: ticket.status === 'confirmed',
         ticket,
         event: ev,
+        scannedParticipant,
       });
     }
 
@@ -2053,21 +2097,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && p === '/api/tickets/check-in') {
       if (!isStaffPlus) return send(res, 403, { error: 'Staff access required to admit attendees' });
       const { code, ticketId, kitCollected, foodRedeemed, day, presentMembers } = await readJson(req);
-      const cleanCode = String(code || ticketId || '').trim();
       const checkDay = day === 2 || day === 3 ? day : 1;
       const dayKey = `day${checkDay}CheckedIn`;
       const dayAtKey = `day${checkDay}CheckedInAt`;
       const dayByKey = `day${checkDay}CheckedInBy`;
+      const dayMembersKey = `day${checkDay}PresentMembers`;
 
-      let ticket = db.tickets.find((t) => t.code.toUpperCase() === cleanCode.toUpperCase() || t.id === cleanCode);
-      if (!ticket && cleanCode.startsWith('{')) {
-        try {
-          const parsed = JSON.parse(cleanCode);
-          if (parsed.code) {
-            ticket = db.tickets.find((t) => t.code.toUpperCase() === parsed.code.toUpperCase() || t.id === parsed.code);
-          }
-        } catch {}
-      }
+      const { ticket, scannedParticipant } = resolveTicketAndParticipant(code || ticketId || '');
 
       if (!ticket) {
         return send(res, 404, { error: 'Ticket not found.' });
@@ -2090,23 +2126,31 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      const existingPresent = Array.isArray(ticket[dayMembersKey]) ? ticket[dayMembersKey] : [];
       if (ticket[dayKey]) {
-        return send(res, 409, {
-          error: `ALREADY CHECKED IN FOR DAY ${checkDay} at ${new Date(ticket[dayAtKey]).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} by ${ticket[dayByKey] || 'Staff'}!`,
-          alreadyCheckedIn: true,
-          ticket,
-        });
+        const participantAlreadyIn =
+          !scannedParticipant || existingPresent.includes(scannedParticipant.name);
+        if (participantAlreadyIn) {
+          return send(res, 409, {
+            error: `ALREADY CHECKED IN FOR DAY ${checkDay} at ${new Date(ticket[dayAtKey]).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} by ${ticket[dayByKey] || 'Staff'}!`,
+            alreadyCheckedIn: true,
+            ticket,
+          });
+        }
       }
 
       const nowIso = new Date().toISOString();
       const teamMembers = Array.isArray(ticket.members) ? ticket.members : [];
-      const cleanPresent = Array.isArray(presentMembers)
+      const incomingPresent = Array.isArray(presentMembers)
         ? presentMembers.map((m) => String(m).trim()).filter((m) => m && teamMembers.includes(m))
+        : scannedParticipant
+        ? [scannedParticipant.name]
         : teamMembers;
+      const cleanPresent = Array.from(new Set([...existingPresent, ...incomingPresent]));
       ticket[dayKey] = true;
-      ticket[dayAtKey] = nowIso;
-      ticket[dayByKey] = authUser.name;
-      ticket[`day${checkDay}PresentMembers`] = cleanPresent;
+      ticket[dayAtKey] = ticket[dayAtKey] || nowIso;
+      ticket[dayByKey] = ticket[dayByKey] || authUser.name;
+      ticket[dayMembersKey] = cleanPresent;
       ticket.presentMembers = cleanPresent;
       ticket.checkedIn = true;
       ticket.checkedInAt = nowIso;
@@ -2331,26 +2375,30 @@ const server = http.createServer(async (req, res) => {
         return send(res, 429, { error: 'Too many payment submissions. Please wait a minute.' });
       }
       const { ticketId, utrNumber } = await readJson(req);
-      const cleanUtr = String(utrNumber || '').trim();
-      if (!ticketId || !cleanUtr) {
-        return send(res, 400, { error: 'Ticket ID and UTR / Reference number are required' });
-      }
-      if (cleanUtr.length < 6 || cleanUtr.length > 50) {
-        return send(res, 400, { error: 'Invalid UTR / Transaction ID (must be between 6 and 50 characters)' });
-      }
-
-      const duplicateUtr = (db.payments || []).find(
-        (pay) =>
-          pay.utrNumber &&
-          pay.utrNumber.toLowerCase() === cleanUtr.toLowerCase() &&
-          (pay.status === 'pending' || pay.status === 'approved')
-      );
-      if (duplicateUtr) {
-        return send(res, 409, { error: 'This UTR / Transaction ID has already been submitted.' });
+      if (!ticketId) {
+        return send(res, 400, { error: 'Ticket ID is required' });
       }
 
       const ticket = db.tickets.find((t) => t.id === ticketId);
       if (!ticket) return send(res, 404, { error: 'Ticket not found' });
+
+      const rawUtr = String(utrNumber || '').trim();
+      const cleanUtr = rawUtr || `UPI Note: ${ticket.teamName} (${ticket.code})`;
+      if (rawUtr && (rawUtr.length < 6 || rawUtr.length > 50)) {
+        return send(res, 400, { error: 'Invalid UTR / Transaction ID (must be between 6 and 50 characters)' });
+      }
+
+      if (rawUtr) {
+        const duplicateUtr = (db.payments || []).find(
+          (pay) =>
+            pay.utrNumber &&
+            pay.utrNumber.toLowerCase() === cleanUtr.toLowerCase() &&
+            (pay.status === 'pending' || pay.status === 'approved')
+        );
+        if (duplicateUtr) {
+          return send(res, 409, { error: 'This UTR / Transaction ID has already been submitted.' });
+        }
+      }
       if (
         ticket.userId !== authUser.id &&
         (!ticket.userEmail || ticket.userEmail.toLowerCase() !== authUser.email.toLowerCase())

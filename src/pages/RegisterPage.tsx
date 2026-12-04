@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Lock, QrCode, ShieldCheck, Users } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Lock, QrCode, ShieldCheck, Users } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useCampus } from '../store/CampusContext';
 import { BietEmblem, UnicsLogo, VyomaLogo } from '../components/BrandLogos';
@@ -8,7 +8,6 @@ import { TeamQrTicket } from '../components/TeamQrTicket';
 import type { Ticket } from '../types';
 
 const DRAFT_KEY = 'incepta_reg_draft_v2';
-const STEPS = ['Leader', 'Team (3-4)', 'Review', 'Pay by UPI'] as const;
 
 interface MemberRow {
   name: string;
@@ -27,8 +26,19 @@ interface RegDraft {
   utrNumber: string;
 }
 
+const TEAM_PREFIXES = [
+  'Nova', 'Cipher', 'Apex', 'Quantum', 'Vertex', 'Pulse', 'Aether', 'Nexus',
+  'Zenith', 'Prism', 'Vector', 'Helix', 'Orion', 'Vortex', 'Cobalt', 'Krypton',
+];
+
 function generateTeamCode() {
   return `INC-${Math.floor(1000 + Math.random() * 9000)}`;
+}
+
+function generateTeamName(teamCode: string) {
+  const digits = teamCode.replace(/\D/g, '') || String(Math.floor(1000 + Math.random() * 9000));
+  const idx = Number(digits) % TEAM_PREFIXES.length;
+  return `${TEAM_PREFIXES[idx]}-${digits}`;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,7 +52,6 @@ export function RegisterPage() {
     bookTicket,
     submitPayment,
     registerLeaderAccount,
-    setAccountPassword,
     loginWithOAuthToken,
     lastError,
     clearLastError,
@@ -59,24 +68,31 @@ export function RegisterPage() {
       const saved = localStorage.getItem(DRAFT_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as RegDraft;
-        return { ...parsed, teamCode: parsed.teamCode || generateTeamCode() };
+        const code = parsed.teamCode || generateTeamCode();
+        return {
+          ...parsed,
+          teamCode: code,
+          teamName: parsed.teamName && parsed.teamName.trim().length >= 2 ? parsed.teamName : generateTeamName(code),
+        };
       }
     } catch {
       // ignore invalid draft
     }
+    const initialCode = generateTeamCode();
+    const initialMin = Math.max(1, defaultEvent?.teamMin ?? 2);
+    const initialMembers: MemberRow[] = [
+      { name: currentUser?.name ?? '', email: currentUser?.email ?? '' },
+      ...Array.from({ length: Math.max(0, initialMin - 1) }, () => ({ name: '', email: '' })),
+    ];
     return {
       eventId: defaultEvent?.id ?? 'evt-hackbiet',
-      teamCode: generateTeamCode(),
+      teamCode: initialCode,
       leaderName: currentUser?.name ?? '',
       leaderPhone: '',
       leaderEmail: currentUser?.email ?? '',
       college: currentUser?.college ?? '',
-      teamName: '',
-      members: [
-        { name: currentUser?.name ?? '', email: currentUser?.email ?? '' },
-        { name: '', email: '' },
-        { name: '', email: '' },
-      ],
+      teamName: generateTeamName(initialCode),
+      members: initialMembers,
       utrNumber: '',
     };
   });
@@ -88,8 +104,6 @@ export function RegisterPage() {
   const [checkingStep, setCheckingStep] = useState(false);
   const [createdTicket, setCreatedTicket] = useState<Ticket | null>(null);
   const [leaderPassword, setLeaderPassword] = useState('');
-  const [postRegPassword, setPostRegPassword] = useState('');
-  const [postRegPasswordSaved, setPostRegPasswordSaved] = useState(false);
 
   const selectedEvent = useMemo(
     () => events.find((e) => e.id === draft.eventId) ?? defaultEvent,
@@ -100,6 +114,40 @@ export function RegisterPage() {
     selectedEvent?.title && !/hack\s*biet/i.test(selectedEvent.title)
       ? selectedEvent.title
       : 'INCEPTA';
+
+  const teamMin = Math.max(1, selectedEvent?.teamMin ?? 2);
+  const teamMax = Math.max(teamMin, selectedEvent?.teamMax ?? 4);
+  const steps = useMemo(
+    () => [
+      'Leader',
+      `Team (${teamMin === teamMax ? teamMin : `${teamMin}-${teamMax}`})`,
+      'Review',
+      'Pay by UPI',
+    ] as const,
+    [teamMin, teamMax]
+  );
+
+  useEffect(() => {
+    setDraft((prev) => {
+      let next = [...prev.members];
+      // Trim trailing empty rows if event teamMin decreased (e.g. 3 -> 2)
+      while (
+        next.length > teamMin &&
+        !next[next.length - 1].name.trim() &&
+        !next[next.length - 1].email.trim()
+      ) {
+        next.pop();
+      }
+      if (next.length > teamMax) {
+        next = next.slice(0, teamMax);
+      }
+      while (next.length < teamMin) {
+        next.push({ name: '', email: '' });
+      }
+      if (next.length === prev.members.length) return prev;
+      return { ...prev, members: next };
+    });
+  }, [teamMin, teamMax]);
 
   useEffect(() => {
     try {
@@ -166,7 +214,7 @@ export function RegisterPage() {
 
   const fee = selectedEvent?.studentFee ?? 100;
   const teamCode = draft.teamCode || 'INC-2026';
-  const paymentNote = `Team: ${draft.teamName.trim() || 'Team'} | Code: ${teamCode}`;
+  const paymentNote = `Team: ${draft.teamName.trim() || 'Team'} | ID: ${teamCode}`;
   const upiUri = `upi://pay?pa=${encodeURIComponent(upiConfig.upiId)}&pn=${encodeURIComponent(
     upiConfig.upiName
   )}&am=${fee}&cu=INR&tn=${encodeURIComponent(paymentNote)}`;
@@ -190,15 +238,16 @@ export function RegisterPage() {
         nextErr.leaderEmail = 'Enter a valid email address (e.g. mail@mail.com).';
       }
       if (!draft.college.trim()) nextErr.college = 'College / institution is required.';
+      if (!currentUser && leaderPassword.length < 8) {
+        nextErr.leaderPassword = 'Create an account password (at least 8 characters) before continuing.';
+      }
     }
     if (s === 1) {
       if (draft.teamName.trim().length < 2) {
         nextErr.teamName = 'Team name must be at least 2 characters.';
       }
-      const min = Math.max(3, selectedEvent?.teamMin ?? 3);
-      const max = Math.min(4, selectedEvent?.teamMax ?? 4);
-      if (draft.members.length < min || draft.members.length > max) {
-        nextErr.members = `Team must have ${min} to ${max} members.`;
+      if (draft.members.length < teamMin || draft.members.length > teamMax) {
+        nextErr.members = `Team must have ${teamMin === teamMax ? teamMin : `${teamMin} to ${teamMax}`} members.`;
       }
       const seenEmails = new Set<string>();
       for (let i = 0; i < draft.members.length; i++) {
@@ -214,14 +263,6 @@ export function RegisterPage() {
         } else {
           seenEmails.add(em);
         }
-      }
-    }
-    if (s === 3) {
-      if (fee > 0 && draft.utrNumber.trim().length < 8) {
-        nextErr.utrNumber = 'Enter a valid 8+ character UPI / UTR reference.';
-      }
-      if (!currentUser && leaderPassword.length < 8) {
-        nextErr.leaderPassword = 'Create an account password (at least 8 characters) to access your pass later.';
       }
     }
     setErrors(nextErr);
@@ -292,41 +333,10 @@ export function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearLastError();
-    if (!validateStep(3) || !selectedEvent) return;
+    if (!selectedEvent) return;
+    if (!validateStep(0) || !validateStep(1)) return;
     setBusy(true);
 
-    if (fee > 0 && draft.utrNumber.trim()) {
-      try {
-        const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token');
-        const checkRes = await fetch('/api/registrations/check', {
-          method: 'POST',
-          cache: 'no-store',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({
-            eventId: selectedEvent.id,
-            leaderEmail: draft.leaderEmail.trim(),
-            memberEmails: draft.members.map((m) => m.email.trim()),
-            utrNumber: draft.utrNumber.trim(),
-          }),
-        });
-        const checkData = await checkRes.json().catch(() => ({}));
-        if (!checkRes.ok) {
-          const msg = checkData.error || 'Duplicate registration or UTR detected.';
-          if (checkData.field === 'utrNumber') {
-            setErrors((prev) => ({ ...prev, utrNumber: msg }));
-          } else {
-            setErrors((prev) => ({ ...prev, utrNumber: msg }));
-          }
-          setBusy(false);
-          return;
-        }
-      } catch {
-        // Fallback to server validation during submit
-      }
-    }
     if (!currentUser) {
       const account = await registerLeaderAccount(
         draft.leaderName.trim(),
@@ -353,8 +363,11 @@ export function RegisterPage() {
       teamCode
     );
     let paymentSubmitted = false;
-    if (ticket && fee > 0 && draft.utrNumber.trim()) {
-      const pay = await submitPayment(ticket.id, draft.utrNumber.trim());
+    if (ticket && fee > 0) {
+      const pay = await submitPayment(
+        ticket.id,
+        `UPI Note: ${draft.teamName.trim()} (${teamCode})`
+      );
       paymentSubmitted = Boolean(pay);
     }
     setBusy(false);
@@ -364,8 +377,8 @@ export function RegisterPage() {
       notify(
         fee > 0
           ? paymentSubmitted
-            ? `Registration & payment (UTR ${draft.utrNumber.trim()}) submitted! Approval pending.`
-            : 'Ticket created, but payment submission failed — please submit UTR from My Passes.'
+            ? `Registration submitted for ${draft.teamName.trim()} (${teamCode})! Payment confirmation pending.`
+            : 'Ticket created, but payment sync failed — please check My Passes.'
           : 'Registration submitted! Your pass preview is ready.'
       );
     }
@@ -394,43 +407,6 @@ export function RegisterPage() {
           </p>
           <div className="mt-6">
             <TeamQrTicket ticket={createdTicket} event={selectedEvent} />
-          </div>
-
-          <div className="mt-6 rounded-2xl border border-[#2A2229] bg-[#07070A] p-4">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#E8C4B0]">
-              <Lock className="h-3.5 w-3.5" />
-              {postRegPasswordSaved ? 'Account Login Password Updated' : 'Set or Update Account Login Password'}
-            </div>
-            <p className="mt-1 text-[11px] text-[#B89AA2]">
-              Use your email ({draft.leaderEmail || currentUser?.email}) and password to sign in anytime and view your pass.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <input
-                type="password"
-                minLength={8}
-                value={postRegPassword}
-                onChange={(e) => setPostRegPassword(e.target.value)}
-                placeholder="New password (min 8 chars)"
-                className="flex-1 min-w-[180px] rounded-xl border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#B89AA2] outline-none focus:border-[#E8C4B0]"
-              />
-              <button
-                type="button"
-                onClick={async () => {
-                  if (postRegPassword.length < 8) {
-                    notify('Password must be at least 8 characters.');
-                    return;
-                  }
-                  const ok = await setAccountPassword(postRegPassword);
-                  if (ok) {
-                    setPostRegPasswordSaved(true);
-                    setPostRegPassword('');
-                  }
-                }}
-                className="rounded-xl bg-[#E8C4B0] px-4 py-2 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
-              >
-                {postRegPasswordSaved ? 'Saved ✓' : 'Save Password'}
-              </button>
-            </div>
           </div>
 
           <div className="mt-6 flex flex-wrap gap-3">
@@ -472,22 +448,9 @@ export function RegisterPage() {
             </h1>
           </div>
           <span className="rounded-full border border-[#2A2229] bg-[#07070A] px-3 py-1 font-mono text-xs text-[#F2D9A6]">
-            Step {step + 1} / {STEPS.length}
+            Step {step + 1} / {steps.length}
           </span>
         </div>
-
-        {fee > 0 && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-500/40 bg-amber-950/25 px-4 py-3 text-xs text-amber-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-            <div className="leading-relaxed">
-              <strong className="font-semibold text-amber-100">
-                Heads up before registering:
-              </strong>{' '}
-              On Step 4, after paying <span className="font-mono font-bold text-[#F2D9A6]">₹{fee}</span> via UPI, remember to{' '}
-              <strong className="text-amber-100">copy the 12-digit UTR / UPI Reference Number</strong> from your payment receipt (GPay / PhonePe / Paytm) so you can paste it to complete registration.
-            </div>
-          </div>
-        )}
 
         {!currentUser && (
           <div className="mt-4 space-y-3 rounded-2xl border border-[#F2D9A6]/40 bg-[#07070A] p-4 text-xs text-[#F4E9E4]">
@@ -515,14 +478,14 @@ export function RegisterPage() {
               Continue with Google
             </a>
             <p className="text-[11px] text-[#D0BCC2]">
-              Or fill all steps directly — you will set your password in the final step.
+              Or fill Step 1 below — you will set your account password right here before continuing.
             </p>
           </div>
         )}
 
         {/* Progress Bar */}
         <div className="mt-5 grid grid-cols-4 gap-2" role="progressbar" aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={4}>
-          {STEPS.map((label, idx) => (
+          {steps.map((label, idx) => (
             <div key={label} className="space-y-1.5">
               <div
                 className={`h-1.5 rounded-full transition-colors ${
@@ -591,57 +554,80 @@ export function RegisterPage() {
                   {errors.college && <p className="mt-1 text-xs text-[#C98B9B]">{errors.college}</p>}
                 </div>
               </div>
+              {!currentUser && (
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-[#E8C4B0]">
+                    <Lock className="h-3.5 w-3.5" /> Create Account Password (for future login)
+                  </label>
+                  <input
+                    type="password"
+                    minLength={8}
+                    value={leaderPassword}
+                    onChange={(e) => setLeaderPassword(e.target.value)}
+                    placeholder="Minimum 8 characters"
+                    className="mt-1 w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] placeholder:text-[#B89AA2] outline-none focus:border-[#E8C4B0]"
+                  />
+                  {errors.leaderPassword && (
+                    <p className="mt-1 text-xs text-[#C98B9B]">{errors.leaderPassword}</p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
           {step === 1 && (
             <div className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-[#E8C4B0]">Team Name</label>
-                <input
-                  value={draft.teamName}
-                  onChange={(e) => setDraft({ ...draft, teamName: e.target.value })}
-                  placeholder="e.g. Quantum Builders"
-                  className="mt-1 w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
-                />
-                {errors.teamName && <p className="mt-1 text-xs text-[#C98B9B]">{errors.teamName}</p>}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-[#E8C4B0]">
+                    <Lock className="h-3 w-3" /> Assigned Team Name (Auto-Generated)
+                  </label>
+                  <input
+                    readOnly
+                    tabIndex={-1}
+                    value={draft.teamName}
+                    className="mt-1 w-full cursor-not-allowed rounded-xl border border-[#2A2229] bg-[#07070A]/80 px-3.5 py-2.5 font-semibold text-sm text-[#F2D9A6] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-[#E8C4B0]">
+                    <Lock className="h-3 w-3" /> Assigned Team ID
+                  </label>
+                  <input
+                    readOnly
+                    tabIndex={-1}
+                    value={teamCode}
+                    className="mt-1 w-full cursor-not-allowed rounded-xl border border-[#2A2229] bg-[#07070A]/80 px-3.5 py-2.5 font-mono font-bold text-sm text-[#F4E9E4] outline-none"
+                  />
+                </div>
               </div>
               <div>
                 <div className="flex items-center justify-between">
                   <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E8C4B0]">
-                    <Users className="h-3.5 w-3.5" /> Team Members (3 to 4 Total, Including Team Leader)
+                    <Users className="h-3.5 w-3.5" /> Team Members ({teamMin === teamMax ? teamMin : `${teamMin} to ${teamMax}`} Total, Including Team Leader)
                   </label>
-                  <div className="flex gap-3">
-                    {draft.members.length > 3 && (
-                      <button
-                        type="button"
-                        onClick={() => setDraft({ ...draft, members: draft.members.slice(0, 3) })}
-                        className="font-mono text-[11px] text-[#C98B9B] hover:underline"
-                      >
-                        Remove P4
-                      </button>
-                    )}
-                    {draft.members.length < 4 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraft({
-                            ...draft,
-                            members: [...draft.members, { name: '', email: '' }],
-                          })
-                        }
-                        className="font-mono text-[11px] text-[#F2D9A6] hover:underline"
-                      >
-                        + Add Member 4
-                      </button>
-                    )}
-                  </div>
                 </div>
                 <div className="mt-2 space-y-2.5">
                   {draft.members.map((m, idx) => (
                     <div key={idx} className="rounded-xl border border-[#2A2229] bg-[#07070A] p-3">
-                      <div className="mb-1.5 font-mono text-[10px] font-bold uppercase text-[#F2D9A6]">
-                        Member P{idx + 1} {idx === 0 ? '(Team Leader — Auto-Included)' : ''}
+                      <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] font-bold uppercase text-[#F2D9A6]">
+                        <span>
+                          Member P{idx + 1} {idx === 0 ? '(Team Leader — Auto-Included)' : ''}
+                        </span>
+                        {idx >= teamMin && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraft({
+                                ...draft,
+                                members: draft.members.filter((_, i) => i !== idx),
+                              })
+                            }
+                            className="text-[#C98B9B] hover:underline"
+                          >
+                            Remove P{idx + 1}
+                          </button>
+                        )}
                       </div>
                       <div className="grid gap-2 sm:grid-cols-2">
                         <div>
@@ -680,6 +666,20 @@ export function RegisterPage() {
                       </div>
                     </div>
                   ))}
+                  {draft.members.length < teamMax && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          members: [...draft.members, { name: '', email: '' }],
+                        })
+                      }
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#E8C4B0]/40 bg-[#07070A]/60 py-3 font-mono text-xs font-semibold text-[#F2D9A6] transition hover:border-[#E8C4B0] hover:bg-[#101015]"
+                    >
+                      + Add Member P{draft.members.length + 1}
+                    </button>
+                  )}
                 </div>
                 {errors.members && <p className="mt-1 text-xs text-[#C98B9B]">{errors.members}</p>}
               </div>
@@ -699,8 +699,10 @@ export function RegisterPage() {
                 </span>
               </div>
               <div className="flex justify-between border-b border-[#2A2229] pb-2">
-                <span className="text-[#B89AA2]">Team Name</span>
-                <span className="font-semibold text-[#E8C4B0]">{draft.teamName}</span>
+                <span className="text-[#B89AA2]">Team Name &amp; ID</span>
+                <span className="font-semibold text-[#E8C4B0]">
+                  {draft.teamName} <span className="font-mono text-[#F2D9A6]">({teamCode})</span>
+                </span>
               </div>
               <div className="border-b border-[#2A2229] pb-2">
                 <span className="text-[#B89AA2] block mb-1">Members ({draft.members.length})</span>
@@ -730,12 +732,6 @@ export function RegisterPage() {
                 </div>
               ) : (
                 <>
-                  <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-200">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-                    <span>
-                      <strong>Copy your UTR number</strong> from your UPI app right after paying ₹{fee}, then paste it below before submitting.
-                    </span>
-                  </div>
                   <div className="flex flex-col items-center gap-4 sm:flex-row">
                     <div className="qr-light-box shrink-0 rounded-xl border-2 border-[#E8C4B0] bg-white p-2">
                       {upiQr ? (
@@ -764,7 +760,8 @@ export function RegisterPage() {
                         </button>
                       </div>
                       <p>Payee: <span className="font-semibold text-[#F4E9E4]">{upiConfig.upiName}</span></p>
-                      <p>Team Code: <span className="font-mono font-bold text-[#F2D9A6]">{teamCode}</span></p>
+                      <p>Team Name: <span className="font-semibold text-[#E8C4B0]">{draft.teamName}</span></p>
+                      <p>Team ID: <span className="font-mono font-bold text-[#F2D9A6]">{teamCode}</span></p>
                       <p>Payment Note: <span className="font-mono text-[#F4E9E4]">{paymentNote}</span></p>
                       <a
                         href={upiUri}
@@ -772,39 +769,12 @@ export function RegisterPage() {
                       >
                         Open UPI App &amp; Pay ₹{fee}
                       </a>
-                      <p className="pt-1">On Laptop? Scan the QR code with any mobile UPI app. On Mobile? Tap the button above, then enter your 12-digit UTR below.</p>
+                      <p className="pt-1">
+                        Scan the QR code (or tap Pay on mobile). Your Team Name &amp; Team ID are automatically attached in the payment note — once paid, click Complete Registration below.
+                      </p>
                     </div>
                   </div>
-                  <div>
-                    <label className="text-xs font-semibold text-[#E8C4B0]">UPI / UTR Reference Number</label>
-                    <input
-                      value={draft.utrNumber}
-                      onChange={(e) => setDraft({ ...draft, utrNumber: e.target.value })}
-                      placeholder="e.g. 432198765432"
-                      className="mt-1 w-full rounded-xl border border-[#2A2229] bg-[#101015] px-3.5 py-2.5 font-mono text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
-                    />
-                    {errors.utrNumber && <p className="mt-1 text-xs text-[#C98B9B]">{errors.utrNumber}</p>}
-                  </div>
                 </>
-              )}
-
-              {!currentUser && (
-                <div className="border-t border-[#2A2229] pt-4">
-                  <label className="flex items-center gap-1.5 text-xs font-semibold text-[#E8C4B0]">
-                    <Lock className="h-3.5 w-3.5" /> Create Account Password (for future login)
-                  </label>
-                  <input
-                    type="password"
-                    minLength={8}
-                    value={leaderPassword}
-                    onChange={(e) => setLeaderPassword(e.target.value)}
-                    placeholder="Minimum 8 characters"
-                    className="mt-1 w-full rounded-xl border border-[#2A2229] bg-[#101015] px-3.5 py-2.5 text-sm text-[#F4E9E4] placeholder:text-[#B89AA2] outline-none focus:border-[#E8C4B0]"
-                  />
-                  {errors.leaderPassword && (
-                    <p className="mt-1 text-xs text-[#C98B9B]">{errors.leaderPassword}</p>
-                  )}
-                </div>
               )}
             </div>
           )}

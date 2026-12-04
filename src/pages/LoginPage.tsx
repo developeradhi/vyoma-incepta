@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCampus } from '../store/CampusContext';
 import { BietEmblem, UnicsLogo, VyomaLogo } from '../components/BrandLogos';
+import { getRoleHomePath } from '../utils/roleRouting';
 
 export function LoginPage() {
   const { currentUser, login, loginWithOAuthToken, signup, sendOtp, verifyOtp, logout, notify } =
@@ -26,16 +27,6 @@ export function LoginPage() {
     !email.trim().toLowerCase().endsWith('@bietdvg.edu') &&
     !email.trim().toLowerCase().endsWith('@biet.edu');
 
-  const routeByRole = (role: string) => {
-    if (role === 'superadmin' || role === 'admin') return '/admin';
-    if (role === 'organizer') return '/organizer';
-    if (role === 'treasurer') return '/payments';
-    if (role === 'judge') return '/judge';
-    if (role === 'supervisor') return '/supervisor';
-    if (role === 'volunteer') return '/scanner';
-    return '/tickets';
-  };
-
   // Handle incoming OAuth redirect token or error
   useEffect(() => {
     const oauthToken = searchParams.get('oauth_token');
@@ -47,7 +38,8 @@ export function LoginPage() {
         setBusy(false);
         setSearchParams({}, { replace: true });
         if (u) {
-          navigate(routeByRole(u.role));
+          sessionStorage.setItem('incepta_role_entry_routed', u.id);
+          navigate(getRoleHomePath(u.role));
         }
       });
     } else if (oauthError) {
@@ -85,7 +77,8 @@ export function LoginPage() {
         : await signup(name, email, password, college, isExternalEmail ? otp : undefined);
     setBusy(false);
     if (user) {
-      navigate(routeByRole(user.role));
+      sessionStorage.setItem('incepta_role_entry_routed', user.id);
+      navigate(getRoleHomePath(user.role));
     } else {
       setFormError(
         mode === 'login'
