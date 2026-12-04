@@ -88,6 +88,43 @@ export function AdminPage() {
   const [hardResetError, setHardResetError] = useState('');
   const [hardResetSuccess, setHardResetSuccess] = useState('');
 
+  // Supervisor Technical SOS Alerts
+  const [sosAlerts, setSosAlerts] = useState<
+    Array<{
+      id: string;
+      issue: string;
+      room: string;
+      eventId: string;
+      eventTitle: string;
+      reportedBy: string;
+      reportedEmail: string;
+      status: 'open' | 'resolved';
+      createdAt: string;
+      resolvedBy?: string;
+      resolvedAt?: string;
+    }>
+  >([]);
+
+  const fetchSosAlerts = async () => {
+    try {
+      const token =
+        sessionStorage.getItem('biet_auth_token') ||
+        localStorage.getItem('biet_auth_token') ||
+        '';
+      const resp = await fetch('/api/admin/sos', {
+        cache: 'no-store',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!resp.ok) return;
+      const data = await resp.json().catch(() => ({}));
+      if (Array.isArray(data.alerts)) {
+        setSosAlerts(data.alerts);
+      }
+    } catch {
+      // ignore transient network errors
+    }
+  };
+
   const isAdminPlus =
     currentUser && ['admin', 'superadmin'].includes(currentUser.role);
 
@@ -95,11 +132,13 @@ export function AdminPage() {
     if (isAdminPlus && adminUnlocked) {
       fetchUsers();
       fetchPayments();
+      fetchSosAlerts();
 
-      // Real-time auto-refresh: sync pending payments periodically
+      // Real-time auto-refresh: sync pending payments and SOS alerts periodically
       const timer = setInterval(() => {
         if (!document.hidden) {
           fetchPayments();
+          fetchSosAlerts();
         }
       }, 8000);
       return () => clearInterval(timer);
@@ -341,12 +380,14 @@ export function AdminPage() {
 
   const mainEvent = events.find((e) => e.id === 'evt-hackbiet') ?? events[0];
 
+  const openSosCount = sosAlerts.filter((a) => a.status === 'open').length;
+
   const adminTabs: { id: typeof activeTab; label: string; badge?: number }[] = [
     { id: 'payments', label: 'UPI Payments', badge: pendingPayments.length || undefined },
     { id: 'users', label: 'Users & Roles', badge: users.length || undefined },
     { id: 'participants', label: 'Participants', badge: tickets.length || undefined },
     { id: 'content', label: 'Landing Editor' },
-    { id: 'broadcast', label: 'Broadcast' },
+    { id: 'broadcast', label: 'Notifications & Broadcast', badge: openSosCount || undefined },
   ];
 
   return (
@@ -942,9 +983,98 @@ export function AdminPage() {
       </section>
       )}
 
-      {/* SECTION 3: CAMPUS EMERGENCY BROADCAST DISPATCHER */}
+      {/* SECTION 3: NOTIFICATIONS (TECHNICAL SOS) & CAMPUS EMERGENCY BROADCAST DISPATCHER */}
       {activeTab === 'broadcast' && (
-      <section className="space-y-4">
+      <section className="space-y-6">
+        {/* Technical SOS Inbox from Room Supervisors */}
+        <div className="rounded-2xl border border-rose-500/35 bg-[#101015] p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="font-mono text-xs uppercase tracking-wider text-rose-300 flex items-center gap-1.5 font-bold">
+                <AlertCircle className="w-3.5 h-3.5" /> Supervisor Technical SOS Alerts
+              </span>
+              <p className="text-xs text-[#B89AA2] mt-0.5">
+                Live high-priority alerts reported from event rooms and labs.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchSosAlerts}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0]"
+            >
+              <RefreshCw className="h-3 w-3" /> Refresh
+            </button>
+          </div>
+
+          {sosAlerts.length === 0 ? (
+            <div className="rounded-xl border border-[#2A2229] bg-[#07070A] px-4 py-5 text-center text-xs text-[#B89AA2]">
+              No Technical SOS alerts reported.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {sosAlerts.map((alert) => {
+                const isOpen = alert.status === 'open';
+                return (
+                  <div
+                    key={alert.id}
+                    className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border p-3.5 ${
+                      isOpen
+                        ? 'border-rose-500/45 bg-rose-950/20'
+                        : 'border-[#2A2229] bg-[#07070A] opacity-70'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                            isOpen
+                              ? 'bg-rose-500 text-white'
+                              : 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/50'
+                          }`}
+                        >
+                          {isOpen ? 'OPEN SOS' : 'RESOLVED'}
+                        </span>
+                        <span className="font-mono text-xs font-bold text-[#E8C4B0]">
+                          {alert.room}
+                        </span>
+                        <span className="text-[11px] text-[#B89AA2]">
+                          &bull; {alert.eventTitle} &bull; By {alert.reportedBy}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#F4E9E4] leading-relaxed">{alert.issue}</p>
+                      <div className="font-mono text-[10px] text-[#B89AA2]">
+                        Reported {new Date(alert.createdAt).toLocaleString()}
+                        {alert.resolvedBy ? ` • Resolved by ${alert.resolvedBy}` : ''}
+                      </div>
+                    </div>
+                    {isOpen && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const token =
+                            sessionStorage.getItem('biet_auth_token') ||
+                            localStorage.getItem('biet_auth_token') ||
+                            '';
+                          const resp = await fetch(`/api/admin/sos/${encodeURIComponent(alert.id)}`, {
+                            method: 'PATCH',
+                            headers: token ? { Authorization: `Bearer ${token}` } : {},
+                          });
+                          if (resp.ok) {
+                            fetchSosAlerts();
+                          }
+                        }}
+                        className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 transition-colors"
+                      >
+                        Mark Resolved
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         <div>
           <span className="font-mono text-xs uppercase tracking-wider text-[#E8C4B0] flex items-center gap-1.5 font-bold">
             <Radio className="w-3.5 h-3.5" /> Live Central Broadcast Desk

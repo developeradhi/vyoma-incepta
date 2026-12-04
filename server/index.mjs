@@ -2472,6 +2472,57 @@ const server = http.createServer(async (req, res) => {
       return send(res, 400, { error: 'Invalid action. Must be approve or reject' });
     }
 
+    // SUPERVISOR TECHNICAL SOS ALERTS -> ADMIN CONSOLE NOTIFICATIONS
+    if (req.method === 'POST' && p === '/api/supervisor/sos') {
+      if (!isStaffPlus) {
+        return send(res, 403, { error: 'Staff access required to send Technical SOS' });
+      }
+      const { issue, room, eventId } = await readJson(req);
+      const cleanIssue = String(issue || '').trim();
+      if (!cleanIssue) {
+        return send(res, 400, { error: 'Please describe the technical issue' });
+      }
+      const ev = db.events.find((e) => e.id === eventId);
+      const alert = {
+        id: `sos-${Date.now()}`,
+        issue: cleanIssue.slice(0, 600),
+        room: String(room || authUser.assignedRoom || 'Campus Venue').trim().slice(0, 120),
+        eventId: ev?.id || eventId || '',
+        eventTitle: ev?.title || 'INCEPTA',
+        reportedBy: authUser.name,
+        reportedEmail: authUser.email,
+        status: 'open',
+        createdAt: new Date().toISOString(),
+      };
+      if (!Array.isArray(db.sosAlerts)) db.sosAlerts = [];
+      db.sosAlerts.unshift(alert);
+      if (db.sosAlerts.length > 100) db.sosAlerts = db.sosAlerts.slice(0, 100);
+      saveDb(db);
+      return send(res, 200, { ok: true, alert });
+    }
+
+    if (req.method === 'GET' && p === '/api/admin/sos') {
+      if (!isAdminPlus) {
+        return send(res, 403, { error: 'Administrator access required' });
+      }
+      return send(res, 200, { alerts: Array.isArray(db.sosAlerts) ? db.sosAlerts : [] });
+    }
+
+    if (req.method === 'PATCH' && p.startsWith('/api/admin/sos/')) {
+      if (!isAdminPlus) {
+        return send(res, 403, { error: 'Administrator access required' });
+      }
+      const sosId = p.split('/').pop();
+      if (!Array.isArray(db.sosAlerts)) db.sosAlerts = [];
+      const target = db.sosAlerts.find((a) => a.id === sosId);
+      if (!target) return send(res, 404, { error: 'SOS alert not found' });
+      target.status = 'resolved';
+      target.resolvedBy = authUser.name;
+      target.resolvedAt = new Date().toISOString();
+      saveDb(db);
+      return send(res, 200, { ok: true, alert: target });
+    }
+
     // BULK PASS & E-CERTIFICATE MAILING + SUPERADMIN HARD RESET
     const BULK_MAIL_PASSWORD_HASH =
       process.env.BULK_MAIL_PASSWORD_HASH ||
@@ -2495,6 +2546,7 @@ const server = http.createServer(async (req, res) => {
       db.payments = [];
       db.submissions = [];
       db.tickets = [];
+      db.sosAlerts = [];
       db.users = wipeStaff
         ? db.users.filter((u) => u.role === 'superadmin')
         : db.users.filter(

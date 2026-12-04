@@ -76,15 +76,39 @@ export function SupervisorPage() {
     setSeatInput('');
   };
 
-  const handleSendSos = () => {
-    if (!sosIssue.trim()) return;
+  const handleSendSos = async () => {
+    if (!sosIssue.trim() || isSubmittingSos) return;
     setIsSubmittingSos(true);
-    setTimeout(() => {
-      setIsSubmittingSos(false);
+    try {
+      const token =
+        sessionStorage.getItem('biet_auth_token') ||
+        localStorage.getItem('biet_auth_token') ||
+        '';
+      const resp = await fetch('/api/supervisor/sos', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          issue: sosIssue.trim(),
+          room: assignedRoom,
+          eventId: assignedEvent?.id,
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        notify(data.error || 'Failed to send Technical SOS alert.');
+        return;
+      }
       setSosModalOpen(false);
-      notify(`[HIGH PRIORITY ALERT DISPATCHED]: "${sosIssue}" sent to Event Organizer and Admin desk.`);
+      notify(`Technical SOS dispatched to Admin Console (${assignedRoom}).`);
       setSosIssue('');
-    }, 400);
+    } catch {
+      notify('Network error sending Technical SOS.');
+    } finally {
+      setIsSubmittingSos(false);
+    }
   };
 
   if (!currentUser || !['volunteer', 'supervisor', 'organizer', 'admin', 'superadmin'].includes(currentUser.role)) {
