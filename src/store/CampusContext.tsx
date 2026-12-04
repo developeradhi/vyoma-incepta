@@ -84,7 +84,7 @@ interface CampusContextValue {
     college: string;
     role: UserRole;
   }) => Promise<boolean>;
-  removeUser: (userId: string) => Promise<void>;
+  removeUser: (userId: string, password?: string) => Promise<{ ok: boolean; error?: string }>;
   bookTicket: (
     eventId: string,
     teamName: string,
@@ -110,7 +110,7 @@ interface CampusContextValue {
       status?: Ticket['status'];
     }
   ) => Promise<boolean>;
-  deleteTeamTicket: (ticketId: string) => Promise<boolean>;
+  deleteTeamTicket: (ticketId: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   submitEntry: (eventId: string, roundId: string, content: string) => Promise<void>;
   gradeSubmission: (
     subId: string,
@@ -698,13 +698,19 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const removeUser = async (userId: string) => {
+  const removeUser = async (userId: string, password?: string) => {
     try {
-      await api(`/api/users/${userId}`, { method: 'DELETE' });
+      await api(`/api/users/${userId}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ password }),
+      });
       setUsers((prev) => prev.filter((u) => u.id !== userId));
       notify('User removed');
+      return { ok: true };
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Failed to remove user');
+      const msg = err instanceof Error ? err.message : 'Failed to remove user';
+      notify(msg);
+      return { ok: false, error: msg };
     }
   };
 
@@ -781,9 +787,12 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const deleteTeamTicket = async (ticketId: string) => {
+  const deleteTeamTicket = async (ticketId: string, password: string) => {
     try {
-      await api(`/api/tickets/${ticketId}`, { method: 'DELETE' });
+      await api(`/api/tickets/${ticketId}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ password }),
+      });
       setTickets((prev) => {
         const next = prev.filter((t) => t.id !== ticketId);
         snapshotRef.current.tickets = JSON.stringify(next);
@@ -795,10 +804,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       notify('Team deleted');
-      return true;
+      return { ok: true };
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Failed to delete team');
-      return false;
+      const msg = err instanceof Error ? err.message : 'Failed to delete team';
+      notify(msg);
+      return { ok: false, error: msg };
     }
   };
 

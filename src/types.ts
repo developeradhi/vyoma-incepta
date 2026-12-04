@@ -1,6 +1,5 @@
 export type UserRole =
   | 'participant'
-  | 'student'
   | 'volunteer'
   | 'supervisor'
   | 'judge'

@@ -62,7 +62,7 @@ export const SEED_USERS: User[] = [
     name: 'Diya Patel',
     email: 'diya@biet.edu',
     college: 'BIET',
-    role: 'student',
+    role: 'participant',
   },
   {
     id: 'u-org-1',

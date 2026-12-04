@@ -254,7 +254,7 @@ export async function clearDemoDataInSupabase({ includeStaff = false } = {}) {
         const { error: partErr } = await client
           .from('users')
           .delete()
-          .in('role', ['participant', 'student']);
+          .in('role', ['participant']);
         if (partErr) errors.push(`users(participants): ${partErr.message}`);
 
         const { error: nullAppErr } = await client

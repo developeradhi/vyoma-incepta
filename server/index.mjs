@@ -892,6 +892,10 @@ function readJson(req) {
   });
 }
 
+const BULK_MAIL_PASSWORD_HASH =
+  process.env.BULK_MAIL_PASSWORD_HASH ||
+  'cf80beb390f031c361d861821ccd80ee:73575bc9aa26287c6cd8f94fd69bb5f3d9a06f2ee6dc89fa929112a87564eb8a05156e7ad2d9f66e21e0aa125f2359c812bf8f2d7bb5766f08d766770e7cbc23';
+
 function isAllowedOrigin(origin) {
   if (!origin) return false;
   const configured = ALLOWED_ORIGIN.split(',').map((s) => s.trim()).filter(Boolean);
@@ -970,7 +974,7 @@ function handleOAuthSuccess(res, baseUrl, { email, name, provider, nextPath }) {
       name: name || cleanEmail.split('@')[0],
       email: cleanEmail,
       college: isBiet ? 'BIET' : 'External Participant',
-      role: isBiet ? 'student' : 'participant',
+      role: 'participant',
       authProvider: provider,
       createdAt: nowIso,
       lastLoginAt: nowIso,
@@ -1431,7 +1435,7 @@ const server = http.createServer(async (req, res) => {
         name: String(name).trim(),
         email: cleanEmail,
         college: String(college || 'Not specified').trim(),
-        role: isBiet ? 'student' : 'participant',
+        role: 'participant',
         authProvider: 'email',
         passwordHash: hashPassword(password),
         createdAt: new Date().toISOString(),
@@ -1479,7 +1483,7 @@ const server = http.createServer(async (req, res) => {
         name: cleanName,
         email: cleanEmail,
         college: String(college || (isBiet ? 'BIET Davangere' : 'External Participant')).trim(),
-        role: isBiet ? 'student' : 'participant',
+        role: 'participant',
         authProvider: 'email',
         passwordHash: hashPassword(String(password)),
         createdAt: new Date().toISOString(),
@@ -1582,7 +1586,7 @@ const server = http.createServer(async (req, res) => {
       if (String(password).length < 6) {
         return send(res, 400, { error: 'Password must be at least 6 characters' });
       }
-      const allowedRoles = ['participant', 'student', 'volunteer', 'supervisor', 'judge', 'treasurer', 'organizer', 'admin', 'superadmin'];
+      const allowedRoles = ['participant', 'volunteer', 'supervisor', 'judge', 'treasurer', 'organizer', 'admin', 'superadmin'];
       if (!allowedRoles.includes(role)) {
         return send(res, 400, { error: `Invalid role. Allowed roles: ${allowedRoles.join(', ')}` });
       }
@@ -1641,7 +1645,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const body = await readJson(req);
-      const allowedRoles = ['participant', 'student', 'volunteer', 'supervisor', 'judge', 'treasurer', 'organizer', 'admin'];
+      const allowedRoles = ['participant', 'volunteer', 'supervisor', 'judge', 'treasurer', 'organizer', 'admin'];
       if (authUser.role === 'superadmin') allowedRoles.push('superadmin');
 
       if (body.role !== undefined) {
@@ -1679,6 +1683,12 @@ const server = http.createServer(async (req, res) => {
       }
       if (['admin', 'superadmin'].includes(target.role) && authUser.role !== 'superadmin') {
         return send(res, 403, { error: 'Only superadmin can remove admins' });
+      }
+      if (isAdminPlus) {
+        const { password } = await readJson(req);
+        if (!password || !verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH)) {
+          return send(res, 403, { error: 'Invalid action passkey. User removal blocked.' });
+        }
       }
       db.users = db.users.filter((u) => u.id !== targetId);
       saveDb(db);
@@ -1972,7 +1982,7 @@ const server = http.createServer(async (req, res) => {
           ticketCode = `INC-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
         }
       }
-      const serverVisitorType = authUser.role === 'student' ? 'student' : 'outsider';
+      const serverVisitorType = 'student';
       const fee = getEventFee(ev, serverVisitorType);
       const ticket = {
         id: makeUniqueId('tkt'),
@@ -2077,6 +2087,10 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'DELETE' && p.match(/^\/api\/tickets\/[^/]+$/)) {
       if (!isSuperAdmin) return send(res, 403, { error: 'Superadmin access required to delete teams' });
+      const { password } = await readJson(req);
+      if (!password || !verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH)) {
+        return send(res, 403, { error: 'Invalid action passkey. Team deletion blocked.' });
+      }
       const id = p.split('/').pop();
       const ticket = db.tickets.find((t) => t.id === id);
       if (!ticket) return send(res, 404, { error: 'Ticket not found' });
@@ -2660,10 +2674,6 @@ const server = http.createServer(async (req, res) => {
     }
 
     // BULK PASS & E-CERTIFICATE MAILING + SUPERADMIN HARD RESET
-    const BULK_MAIL_PASSWORD_HASH =
-      process.env.BULK_MAIL_PASSWORD_HASH ||
-      'cf80beb390f031c361d861821ccd80ee:73575bc9aa26287c6cd8f94fd69bb5f3d9a06f2ee6dc89fa929112a87564eb8a05156e7ad2d9f66e21e0aa125f2359c812bf8f2d7bb5766f08d766770e7cbc23';
-
     if (req.method === 'POST' && p === '/api/admin/hard-reset') {
       if (authUser?.role !== 'superadmin') {
         return send(res, 403, { error: 'Superadmin access required for hard database reset' });
@@ -2688,7 +2698,7 @@ const server = http.createServer(async (req, res) => {
         : db.users.filter(
             (u) =>
               u.role === 'superadmin' ||
-              (Boolean(u.appointedBy) && u.role !== 'participant' && u.role !== 'student')
+              (Boolean(u.appointedBy) && u.role !== 'participant')
           );
 
       const cleared = {

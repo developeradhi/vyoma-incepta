@@ -166,6 +166,16 @@ export function AdminPage() {
   } | null>(null);
   const [savingTeam, setSavingTeam] = useState(false);
 
+  // Passkey confirmation modal for deleting users or teams
+  const [deleteAuthTarget, setDeleteAuthTarget] = useState<{
+    kind: 'user' | 'team';
+    id: string;
+    label: string;
+  } | null>(null);
+  const [deletePasskey, setDeletePasskey] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
   useEffect(() => {
     if (isAdminPlus && adminUnlocked) {
       fetchUsers();
@@ -206,12 +216,12 @@ export function AdminPage() {
   }, [users, userSearch]);
 
   const assignedRoleUsers = useMemo(
-    () => filteredUsers.filter((u) => !['participant', 'student'].includes(u.role)),
+    () => filteredUsers.filter((u) => u.role !== 'participant'),
     [filteredUsers]
   );
 
   const selfRegisteredUsers = useMemo(
-    () => filteredUsers.filter((u) => ['participant', 'student'].includes(u.role)),
+    () => filteredUsers.filter((u) => u.role === 'participant'),
     [filteredUsers]
   );
 
@@ -270,7 +280,16 @@ export function AdminPage() {
           )}
           {canRemove && (
             <button
-              onClick={() => removeUser(u.id)}
+              type="button"
+              onClick={() => {
+                setDeleteAuthTarget({
+                  kind: 'user',
+                  id: u.id,
+                  label: `${u.name} (${u.email})`,
+                });
+                setDeletePasskey('');
+                setDeleteError('');
+              }}
               className="inline-flex items-center gap-1 text-xs font-semibold text-[#C98B9B] hover:underline ml-2"
             >
               <Trash2 className="h-3.5 w-3.5" /> Remove
@@ -310,7 +329,6 @@ export function AdminPage() {
     'judge',
     'volunteer',
     'participant',
-    'student',
   ];
 
   const handleAdd = async (e: React.FormEvent) => {
@@ -1248,9 +1266,13 @@ export function AdminPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              if (window.confirm(`Delete team "${t.teamName}" (${t.code})?`)) {
-                                deleteTeamTicket(t.id);
-                              }
+                              setDeleteAuthTarget({
+                                kind: 'team',
+                                id: t.id,
+                                label: `${t.teamName} (${t.code})`,
+                              });
+                              setDeletePasskey('');
+                              setDeleteError('');
                             }}
                             className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-950/20 px-2.5 py-1 text-[10px] font-semibold text-rose-300 hover:bg-rose-950/40"
                           >
@@ -1639,6 +1661,82 @@ export function AdminPage() {
                 className="rounded-lg bg-red-600 px-4 py-2 text-xs font-bold uppercase text-white hover:bg-red-500 disabled:opacity-50"
               >
                 {hardResetBusy ? 'Resetting...' : 'Wipe All DBs'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {deleteAuthTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!deletePasskey || deleteBusy) return;
+              setDeleteBusy(true);
+              setDeleteError('');
+              const res =
+                deleteAuthTarget.kind === 'team'
+                  ? await deleteTeamTicket(deleteAuthTarget.id, deletePasskey)
+                  : await removeUser(deleteAuthTarget.id, deletePasskey);
+              setDeleteBusy(false);
+              if (res.ok) {
+                setDeleteAuthTarget(null);
+                setDeletePasskey('');
+                setDeleteError('');
+              } else {
+                setDeleteError(res.error || 'Invalid passkey. Deletion blocked.');
+              }
+            }}
+            className="w-full max-w-md rounded-2xl border border-rose-500/40 bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl space-y-4"
+          >
+            <div>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-rose-400">
+                Passkey Required
+              </span>
+              <h3 className="mt-1 font-serif text-xl font-bold text-[#F4E9E4]">
+                Confirm {deleteAuthTarget.kind === 'team' ? 'Team Deletion' : 'User Removal'}
+              </h3>
+              <p className="mt-1 text-xs text-[#B89AA2]">
+                Enter the DB reset / bulk-action passkey to permanently delete{' '}
+                <strong className="text-[#F4E9E4]">{deleteAuthTarget.label}</strong>.
+              </p>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[#E8C4B0]">Action Passkey</label>
+              <input
+                type="password"
+                autoFocus
+                required
+                value={deletePasskey}
+                onChange={(e) => setDeletePasskey(e.target.value)}
+                placeholder="Enter passkey"
+                className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-rose-400"
+              />
+            </div>
+            {deleteError && (
+              <div className="rounded-lg border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
+                {deleteError}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteAuthTarget(null);
+                  setDeletePasskey('');
+                  setDeleteError('');
+                }}
+                className="rounded-lg border border-[#2A2229] px-4 py-2 text-xs font-semibold text-[#B89AA2] hover:text-[#F4E9E4]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={deleteBusy || !deletePasskey}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold uppercase text-white hover:bg-rose-500 disabled:opacity-50"
+              >
+                {deleteBusy ? 'Deleting...' : 'Confirm Delete'}
               </button>
             </div>
           </form>
