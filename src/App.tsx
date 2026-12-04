@@ -109,12 +109,10 @@ function AppShell({
             We&apos;re performing updates to the portal. Normal access will resume shortly — thank you for your patience.
           </p>
           {currentUser && (
-            <p className="font-mono text-[11px] text-[#E8C4B0]">
-              Signed in as {currentUser.email} ({currentUser.role}) — access paused during maintenance.
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            {currentUser ? (
+            <div className="pt-2 space-y-3">
+              <p className="font-mono text-[11px] text-[#E8C4B0]">
+                Signed in as {currentUser.email} ({currentUser.role}) — access paused during maintenance.
+              </p>
               <button
                 type="button"
                 onClick={logout}
@@ -122,14 +120,8 @@ function AppShell({
               >
                 Sign Out
               </button>
-            ) : null}
-            <Link
-              to="/login"
-              className="rounded-full bg-[#E8C4B0] px-5 py-2 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
-            >
-              Superadmin Sign In &rarr;
-            </Link>
-          </div>
+            </div>
+          )}
         </div>
       </div>
     );
