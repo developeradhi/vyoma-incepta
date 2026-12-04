@@ -60,6 +60,7 @@ export function AdminPage() {
     approvePayment,
     rejectPayment,
     revertPayment,
+    deletePaymentRequest,
     addUser,
     removeUser,
     updateUserRole,
@@ -90,6 +91,7 @@ export function AdminPage() {
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [isProcessing, setIsProcessing] = useState<string | null>(null);
+  const [deletePaymentTarget, setDeletePaymentTarget] = useState<{ id: string; teamName: string } | null>(null);
 
   // Campus Emergency Broadcast Dispatcher state
   const [broadcastTarget, setBroadcastTarget] = useState<'all' | string>('all');
@@ -800,6 +802,21 @@ export function AdminPage() {
                             <XCircle className="h-3.5 w-3.5" />
                             Reject
                           </button>
+
+                          <button
+                            type="button"
+                            disabled={isProcessing === p.id}
+                            onClick={() =>
+                              setDeletePaymentTarget({
+                                id: p.id,
+                                teamName: p.teamName || p.userName || p.userEmail || p.id,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-xs font-bold uppercase tracking-wider text-red-200 hover:bg-red-900/50 disabled:opacity-50 transition-colors"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </button>
                         </>
                       ) : (
                         <div className="flex flex-col items-end gap-1.5">
@@ -812,19 +829,35 @@ export function AdminPage() {
                               <XCircle className="h-4 w-4" /> Rejected
                             </div>
                           )}
-                          <button
-                            type="button"
-                            disabled={isProcessing === p.id}
-                            onClick={async () => {
-                              setIsProcessing(p.id);
-                              await revertPayment(p.id);
-                              setIsProcessing(null);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 font-mono text-[10px] font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
-                          >
-                            <RefreshCw className="h-3 w-3" />
-                            {isProcessing === p.id ? 'Reverting...' : 'Revert to Pending'}
-                          </button>
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isProcessing === p.id}
+                              onClick={async () => {
+                                setIsProcessing(p.id);
+                                await revertPayment(p.id);
+                                setIsProcessing(null);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 font-mono text-[10px] font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
+                            >
+                              <RefreshCw className="h-3 w-3" />
+                              {isProcessing === p.id ? 'Reverting...' : 'Revert to Pending'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isProcessing === p.id}
+                              onClick={() =>
+                                setDeletePaymentTarget({
+                                  id: p.id,
+                                  teamName: p.teamName || p.userName || p.userEmail || p.id,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-red-500/40 bg-red-950/30 px-2.5 py-1 font-mono text-[10px] font-semibold text-red-200 hover:bg-red-900/40 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Delete Request
+                            </button>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -874,6 +907,45 @@ export function AdminPage() {
                   className="w-1/2 rounded-lg bg-red-600 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-red-700 disabled:opacity-50"
                 >
                   Confirm Reject
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Payment & Team Modal Dialog */}
+        {deletePaymentTarget && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl">
+              <div className="flex items-center gap-2 font-serif text-xl font-bold text-red-400">
+                <Trash2 className="h-5 w-5" /> Delete Request &amp; Team?
+              </div>
+              <p className="mt-2 text-xs text-[#C4A8B0] leading-relaxed">
+                This will permanently delete the payment request, the linked team ticket for{' '}
+                <span className="font-semibold text-white">{deletePaymentTarget.teamName}</span>, and the team&apos;s
+                self-registered participant email accounts from the database so they can register again from scratch.
+              </p>
+              <div className="mt-5 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDeletePaymentTarget(null)}
+                  className="w-1/2 rounded-lg border border-[#2A2229] bg-[#16161D] py-2 text-xs font-semibold text-[#E8C4B0] hover:bg-[#1E1E28]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isProcessing === deletePaymentTarget.id}
+                  onClick={async () => {
+                    const id = deletePaymentTarget.id;
+                    setIsProcessing(id);
+                    const ok = await deletePaymentRequest(id);
+                    setIsProcessing(null);
+                    if (ok) setDeletePaymentTarget(null);
+                  }}
+                  className="w-1/2 rounded-lg bg-red-600 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-red-700 disabled:opacity-50"
+                >
+                  {isProcessing === deletePaymentTarget.id ? 'Deleting...' : 'Delete Permanently'}
                 </button>
               </div>
             </div>

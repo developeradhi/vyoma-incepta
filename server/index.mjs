@@ -2790,7 +2790,53 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true, payment });
       }
 
-      return send(res, 400, { error: 'Invalid action. Must be approve or reject' });
+      return send(res, 400, { error: 'Invalid action. Must be approve, reject, or revert' });
+    }
+
+    if (req.method === 'DELETE' && p.match(/^\/api\/payments\/[^/]+$/)) {
+      if (!isPaymentApprover) return send(res, 403, { error: 'Payment Approver, Organizer, or Admin access required' });
+      const id = p.split('/').pop();
+      const payment = (db.payments || []).find((pay) => pay.id === id);
+      if (!payment) return send(res, 404, { error: 'Payment not found' });
+
+      const tkt = db.tickets.find((t) => t.id === payment.ticketId);
+      const teamEmails = new Set(
+        [
+          payment.userEmail,
+          tkt?.userEmail,
+          ...(Array.isArray(tkt?.memberEmails) ? tkt.memberEmails : []),
+        ]
+          .map((em) => String(em || '').trim().toLowerCase())
+          .filter(Boolean)
+      );
+
+      db.payments = (db.payments || []).filter((pay) => pay.id !== id && (!tkt || pay.ticketId !== tkt.id));
+      persistToSupabase('payments', 'delete', null, id);
+
+      if (tkt) {
+        db.tickets = db.tickets.filter((t) => t.id !== tkt.id);
+        persistToSupabase('tickets', 'delete', null, tkt.id);
+      }
+
+      const deletedUserIds = [];
+      db.users = db.users.filter((u) => {
+        const uEmail = String(u.email || '').trim().toLowerCase();
+        if (u.role !== 'participant' || !teamEmails.has(uEmail)) return true;
+        const hasOtherTicket = db.tickets.some(
+          (other) =>
+            other.userId === u.id ||
+            (other.userEmail && other.userEmail.toLowerCase() === uEmail) ||
+            (Array.isArray(other.memberEmails) &&
+              other.memberEmails.some((m) => String(m || '').trim().toLowerCase() === uEmail))
+        );
+        if (hasOtherTicket) return true;
+        deletedUserIds.push(u.id);
+        persistToSupabase('users', 'delete', null, u.id);
+        return false;
+      });
+
+      saveDb(db);
+      return send(res, 200, { ok: true, deletedTicketId: tkt?.id || null, deletedUserIds });
     }
 
     // SUPERVISOR TECHNICAL SOS ALERTS -> ADMIN CONSOLE NOTIFICATIONS

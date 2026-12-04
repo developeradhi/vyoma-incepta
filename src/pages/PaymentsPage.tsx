@@ -10,6 +10,7 @@ import {
   Download,
   RefreshCw,
   Search,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
@@ -24,6 +25,7 @@ export function PaymentsPage() {
     approvePayment,
     rejectPayment,
     revertPayment,
+    deletePaymentRequest,
   } = useCampus();
 
   const authorized =
@@ -35,6 +37,7 @@ export function PaymentsPage() {
   const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('Invalid or unverified UPI note');
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; teamName: string } | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
@@ -294,6 +297,14 @@ export function PaymentsPage() {
                     >
                       <XCircle className="h-3.5 w-3.5" /> Reject
                     </button>
+                    <button
+                      type="button"
+                      disabled={processingId === p.id}
+                      onClick={() => setDeleteTarget({ id: p.id, teamName: p.teamName })}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-[#07070A] px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-950/40 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Delete Request
+                    </button>
                   </div>
                 ) : (
                   <div className="flex flex-col items-end gap-1.5 text-right font-mono text-[11px] text-[#B89AA2]">
@@ -303,19 +314,29 @@ export function PaymentsPage() {
                         <AlertCircle className="h-3 w-3" /> {p.rejectionReason}
                       </div>
                     )}
-                    <button
-                      type="button"
-                      disabled={processingId === p.id}
-                      onClick={async () => {
-                        setProcessingId(p.id);
-                        await revertPayment(p.id);
-                        setProcessingId(null);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 text-[10px] font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      {processingId === p.id ? 'Reverting...' : 'Revert to Pending'}
-                    </button>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={processingId === p.id}
+                        onClick={async () => {
+                          setProcessingId(p.id);
+                          await revertPayment(p.id);
+                          setProcessingId(null);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 text-[10px] font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        {processingId === p.id ? 'Reverting...' : 'Revert to Pending'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={processingId === p.id}
+                        onClick={() => setDeleteTarget({ id: p.id, teamName: p.teamName })}
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-[#07070A] px-2.5 py-1 text-[10px] font-semibold text-rose-300 hover:bg-rose-950/40 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3 w-3" /> Delete Request
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -357,6 +378,40 @@ export function PaymentsPage() {
                 className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
               >
                 {processingId === rejectId ? 'Rejecting...' : 'Confirm Reject'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-rose-500/40 bg-[#101015] p-6 space-y-4">
+            <h2 className="font-serif text-xl font-bold text-[#F4E9E4]">Delete Payment &amp; Team</h2>
+            <p className="text-xs text-[#B89AA2]">
+              This will permanently delete the payment request, team <strong className="text-[#F4E9E4]">{deleteTarget.teamName}</strong>, and erase their registered participant emails so they can register again from scratch.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-lg border border-[#2A2229] px-4 py-2 text-xs font-semibold text-[#F4E9E4]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={processingId === deleteTarget.id}
+                onClick={async () => {
+                  const id = deleteTarget.id;
+                  setProcessingId(id);
+                  await deletePaymentRequest(id);
+                  setProcessingId(null);
+                  setDeleteTarget(null);
+                }}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                {processingId === deleteTarget.id ? 'Deleting...' : 'Confirm Delete'}
               </button>
             </div>
           </div>

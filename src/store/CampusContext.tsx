@@ -56,6 +56,7 @@ interface CampusContextValue {
   approvePayment: (paymentId: string) => Promise<boolean>;
   rejectPayment: (paymentId: string, reason?: string) => Promise<boolean>;
   revertPayment: (paymentId: string) => Promise<boolean>;
+  deletePaymentRequest: (paymentId: string) => Promise<boolean>;
   checkInTicket: (
     codeOrId: string,
     perks?: { kitCollected?: boolean; foodRedeemed?: boolean; day?: 1 | 2 | 3; presentMembers?: string[] }
@@ -593,6 +594,45 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       return true;
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Revert failed');
+      return false;
+    }
+  };
+
+  const deletePaymentRequest = async (paymentId: string) => {
+    try {
+      const res = await api<{
+        ok: boolean;
+        deletedTicketId?: string | null;
+        deletedUserIds?: string[];
+      }>(`/api/payments/${paymentId}`, {
+        method: 'DELETE',
+      });
+      setPayments((prev) => {
+        const next = prev.filter(
+          (p) => p.id !== paymentId && (!res.deletedTicketId || p.ticketId !== res.deletedTicketId)
+        );
+        snapshotRef.current.payments = JSON.stringify(next);
+        return next;
+      });
+      if (res.deletedTicketId) {
+        setTickets((prev) => {
+          const next = prev.filter((t) => t.id !== res.deletedTicketId);
+          snapshotRef.current.tickets = JSON.stringify(next);
+          return next;
+        });
+      }
+      if (res.deletedUserIds && res.deletedUserIds.length > 0) {
+        const delSet = new Set(res.deletedUserIds);
+        setUsers((prev) => {
+          const next = prev.filter((u) => !delSet.has(u.id));
+          snapshotRef.current.users = JSON.stringify(next);
+          return next;
+        });
+      }
+      notify('Payment request, team, and participant emails erased. They can register again.');
+      return true;
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Delete failed');
       return false;
     }
   };
@@ -1144,6 +1184,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         approvePayment,
         rejectPayment,
         revertPayment,
+        deletePaymentRequest,
         checkInTicket,
         toggleTicketPerk,
         assignTicketSeat,
