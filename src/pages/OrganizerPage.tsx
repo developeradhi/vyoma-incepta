@@ -1,10 +1,38 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Play, Pause, Square, Trash2, Save, CheckCircle, XCircle, Copy, Check, UserCheck, UserPlus, QrCode, Download, Gavel, Trophy, ExternalLink, Sliders, RefreshCw, Pencil, Lock } from 'lucide-react';
+import { Plus, Play, Pause, Square, RotateCcw, Clock, Trash2, Save, CheckCircle, XCircle, Copy, Check, UserCheck, UserPlus, QrCode, Download, Gavel, Trophy, ExternalLink, Sliders, RefreshCw, Pencil, Lock } from 'lucide-react';
 import { CATEGORY_THEME } from '../data/seed';
 import { useCampus } from '../store/CampusContext';
 import { LandingContentEditor } from '../components/LandingContentEditor';
-import type { EventCategory } from '../types';
+import type { EventCategory, Round } from '../types';
+
+function getRoundRemainingSeconds(r: Round, nowMs: number): number {
+  const full = Math.max(60, (Number(r.durationMinutes) || 30) * 60);
+  if (r.status === 'ended') return 0;
+  if (r.status === 'upcoming') {
+    return typeof r.remainingSeconds === 'number' && r.remainingSeconds > 0 ? r.remainingSeconds : full;
+  }
+  const base =
+    typeof r.remainingSeconds === 'number' && r.remainingSeconds >= 0 ? r.remainingSeconds : full;
+  if (r.status === 'live' && r.startedAt) {
+    const startMs = Date.parse(r.startedAt);
+    if (Number.isFinite(startMs)) {
+      const elapsed = Math.max(0, Math.floor((nowMs - startMs) / 1000));
+      return Math.max(0, base - elapsed);
+    }
+  }
+  return base;
+}
+
+function formatCountdown(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  const mm = String(mins).padStart(2, '0');
+  const ss = String(secs).padStart(2, '0');
+  return hrs > 0 ? `${String(hrs).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`;
+}
 
 function splitIsoToDateAndTime(iso?: string): { datePart: string; timePart: string } {
   if (!iso) return { datePart: '2026-12-08', timePart: '14:00' };
@@ -77,6 +105,7 @@ export function OrganizerPage() {
     updateRound,
     deleteRound,
     updateRoundStatus,
+    restartRound,
     updateTicketStatus,
     gradeSubmission,
     addAnnouncement,
@@ -86,6 +115,8 @@ export function OrganizerPage() {
   const authorized =
     currentUser &&
     ['organizer', 'admin', 'superadmin'].includes(currentUser.role);
+  const isSuperAdmin = currentUser?.role === 'superadmin';
+  const isReadOnlyAdmin = currentUser?.role === 'admin';
 
   const [selectedId, setSelectedId] = useState(events[0]?.id ?? '');
   const [tab, setTab] = useState<'details' | 'customize' | 'rounds' | 'tickets' | 'payments' | 'staff' | 'scoring' | 'notices'>('customize');
@@ -107,6 +138,18 @@ export function OrganizerPage() {
   const [editRoundMins, setEditRoundMins] = useState('60');
   const [isRefreshingPayments, setIsRefreshingPayments] = useState(false);
   const [processingPaymentId, setProcessingPaymentId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [restartTarget, setRestartTarget] = useState<{ id: string; title: string } | null>(null);
+  const [restartPassword, setRestartPassword] = useState('');
+  const [restartError, setRestartError] = useState('');
+  const [restarting, setRestarting] = useState(false);
+
+  useEffect(() => {
+    if (tab !== 'rounds') return;
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [tab]);
 
   useEffect(() => {
     if (authorized) {
@@ -790,9 +833,15 @@ export function OrganizerPage() {
 
             {tab === 'rounds' && (
               <div className="space-y-4">
+                {!isSuperAdmin && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-2.5 text-xs text-amber-200">
+                    Round details are locked by Superadmin. {isReadOnlyAdmin ? 'Admin access is view-only.' : 'Organizers can maintain round status only (Start / Pause / End / Restart with Superadmin password).'}
+                  </div>
+                )}
                 {active.rounds.map((r) => {
                   const isBusy = updatingRoundId === r.id;
-                  const isEditing = editingRoundId === r.id;
+                  const isEditing = isSuperAdmin && editingRoundId === r.id;
+                  const remainingSecs = getRoundRemainingSeconds(r, nowMs);
                   const statusStyles: Record<string, string> = {
                     live: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
                     paused: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
@@ -813,72 +862,100 @@ export function OrganizerPage() {
                             <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${statusStyles[r.status] ?? statusStyles.upcoming}`}>
                               {r.status}
                             </span>
+                            <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+                              r.status === 'live'
+                                ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300'
+                                : r.status === 'paused'
+                                ? 'border-amber-500/40 bg-amber-950/40 text-amber-300'
+                                : 'border-[#2A2229] bg-[#07070A] text-[#E8C4B0]'
+                            }`}>
+                              <Clock className="h-3 w-3" />
+                              Remaining: {formatCountdown(remainingSecs)}
+                            </span>
                           </div>
                           <div className="mt-1 font-mono text-[11px] uppercase text-[#B89AA2]">{r.type} • {r.durationMinutes} min</div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {r.status !== 'live' && (
+                        {!isReadOnlyAdmin && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {r.status !== 'live' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleRoundChange('live')}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
+                              >
+                                <Play className="h-3 w-3" /> {r.status === 'paused' ? 'Resume' : r.status === 'ended' ? 'Reopen' : 'Start'}
+                              </button>
+                            )}
+                            {r.status === 'live' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleRoundChange('paused')}
+                                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
+                              >
+                                <Pause className="h-3 w-3" /> Pause
+                              </button>
+                            )}
+                            {r.status !== 'ended' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleRoundChange('ended')}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] disabled:opacity-50"
+                              >
+                                <Square className="h-3 w-3" /> End
+                              </button>
+                            )}
                             <button
                               type="button"
                               disabled={isBusy}
-                              onClick={() => handleRoundChange('live')}
-                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
+                              onClick={() => {
+                                setRestartPassword('');
+                                setRestartError('');
+                                setRestartTarget({ id: r.id, title: r.title });
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
                             >
-                              <Play className="h-3 w-3" /> {r.status === 'paused' ? 'Resume' : r.status === 'ended' ? 'Reopen' : 'Start'}
+                              <RotateCcw className="h-3 w-3" /> Restart
                             </button>
-                          )}
-                          {r.status === 'live' && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleRoundChange('paused')}
-                              className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
-                            >
-                              <Pause className="h-3 w-3" /> Pause
-                            </button>
-                          )}
-                          {r.status !== 'ended' && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleRoundChange('ended')}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] disabled:opacity-50"
-                            >
-                              <Square className="h-3 w-3" /> End
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => {
-                              if (isEditing) {
-                                setEditingRoundId(null);
-                              } else {
-                                setEditingRoundId(r.id);
-                                setEditRoundTitle(r.title);
-                                setEditRoundType(r.type);
-                                setEditRoundMins(String(r.durationMinutes));
-                              }
-                            }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 text-xs font-semibold text-[#E8C4B0] hover:border-[#E8C4B0] disabled:opacity-50"
-                          >
-                            <Pencil className="h-3 w-3" /> {isEditing ? 'Cancel' : 'Edit'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={async () => {
-                              if (!window.confirm(`Delete round "${r.title}"?`)) return;
-                              setUpdatingRoundId(r.id);
-                              await deleteRound(active.id, r.id);
-                              if (editingRoundId === r.id) setEditingRoundId(null);
-                              setUpdatingRoundId(null);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
-                          >
-                            <Trash2 className="h-3 w-3" /> Delete
-                          </button>
-                        </div>
+                            {isSuperAdmin && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => {
+                                    if (isEditing) {
+                                      setEditingRoundId(null);
+                                    } else {
+                                      setEditingRoundId(r.id);
+                                      setEditRoundTitle(r.title);
+                                      setEditRoundType(r.type);
+                                      setEditRoundMins(String(r.durationMinutes));
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 text-xs font-semibold text-[#E8C4B0] hover:border-[#E8C4B0] disabled:opacity-50"
+                                >
+                                  <Pencil className="h-3 w-3" /> {isEditing ? 'Cancel' : 'Edit'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={async () => {
+                                    if (!window.confirm(`Delete round "${r.title}"?`)) return;
+                                    setUpdatingRoundId(r.id);
+                                    await deleteRound(active.id, r.id);
+                                    if (editingRoundId === r.id) setEditingRoundId(null);
+                                    setUpdatingRoundId(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                                >
+                                  <Trash2 className="h-3 w-3" /> Delete
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       {isEditing && (
@@ -946,6 +1023,7 @@ export function OrganizerPage() {
                   );
                 })}
 
+                {isSuperAdmin && (
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
@@ -1003,6 +1081,69 @@ export function OrganizerPage() {
                     + Add Round
                   </button>
                 </form>
+                )}
+
+                {restartTarget && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+                    <div className="w-full max-w-md rounded-2xl border border-amber-500/40 bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl space-y-4">
+                      <div className="flex items-center gap-2 font-serif text-xl font-bold text-amber-300">
+                        <RotateCcw className="h-5 w-5" /> Restart Round Timer
+                      </div>
+                      <div className="rounded-lg border border-amber-500/35 bg-amber-950/30 px-3 py-2 text-xs font-bold text-amber-200">
+                        Call Superadmin to continue.
+                      </div>
+                      <p className="text-xs text-[#B89AA2] leading-relaxed">
+                        Enter the Superadmin DB-reset password to restart{' '}
+                        <span className="font-semibold text-[#F4E9E4]">{restartTarget.title}</span> from full duration.
+                      </p>
+                      <div className="space-y-1.5">
+                        <label className="block text-[11px] font-semibold text-[#E8C4B0]">
+                          Superadmin Password (DB Reset Passkey)
+                        </label>
+                        <input
+                          type="password"
+                          value={restartPassword}
+                          onChange={(e) => setRestartPassword(e.target.value)}
+                          placeholder="Enter DB reset / superadmin password"
+                          className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-xs text-[#F4E9E4] outline-none focus:border-amber-400"
+                        />
+                        {restartError && <p className="text-[11px] text-rose-400">{restartError}</p>}
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRestartTarget(null);
+                            setRestartPassword('');
+                            setRestartError('');
+                          }}
+                          className="rounded-lg border border-[#2A2229] px-4 py-2 text-xs font-semibold text-[#F4E9E4]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={restarting || !restartPassword.trim()}
+                          onClick={async () => {
+                            setRestarting(true);
+                            setRestartError('');
+                            const res = await restartRound(active.id, restartTarget.id, restartPassword);
+                            setRestarting(false);
+                            if (res.ok) {
+                              setRestartTarget(null);
+                              setRestartPassword('');
+                            } else {
+                              setRestartError(res.error || 'Invalid password. Call Superadmin to continue.');
+                            }
+                          }}
+                          className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+                        >
+                          {restarting ? 'Restarting...' : 'Confirm Restart'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

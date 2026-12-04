@@ -149,6 +149,11 @@ interface CampusContextValue {
     roundId: string,
     status: RoundStatus
   ) => Promise<void>;
+  restartRound: (
+    eventId: string,
+    roundId: string,
+    password: string
+  ) => Promise<{ ok: boolean; error?: string }>;
   addAnnouncement: (eventId: string, title: string, message: string) => Promise<void>;
   toggleLeaderboard: (eventId: string) => Promise<void>;
   sendPassesEmail: (eventId: string, password: string) => Promise<{ ok: boolean; message: string }>;
@@ -1008,14 +1013,16 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     patch: Partial<Omit<Round, 'id'>>
   ) => {
     try {
-      await api(`/api/events/${eventId}/rounds/${roundId}`, {
+      const res = await api<{ ok: boolean; round?: Round }>(`/api/events/${eventId}/rounds/${roundId}`, {
         method: 'PATCH',
         body: JSON.stringify(patch),
       });
       setEvents((prev) => {
         const next = prev.map((ev) => {
           if (ev.id !== eventId) return ev;
-          const rounds = ev.rounds.map((r) => (r.id === roundId ? { ...r, ...patch } : r));
+          const rounds = ev.rounds.map((r) =>
+            r.id === roundId ? (res.round ? { ...r, ...res.round } : { ...r, ...patch }) : r
+          );
           return {
             ...ev,
             status: rounds.some((r) => r.status === 'live') ? 'live' : ev.status,
@@ -1057,6 +1064,40 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     status: RoundStatus
   ) => {
     await updateRound(eventId, roundId, { status });
+  };
+
+  const restartRound = async (
+    eventId: string,
+    roundId: string,
+    password: string
+  ) => {
+    try {
+      const res = await api<{ ok: boolean; round?: Round }>(`/api/events/${eventId}/rounds/${roundId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'restart', password }),
+      });
+      setEvents((prev) => {
+        const next = prev.map((ev) => {
+          if (ev.id !== eventId) return ev;
+          const rounds = ev.rounds.map((r) =>
+            r.id === roundId && res.round ? { ...r, ...res.round } : r
+          );
+          return {
+            ...ev,
+            status: rounds.some((r) => r.status === 'live') ? 'live' : ev.status,
+            rounds,
+          };
+        });
+        snapshotRef.current.events = JSON.stringify(next);
+        return next;
+      });
+      notify('Round timer restarted.');
+      return { ok: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Restart failed';
+      notify(msg);
+      return { ok: false, error: msg };
+    }
   };
 
   const addAnnouncement = async (
@@ -1210,6 +1251,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         updateRound,
         deleteRound,
         updateRoundStatus,
+        restartRound,
         addAnnouncement,
         toggleLeaderboard,
         sendPassesEmail,

@@ -41,6 +41,8 @@ export interface Round {
   status: RoundStatus;
   description: string;
   maxScore: number;
+  startedAt?: string | null;
+  remainingSeconds?: number | null;
 }
 
 export interface Announcement {

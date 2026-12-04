@@ -1834,7 +1834,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/rounds$/)) {
-      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      if (!isSuperAdmin) return send(res, 403, { error: 'Only superadmin can add rounds' });
       const id = p.split('/')[3];
       const round = await readJson(req);
       const newRound = { ...round, id: `r-${Date.now()}`, status: 'upcoming' };
@@ -1848,19 +1848,41 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'PATCH' && p.match(/^\/api\/events\/[^/]+\/rounds\/[^/]+$/)) {
-      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer or Superadmin access required' });
       const parts = p.split('/');
       const eventId = parts[3];
       const roundId = parts[5];
       const body = await readJson(req);
+      const isEditingFields =
+        body.title !== undefined ||
+        body.type !== undefined ||
+        body.durationMinutes !== undefined ||
+        body.description !== undefined;
+
+      if (isEditingFields && !isSuperAdmin) {
+        return send(res, 403, { error: 'Only superadmin can edit round details. Organizers can only maintain round status.' });
+      }
+
+      if (body.action === 'restart') {
+        if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+          return send(res, 429, { error: 'Too many password attempts. Please wait a minute.' });
+        }
+        const rawPass = String(body.password || '');
+        const validRestartPass =
+          rawPass &&
+          (verifyPassword(rawPass, BULK_MAIL_PASSWORD_HASH) ||
+            (isSuperAdmin && authUser?.passwordHash && verifyPassword(rawPass, authUser.passwordHash)));
+        if (!validRestartPass) {
+          return send(res, 403, { error: 'Invalid superadmin / DB reset password. Call Superadmin to continue.' });
+        }
+      }
+
+      let updatedRound = null;
       db.events = db.events.map((e) => {
         if (e.id !== eventId) return e;
         const rounds = e.rounds.map((r) => {
           if (r.id !== roundId) return r;
           const next = { ...r };
-          if (body.status && ['upcoming', 'live', 'paused', 'ended'].includes(body.status)) {
-            next.status = body.status;
-          }
           if (typeof body.title === 'string' && body.title.trim()) {
             next.title = body.title.trim();
           }
@@ -1873,6 +1895,39 @@ const server = http.createServer(async (req, res) => {
           if (typeof body.description === 'string') {
             next.description = body.description.trim();
           }
+
+          const fullSeconds = Math.max(60, (Number(next.durationMinutes) || 30) * 60);
+          if (body.action === 'restart') {
+            next.status = 'live';
+            next.remainingSeconds = fullSeconds;
+            next.startedAt = new Date().toISOString();
+          } else if (body.status && ['upcoming', 'live', 'paused', 'ended'].includes(body.status)) {
+            if (body.status === 'live') {
+              const canResume =
+                r.status === 'paused' &&
+                typeof r.remainingSeconds === 'number' &&
+                r.remainingSeconds > 0;
+              next.remainingSeconds = canResume ? r.remainingSeconds : fullSeconds;
+              next.startedAt = new Date().toISOString();
+            } else if (body.status === 'paused') {
+              const base =
+                typeof r.remainingSeconds === 'number' ? r.remainingSeconds : fullSeconds;
+              const elapsed =
+                r.status === 'live' && r.startedAt
+                  ? Math.max(0, Math.floor((Date.now() - Date.parse(r.startedAt)) / 1000))
+                  : 0;
+              next.remainingSeconds = Math.max(0, base - elapsed);
+              next.startedAt = null;
+            } else if (body.status === 'ended') {
+              next.remainingSeconds = 0;
+              next.startedAt = null;
+            } else if (body.status === 'upcoming') {
+              next.remainingSeconds = fullSeconds;
+              next.startedAt = null;
+            }
+            next.status = body.status;
+          }
+          updatedRound = next;
           return next;
         });
         return {
@@ -1884,11 +1939,11 @@ const server = http.createServer(async (req, res) => {
       saveDb(db);
       const updated = db.events.find((e) => e.id === eventId);
       if (updated) persistToSupabase('events', 'upsert', updated);
-      return send(res, 200, { ok: true });
+      return send(res, 200, { ok: true, round: updatedRound });
     }
 
     if (req.method === 'DELETE' && p.match(/^\/api\/events\/[^/]+\/rounds\/[^/]+$/)) {
-      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      if (!isSuperAdmin) return send(res, 403, { error: 'Only superadmin can delete rounds' });
       const parts = p.split('/');
       const eventId = parts[3];
       const roundId = parts[5];
