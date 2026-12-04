@@ -23,6 +23,24 @@ import type { UserRole } from '../types';
 import { LandingContentEditor } from '../components/LandingContentEditor';
 import { exportToCsv } from '../utils/exportCsv';
 
+function formatDmyDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const datePart = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+    .format(d)
+    .replace(/\//g, '-');
+  const timePart = new Intl.DateTimeFormat('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).format(d);
+  return `${datePart}, ${timePart}`;
+}
+
 export function AdminPage() {
   const {
     currentUser,
@@ -673,7 +691,7 @@ export function AdminPage() {
                         </span>
                         <span>&bull;</span>
                         <span>
-                          Submitted: {new Date(p.submittedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                          Submitted: {formatDmyDateTime(p.submittedAt)}
                         </span>
                         {p.reviewedBy && (
                           <>
@@ -1063,7 +1081,7 @@ export function AdminPage() {
                       </div>
                       <p className="text-xs text-[#F4E9E4] leading-relaxed">{alert.issue}</p>
                       <div className="font-mono text-[10px] text-[#B89AA2]">
-                        Reported {new Date(alert.createdAt).toLocaleString()}
+                        Reported {formatDmyDateTime(alert.createdAt)}
                         {alert.resolvedBy ? ` • Resolved by ${alert.resolvedBy}` : ''}
                       </div>
                     </div>

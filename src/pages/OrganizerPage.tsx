@@ -6,8 +6,6 @@ import { useCampus } from '../store/CampusContext';
 import { LandingContentEditor } from '../components/LandingContentEditor';
 import type { EventCategory } from '../types';
 
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 function splitIsoToDateAndTime(iso?: string): { datePart: string; timePart: string } {
   if (!iso) return { datePart: '2026-12-08', timePart: '14:00' };
   const m = iso.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
@@ -34,20 +32,18 @@ function format12Hour(timePart: string): string {
 }
 
 function formatDisplayDateTime(datePart: string, timePart: string) {
-  const [, mStr, dStr] = (datePart || '2026-12-08').split('-');
-  const monthIdx = Math.max(0, Math.min(11, Number(mStr) - 1));
+  const [yStr, mStr, dStr] = (datePart || '2026-12-08').split('-');
   const t12 = format12Hour(timePart);
   return {
-    date: `${dStr || '08'} ${MONTHS_SHORT[monthIdx]}, ${t12}`,
+    date: `${dStr || '08'}-${mStr || '12'}-${yStr || '2026'}, ${t12}`,
     time: `${t12} onwards`,
     startIso: `${datePart || '2026-12-08'}T${timePart || '14:00'}:00+05:30`,
   };
 }
 
 function formatDeadlineDisplay(datePart: string, timePart: string): string {
-  const [, mStr, dStr] = (datePart || '2026-12-07').split('-');
-  const monthIdx = Math.max(0, Math.min(11, Number(mStr) - 1));
-  return `${dStr || '07'} ${MONTHS_SHORT[monthIdx]}, ${format12Hour(timePart)}`;
+  const [yStr, mStr, dStr] = (datePart || '2026-12-07').split('-');
+  return `${dStr || '07'}-${mStr || '12'}-${yStr || '2026'}, ${format12Hour(timePart)}`;
 }
 
 const ALL_CATEGORIES: EventCategory[] = [
@@ -401,11 +397,11 @@ export function OrganizerPage() {
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Event Title</label>
-            <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. INCEPTA" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <input required autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Short Tagline</label>
-            <textarea required rows={2} value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="e.g. Flagship Campus Tech Event (Enter for new line)" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm resize-y" />
+            <textarea required rows={2} value={tagline} onChange={(e) => setTagline(e.target.value)} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm resize-y" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Category</label>
@@ -415,7 +411,7 @@ export function OrganizerPage() {
           </div>
           <div className="sm:col-span-3">
             <label className="text-[11px] font-semibold text-[#6B6861]">Description &amp; Rules</label>
-            <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Full event description & rules..." className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Event Date (Calendar)</label>
@@ -451,21 +447,21 @@ export function OrganizerPage() {
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Registration Deadline</label>
-            <input value={deadline} onChange={(e) => setDeadline(e.target.value)} placeholder="e.g. 14 Dec, 6:00 PM" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <input autoComplete="off" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Venue Name (Manual)</label>
             <input
               required
+              autoComplete="off"
               value={venueName}
               onChange={(e) => setVenueName(e.target.value)}
-              placeholder="e.g. SSM Culture Hall, BIET Davangere"
               className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm"
             />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Prize Pool</label>
-            <input value={prize} onChange={(e) => setPrize(e.target.value)} placeholder="e.g. ₹25,000 Pool" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
+            <input autoComplete="off" value={prize} onChange={(e) => setPrize(e.target.value)} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-[#6B6861]">Min Team Size</label>
@@ -624,7 +620,7 @@ export function OrganizerPage() {
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-[#6B6861]">Tagline</label>
-                  <textarea required rows={2} value={editForm.tagline} onChange={(e) => setEditForm({ ...editForm, tagline: e.target.value })} placeholder="Press Enter for a new line" className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm resize-y" />
+                  <textarea required rows={2} value={editForm.tagline} onChange={(e) => setEditForm({ ...editForm, tagline: e.target.value })} className="mt-1 w-full border border-[#E4E0D8] px-3 py-2 text-sm resize-y" />
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-[#6B6861]">Category</label>
@@ -701,9 +697,9 @@ export function OrganizerPage() {
                   <label className="text-[11px] font-semibold text-[#B89AA2]">Venue (Manual)</label>
                   <input
                     required
+                    autoComplete="off"
                     value={editForm.venueName}
                     onChange={(e) => setEditForm({ ...editForm, venueName: e.target.value })}
-                    placeholder="e.g. SSM Culture Hall, BIET Davangere"
                     className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
                   />
                 </div>
@@ -939,10 +935,10 @@ export function OrganizerPage() {
                       Round Title
                     </label>
                     <input
+                      autoComplete="off"
                       value={roundTitle}
                       onChange={(e) => setRoundTitle(e.target.value)}
-                      placeholder="e.g. Round 2: Prototype Pitch"
-                      className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+                      className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
                     />
                   </div>
                   <div>
@@ -950,10 +946,10 @@ export function OrganizerPage() {
                       Round Type
                     </label>
                     <input
+                      autoComplete="off"
                       value={roundType}
                       onChange={(e) => setRoundType(e.target.value)}
-                      placeholder="e.g. Coding, Pitch"
-                      className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+                      className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
                     />
                   </div>
                   <div>
@@ -1264,7 +1260,8 @@ export function OrganizerPage() {
                     <input
                       value={staffRoom}
                       onChange={(e) => setStaffRoom(e.target.value)}
-                      placeholder="Assigned Room / Door (e.g. Hall 1)"
+                      autoComplete="off"
+                      placeholder="Assigned Room / Door"
                       className="border border-[#E4E0D8] bg-white px-3 py-2 text-xs rounded-sm focus:border-[#141413] focus:outline-none"
                     />
                   </div>

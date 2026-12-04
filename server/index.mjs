@@ -167,9 +167,9 @@ function createSeedDb() {
         description:
           'INCEPTA is a three-round technical competition designed to encourage creativity, C programming fundamentals, professional networking, and frontend website development — organized by VYOMA at BIET Davangere.',
         category: 'Hackathon',
-        date: '08 Dec, 02:00 PM',
+        date: '08-12-2026, 02:00 PM',
         time: '02:00 PM onwards',
-        deadline: '07 Dec, 6:00 PM',
+        deadline: '07-12-2026, 6:00 PM',
         startIso: '2026-12-08T14:00:00+05:30',
         prize: 'To Be Announced',
         venueId: 'v-ilab',
