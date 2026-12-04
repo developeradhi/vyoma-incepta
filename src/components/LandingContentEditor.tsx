@@ -68,10 +68,6 @@ export function LandingContentEditor({
   const [teamMax, setTeamMax] = useState(String(merged.teamMax ?? 4));
   const [studentFee, setStudentFee] = useState(String(merged.studentFee ?? 100));
   const [prize, setPrize] = useState(merged.prize ?? '₹35,000');
-  const [capacity, setCapacity] = useState(String(merged.capacity ?? 500));
-  const [googleSheetsWebhook, setGoogleSheetsWebhook] = useState(
-    merged.googleSheetsWebhook ?? ''
-  );
   const [heroBadge, setHeroBadge] = useState(
     overrides.heroBadge ?? 'BIET Davangere • Presented By UniCS'
   );
@@ -140,8 +136,6 @@ export function LandingContentEditor({
       studentFee: Number(studentFee) || 0,
       outsiderFee: 0,
       prize: prize.trim(),
-      capacity: Number(capacity) || 500,
-      googleSheetsWebhook: googleSheetsWebhook.trim() || undefined,
       organizersList: cleanedOrganizers,
       prizesTracks: cleanedPrizes,
       faqs: cleanedFaqs,
@@ -313,28 +307,6 @@ export function LandingContentEditor({
               value={prize}
               onChange={(e) => setPrize(e.target.value)}
               className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4]"
-            />
-          </div>
-          <div>
-            <label className="text-[11px] font-semibold text-[#E8C4B0]">Capacity (Teams)</label>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value.replace(/\D/g, ''))}
-              className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 font-mono text-sm text-[#F4E9E4]"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="text-[11px] font-semibold text-[#E8C4B0]">
-              Google Sheets Apps Script Webhook URL (auto-syncs all registrations)
-            </label>
-            <input
-              type="url"
-              value={googleSheetsWebhook}
-              onChange={(e) => setGoogleSheetsWebhook(e.target.value)}
-              placeholder="https://script.google.com/macros/s/.../exec"
-              className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 font-mono text-xs text-[#F4E9E4] placeholder:text-[#8A6B73]"
             />
           </div>
         </div>
