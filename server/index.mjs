@@ -174,7 +174,7 @@ function createSeedDb() {
         prize: 'To Be Announced',
         venueId: 'v-ilab',
         venueName: 'SSM Culture Hall',
-        teamMin: 3,
+        teamMin: 2,
         teamMax: 4,
         capacity: 500,
         studentFee: 111,

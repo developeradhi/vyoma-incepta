@@ -95,7 +95,7 @@ export const SEED_EVENTS: EventItem[] = [
     prize: '₹50,000 Pool',
     venueId: 'v-ilab',
     venueName: 'Innovation Lab (Block B)',
-    teamMin: 3,
+    teamMin: 2,
     teamMax: 4,
     capacity: 500,
     studentFee: 0,

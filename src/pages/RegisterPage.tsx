@@ -27,19 +27,8 @@ interface RegDraft {
   utrNumber: string;
 }
 
-const TEAM_PREFIXES = [
-  'Nova', 'Cipher', 'Apex', 'Quantum', 'Vertex', 'Pulse', 'Aether', 'Nexus',
-  'Zenith', 'Prism', 'Vector', 'Helix', 'Orion', 'Vortex', 'Cobalt', 'Krypton',
-];
-
 function generateTeamCode() {
   return `INC-${Math.floor(1000 + Math.random() * 9000)}`;
-}
-
-function generateTeamName(teamCode: string) {
-  const digits = teamCode.replace(/\D/g, '') || String(Math.floor(1000 + Math.random() * 9000));
-  const idx = Number(digits) % TEAM_PREFIXES.length;
-  return `${TEAM_PREFIXES[idx]}-${digits}`;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -73,7 +62,7 @@ export function RegisterPage() {
         return {
           ...parsed,
           teamCode: code,
-          teamName: parsed.teamName && parsed.teamName.trim().length >= 2 ? parsed.teamName : generateTeamName(code),
+          teamName: typeof parsed.teamName === 'string' ? parsed.teamName : '',
         };
       }
     } catch {
@@ -92,7 +81,7 @@ export function RegisterPage() {
       leaderPhone: '',
       leaderEmail: currentUser?.email ?? '',
       college: currentUser?.college ?? '',
-      teamName: generateTeamName(initialCode),
+      teamName: '',
       members: initialMembers,
       utrNumber: '',
     };
@@ -598,19 +587,25 @@ export function RegisterPage() {
             <div className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="flex items-center gap-1.5 text-xs font-semibold text-[#E8C4B0]">
-                    <Lock className="h-3 w-3" /> Assigned Team Name (Auto-Generated)
+                  <label className="block text-xs font-semibold text-[#E8C4B0]">
+                    Team Name *
                   </label>
                   <input
-                    readOnly
-                    tabIndex={-1}
+                    type="text"
                     value={draft.teamName}
-                    className="mt-1 w-full cursor-not-allowed rounded-xl border border-[#2A2229] bg-[#07070A]/80 px-3.5 py-2.5 font-semibold text-sm text-[#F2D9A6] outline-none"
+                    onChange={(e) => {
+                      setDraft((d) => ({ ...d, teamName: e.target.value }));
+                      setErrors((er) => ({ ...er, teamName: '' }));
+                    }}
+                    placeholder="Enter your team name"
+                    maxLength={80}
+                    className="mt-1 w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm font-semibold text-[#F4E9E4] placeholder:text-[#785C64] outline-none focus:border-[#E8C4B0]"
                   />
+                  {errors.teamName && <p className="mt-1 text-xs text-rose-400">{errors.teamName}</p>}
                 </div>
                 <div>
                   <label className="flex items-center gap-1.5 text-xs font-semibold text-[#E8C4B0]">
-                    <Lock className="h-3 w-3" /> Assigned Team ID
+                    <Lock className="h-3 w-3" /> Assigned Team ID (Auto-Generated)
                   </label>
                   <input
                     readOnly
