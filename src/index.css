@@ -24,6 +24,18 @@
   --v-border: #2A2229;
 }
 
+html,
+body,
+button,
+a,
+input,
+select,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 html.light-theme {
   --v-bg: #FAF6F3;
   --v-surface: #FFFFFF;

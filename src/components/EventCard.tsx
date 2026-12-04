@@ -53,7 +53,7 @@ export function EventCard({ event, index, bookedCount }: EventCardProps) {
 
       {/* Foreground obsidian rose-gold card */}
       <div
-        className="group relative flex h-full flex-col justify-between rounded-2xl border border-[#2A2229] bg-[#101016]/95 p-5 backdrop-blur-sm transition-[transform,border-color,box-shadow] duration-200 ease-out hover:border-[#E8C4B0]/60"
+        className="group relative flex h-full flex-col justify-between rounded-2xl border border-[#2A2229] bg-[#101016] p-5 md:bg-[#101016]/95 md:backdrop-blur-sm transition-[transform,border-color,box-shadow] duration-200 ease-out hover:border-[#E8C4B0]/60"
         style={{
           transform: hovered ? 'translateY(-4px)' : 'translateY(0px)',
           boxShadow: hovered

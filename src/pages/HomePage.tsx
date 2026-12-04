@@ -21,7 +21,7 @@ import {
   getSiteOverrides,
 } from '../utils/siteContent';
 
-function useCountdown(targetIso: string) {
+function HeroCountdown({ targetIso }: { targetIso: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -33,7 +33,33 @@ function useCountdown(targetIso: string) {
   const m = Math.floor((diff % 3600000) / 60000);
   const s = Math.floor((diff % 60000) / 1000);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return { d: pad(d), h: pad(h), m: pad(m), s: pad(s) };
+  const tiles = [
+    { val: pad(d), label: 'Days' },
+    { val: pad(h), label: 'Hours' },
+    { val: pad(m), label: 'Min' },
+    { val: pad(s), label: 'Sec' },
+  ];
+
+  return (
+    <div
+      aria-label="Event countdown"
+      className="relative mt-7 grid grid-cols-4 gap-2.5 sm:gap-4"
+    >
+      {tiles.map((tile) => (
+        <div
+          key={tile.label}
+          className="flex min-w-[66px] flex-col items-center rounded-xl border border-[#2A2229] bg-[#101015]/90 px-3 py-2.5 sm:min-w-[84px] sm:py-3"
+        >
+          <span className="font-mono text-2xl font-bold text-[#F2D9A6] sm:text-3xl">
+            {tile.val}
+          </span>
+          <span className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">
+            {tile.label}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function HomePage() {
@@ -57,8 +83,6 @@ export function HomePage() {
   const siteTitle =
     mainEvent?.title && !/hack\s*biet/i.test(mainEvent.title) ? mainEvent.title : 'INCEPTA';
   const aboutHeading = mainEvent?.aboutHeading || DEFAULT_ABOUT_HEADING;
-
-  const countdown = useCountdown(mainEvent?.startIso ?? '2026-12-08T14:00:00+05:30');
 
   const notices = useMemo(
     () =>
@@ -122,7 +146,7 @@ export function HomePage() {
         )}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/4 h-72 w-80 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(232,196,176,0.18)_0%,rgba(201,139,155,0.08)_45%,transparent_72%)] blur-3xl sm:h-96 sm:w-[38rem]"
+          className="pointer-events-none hidden sm:block absolute top-1/4 h-72 w-80 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(232,196,176,0.18)_0%,rgba(201,139,155,0.08)_45%,transparent_72%)] blur-3xl sm:h-96 sm:w-[38rem]"
         />
 
         <span className="relative inline-flex items-center gap-2 rounded-full border border-[#E8C4B0]/30 bg-[#101015]/80 px-4 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F2D9A6]">
@@ -157,29 +181,7 @@ export function HomePage() {
         </div>
 
         {/* Countdown Tiles */}
-        <div
-          aria-label="Event countdown"
-          className="relative mt-7 grid grid-cols-4 gap-2.5 sm:gap-4"
-        >
-          {[
-            { val: countdown.d, label: 'Days' },
-            { val: countdown.h, label: 'Hours' },
-            { val: countdown.m, label: 'Min' },
-            { val: countdown.s, label: 'Sec' },
-          ].map((tile) => (
-            <div
-              key={tile.label}
-              className="flex min-w-[66px] flex-col items-center rounded-xl border border-[#2A2229] bg-[#101015]/90 px-3 py-2.5 sm:min-w-[84px] sm:py-3"
-            >
-              <span className="font-mono text-2xl font-bold text-[#F2D9A6] sm:text-3xl">
-                {tile.val}
-              </span>
-              <span className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">
-                {tile.label}
-              </span>
-            </div>
-          ))}
-        </div>
+        <HeroCountdown targetIso={mainEvent?.startIso ?? '2026-12-08T14:00:00+05:30'} />
 
         {/* Primary CTA */}
         <div className="relative mt-8 flex flex-wrap items-center justify-center gap-3">

@@ -66,7 +66,7 @@ export function Navbar({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[#2A2229] bg-[#07070A]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[#2A2229] bg-[#07070A]/98 md:bg-[#07070A]/95 md:backdrop-blur-md">
         {/* Top Row: Full-width 3-Logo Bar (Left: BIET, Middle: UniCS, Right: Vyoma) */}
         <div className="border-b border-[#2A2229]/70 bg-[#07070A]">
           <div className="mx-auto grid max-w-7xl grid-cols-3 items-center px-4 py-2 sm:px-6 lg:px-8">
@@ -167,7 +167,7 @@ export function Navbar({
       {/* Mobile bottom action bar: Register | Login | My Pass */}
       <nav
         aria-label="Mobile quick actions"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-[#2A2229] bg-[#07070A]/95 backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-[#2A2229] bg-[#07070A]/98 md:hidden"
       >
         <Link
           to="/register"

@@ -266,7 +266,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       if (!document.hidden) {
         refreshBootstrap();
       }
-    }, 10000);
+    }, 30000);
     return () => clearInterval(timer);
   }, []);
 

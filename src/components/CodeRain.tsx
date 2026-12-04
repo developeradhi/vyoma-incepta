@@ -14,6 +14,7 @@ export function CodeRain({ enabled = true }: CodeRainProps) {
   useEffect(() => {
     if (!enabled) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
