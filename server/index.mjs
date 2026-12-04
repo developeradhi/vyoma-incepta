@@ -1665,14 +1665,51 @@ const server = http.createServer(async (req, res) => {
       const parts = p.split('/');
       const eventId = parts[3];
       const roundId = parts[5];
-      const { status } = await readJson(req);
+      const body = await readJson(req);
       db.events = db.events.map((e) => {
         if (e.id !== eventId) return e;
-        const rounds = e.rounds.map((r) => (r.id === roundId ? { ...r, status } : r));
+        const rounds = e.rounds.map((r) => {
+          if (r.id !== roundId) return r;
+          const next = { ...r };
+          if (body.status && ['upcoming', 'live', 'paused', 'ended'].includes(body.status)) {
+            next.status = body.status;
+          }
+          if (typeof body.title === 'string' && body.title.trim()) {
+            next.title = body.title.trim();
+          }
+          if (typeof body.type === 'string' && body.type.trim()) {
+            next.type = body.type.trim();
+          }
+          if (body.durationMinutes !== undefined && Number(body.durationMinutes) >= 1) {
+            next.durationMinutes = Math.round(Number(body.durationMinutes));
+          }
+          if (typeof body.description === 'string') {
+            next.description = body.description.trim();
+          }
+          return next;
+        });
         return {
           ...e,
           status: rounds.some((r) => r.status === 'live') ? 'live' : e.status,
           rounds,
+        };
+      });
+      saveDb(db);
+      const updated = db.events.find((e) => e.id === eventId);
+      if (updated) persistToSupabase('events', 'upsert', updated);
+      return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'DELETE' && p.match(/^\/api\/events\/[^/]+\/rounds\/[^/]+$/)) {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      const parts = p.split('/');
+      const eventId = parts[3];
+      const roundId = parts[5];
+      db.events = db.events.map((e) => {
+        if (e.id !== eventId) return e;
+        return {
+          ...e,
+          rounds: e.rounds.filter((r) => r.id !== roundId),
         };
       });
       saveDb(db);

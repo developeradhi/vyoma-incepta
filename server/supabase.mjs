@@ -88,13 +88,13 @@ function applyDbSnapshot(localDb, { uRes, eRes, tRes, pRes, sRes }) {
   if (!eRes.error && eRes.data?.length) {
     localDb.events = eRes.data.map(mapEventFromDb);
   }
-  if (!tRes.error && tRes.data?.length) {
+  if (!tRes.error && Array.isArray(tRes.data)) {
     localDb.tickets = tRes.data.map(mapTicketFromDb);
   }
-  if (!pRes.error && pRes.data?.length) {
+  if (!pRes.error && Array.isArray(pRes.data)) {
     localDb.payments = pRes.data.map(mapPaymentFromDb);
   }
-  if (!sRes.error && sRes.data?.length) {
+  if (!sRes.error && Array.isArray(sRes.data)) {
     localDb.submissions = sRes.data.map(mapSubFromDb);
   }
 }

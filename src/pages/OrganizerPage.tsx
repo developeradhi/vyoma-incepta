@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Play, Pause, Square, Trash2, Save, CheckCircle, XCircle, Copy, Check, UserCheck, UserPlus, QrCode, Download, Gavel, Trophy, ExternalLink, Sliders, RefreshCw } from 'lucide-react';
+import { Plus, Play, Pause, Square, Trash2, Save, CheckCircle, XCircle, Copy, Check, UserCheck, UserPlus, QrCode, Download, Gavel, Trophy, ExternalLink, Sliders, RefreshCw, Pencil } from 'lucide-react';
 import { CAMPUS_VENUES, CATEGORY_THEME } from '../data/seed';
 import { useCampus } from '../store/CampusContext';
 import type { EventCategory } from '../types';
@@ -33,6 +33,8 @@ export function OrganizerPage() {
     updateEvent,
     deleteEvent,
     addRound,
+    updateRound,
+    deleteRound,
     updateRoundStatus,
     updateTicketStatus,
     gradeSubmission,
@@ -57,6 +59,10 @@ export function OrganizerPage() {
   const [staffRoom, setStaffRoom] = useState('');
   const [appointing, setAppointing] = useState(false);
   const [updatingRoundId, setUpdatingRoundId] = useState<string | null>(null);
+  const [editingRoundId, setEditingRoundId] = useState<string | null>(null);
+  const [editRoundTitle, setEditRoundTitle] = useState('');
+  const [editRoundType, setEditRoundType] = useState('');
+  const [editRoundMins, setEditRoundMins] = useState(60);
   const [isRefreshingPayments, setIsRefreshingPayments] = useState(false);
 
   useEffect(() => {
@@ -584,11 +590,12 @@ export function OrganizerPage() {
               <div className="space-y-4">
                 {active.rounds.map((r) => {
                   const isBusy = updatingRoundId === r.id;
+                  const isEditing = editingRoundId === r.id;
                   const statusStyles: Record<string, string> = {
-                    live: 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7]',
-                    paused: 'bg-[#FFFBEB] text-[#92400E] border-[#FCD34D]',
-                    ended: 'bg-[#F3F4F6] text-[#1F2937] border-[#D1D5DB]',
-                    upcoming: 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]',
+                    live: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+                    paused: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+                    ended: 'bg-[#18151D] text-[#B89AA2] border-[#2A2229]',
+                    upcoming: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
                   };
                   const handleRoundChange = async (nextStatus: 'live' | 'paused' | 'ended') => {
                     setUpdatingRoundId(r.id);
@@ -596,48 +603,142 @@ export function OrganizerPage() {
                     setUpdatingRoundId(null);
                   };
                   return (
-                    <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E4E0D8] bg-white p-4">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#141413]">{r.title}</span>
-                          <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${statusStyles[r.status] ?? statusStyles.upcoming}`}>
-                            {r.status}
-                          </span>
+                    <div key={r.id} className="rounded-xl border border-[#2A2229] bg-[#101015] p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-[#F4E9E4]">{r.title}</span>
+                            <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${statusStyles[r.status] ?? statusStyles.upcoming}`}>
+                              {r.status}
+                            </span>
+                          </div>
+                          <div className="mt-1 font-mono text-[11px] uppercase text-[#B89AA2]">{r.type} • {r.durationMinutes} min</div>
                         </div>
-                        <div className="mt-1 font-mono text-[11px] uppercase text-[#52504A]">{r.type} • {r.durationMinutes} min</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {r.status !== 'live' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRoundChange('live')}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
+                            >
+                              <Play className="h-3 w-3" /> {r.status === 'paused' ? 'Resume' : r.status === 'ended' ? 'Reopen' : 'Start'}
+                            </button>
+                          )}
+                          {r.status === 'live' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRoundChange('paused')}
+                              className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
+                            >
+                              <Pause className="h-3 w-3" /> Pause
+                            </button>
+                          )}
+                          {r.status !== 'ended' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRoundChange('ended')}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] disabled:opacity-50"
+                            >
+                              <Square className="h-3 w-3" /> End
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => {
+                              if (isEditing) {
+                                setEditingRoundId(null);
+                              } else {
+                                setEditingRoundId(r.id);
+                                setEditRoundTitle(r.title);
+                                setEditRoundType(r.type);
+                                setEditRoundMins(r.durationMinutes);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 text-xs font-semibold text-[#E8C4B0] hover:border-[#E8C4B0] disabled:opacity-50"
+                          >
+                            <Pencil className="h-3 w-3" /> {isEditing ? 'Cancel' : 'Edit'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={async () => {
+                              if (!window.confirm(`Delete round "${r.title}"?`)) return;
+                              setUpdatingRoundId(r.id);
+                              await deleteRound(active.id, r.id);
+                              if (editingRoundId === r.id) setEditingRoundId(null);
+                              setUpdatingRoundId(null);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3 w-3" /> Delete
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {r.status !== 'live' && (
+
+                      {isEditing && (
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            if (!editRoundTitle.trim()) return;
+                            setUpdatingRoundId(r.id);
+                            await updateRound(active.id, r.id, {
+                              title: editRoundTitle.trim(),
+                              type: editRoundType.trim() || 'Round',
+                              durationMinutes: Math.max(5, Number(editRoundMins) || 30),
+                            });
+                            setUpdatingRoundId(null);
+                            setEditingRoundId(null);
+                          }}
+                          className="grid gap-3 rounded-lg border border-[#2A2229] bg-[#07070A] p-3 pt-3 sm:grid-cols-[1fr_9rem_7.5rem_auto] sm:items-end"
+                        >
+                          <div>
+                            <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                              Round Title
+                            </label>
+                            <input
+                              required
+                              value={editRoundTitle}
+                              onChange={(e) => setEditRoundTitle(e.target.value)}
+                              className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                              Round Type
+                            </label>
+                            <input
+                              required
+                              value={editRoundType}
+                              onChange={(e) => setEditRoundType(e.target.value)}
+                              className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                              Duration (min)
+                            </label>
+                            <input
+                              type="number"
+                              min={5}
+                              required
+                              value={editRoundMins}
+                              onChange={(e) => setEditRoundMins(Number(e.target.value))}
+                              className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                            />
+                          </div>
                           <button
-                            type="button"
+                            type="submit"
                             disabled={isBusy}
-                            onClick={() => handleRoundChange('live')}
-                            className="inline-flex items-center gap-1 rounded bg-[#15803D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#166534] disabled:opacity-50"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#E8C4B0] px-4 py-1.5 text-xs font-bold uppercase text-[#07070A] hover:bg-[#F2D9A6] disabled:opacity-50"
                           >
-                            <Play className="h-3 w-3" /> {r.status === 'paused' ? 'Resume' : r.status === 'ended' ? 'Reopen' : 'Start'}
+                            <Save className="h-3.5 w-3.5" /> Save
                           </button>
-                        )}
-                        {r.status === 'live' && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleRoundChange('paused')}
-                            className="inline-flex items-center gap-1 rounded bg-[#B45309] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#92400E] disabled:opacity-50"
-                          >
-                            <Pause className="h-3 w-3" /> Pause
-                          </button>
-                        )}
-                        {r.status !== 'ended' && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleRoundChange('ended')}
-                            className="inline-flex items-center gap-1 rounded bg-[#141413] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#33312E] disabled:opacity-50"
-                          >
-                            <Square className="h-3 w-3" /> End
-                          </button>
-                        )}
-                      </div>
+                        </form>
+                      )}
                     </div>
                   );
                 })}

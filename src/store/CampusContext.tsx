@@ -122,6 +122,12 @@ interface CampusContextValue {
   updateEvent: (id: string, ev: Partial<EventItem>) => Promise<void>;
   deleteEvent: (id: string) => Promise<void>;
   addRound: (eventId: string, round: Omit<Round, 'id' | 'status'>) => Promise<void>;
+  updateRound: (
+    eventId: string,
+    roundId: string,
+    patch: Partial<Omit<Round, 'id'>>
+  ) => Promise<void>;
+  deleteRound: (eventId: string, roundId: string) => Promise<void>;
   updateRoundStatus: (
     eventId: string,
     roundId: string,
@@ -858,33 +864,61 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const updateRoundStatus = async (
+  const updateRound = async (
     eventId: string,
     roundId: string,
-    status: RoundStatus
+    patch: Partial<Omit<Round, 'id'>>
   ) => {
     try {
       await api(`/api/events/${eventId}/rounds/${roundId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ status }),
+        body: JSON.stringify(patch),
       });
-      setEvents((prev) =>
-        prev.map((ev) => {
+      setEvents((prev) => {
+        const next = prev.map((ev) => {
           if (ev.id !== eventId) return ev;
-          const rounds = ev.rounds.map((r) =>
-            r.id === roundId ? { ...r, status } : r
-          );
+          const rounds = ev.rounds.map((r) => (r.id === roundId ? { ...r, ...patch } : r));
           return {
             ...ev,
             status: rounds.some((r) => r.status === 'live') ? 'live' : ev.status,
             rounds,
           };
-        })
-      );
-      notify(`Round marked ${status}`);
+        });
+        snapshotRef.current.events = JSON.stringify(next);
+        return next;
+      });
+      notify('Round updated');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Update failed');
     }
+  };
+
+  const deleteRound = async (eventId: string, roundId: string) => {
+    try {
+      await api(`/api/events/${eventId}/rounds/${roundId}`, {
+        method: 'DELETE',
+      });
+      setEvents((prev) => {
+        const next = prev.map((ev) =>
+          ev.id === eventId
+            ? { ...ev, rounds: ev.rounds.filter((r) => r.id !== roundId) }
+            : ev
+        );
+        snapshotRef.current.events = JSON.stringify(next);
+        return next;
+      });
+      notify('Round deleted');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Delete failed');
+    }
+  };
+
+  const updateRoundStatus = async (
+    eventId: string,
+    roundId: string,
+    status: RoundStatus
+  ) => {
+    await updateRound(eventId, roundId, { status });
   };
 
   const addAnnouncement = async (
@@ -1031,6 +1065,8 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         updateEvent,
         deleteEvent,
         addRound,
+        updateRound,
+        deleteRound,
         updateRoundStatus,
         addAnnouncement,
         toggleLeaderboard,
