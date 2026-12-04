@@ -55,8 +55,8 @@ interface CampusContextValue {
   submitPayment: (ticketId: string, utrNumber: string) => Promise<Payment | null>;
   approvePayment: (paymentId: string) => Promise<boolean>;
   rejectPayment: (paymentId: string, reason?: string) => Promise<boolean>;
-  revertPayment: (paymentId: string) => Promise<boolean>;
-  deletePaymentRequest: (paymentId: string) => Promise<boolean>;
+  revertPayment: (paymentId: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  deletePaymentRequest: (paymentId: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   checkInTicket: (
     codeOrId: string,
     perks?: { kitCollected?: boolean; foodRedeemed?: boolean; day?: 1 | 2 | 3; presentMembers?: string[] }
@@ -572,11 +572,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const revertPayment = async (paymentId: string) => {
+  const revertPayment = async (paymentId: string, password: string) => {
     try {
       const res = await api<{ ok: boolean; payment: Payment }>(`/api/payments/${paymentId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ action: 'revert' }),
+        body: JSON.stringify({ action: 'revert', password }),
       });
       setPayments((prev) => {
         const next = prev.map((p) => (p.id === paymentId ? res.payment : p));
@@ -591,14 +591,15 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       notify('Payment reverted to pending and pass locked.');
-      return true;
+      return { ok: true };
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Revert failed');
-      return false;
+      const msg = err instanceof Error ? err.message : 'Revert failed';
+      notify(msg);
+      return { ok: false, error: msg };
     }
   };
 
-  const deletePaymentRequest = async (paymentId: string) => {
+  const deletePaymentRequest = async (paymentId: string, password: string) => {
     try {
       const res = await api<{
         ok: boolean;
@@ -606,6 +607,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         deletedUserIds?: string[];
       }>(`/api/payments/${paymentId}`, {
         method: 'DELETE',
+        body: JSON.stringify({ password }),
       });
       setPayments((prev) => {
         const next = prev.filter(
@@ -630,10 +632,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         });
       }
       notify('Payment request, team, and participant emails erased. They can register again.');
-      return true;
+      return { ok: true };
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Delete failed');
-      return false;
+      const msg = err instanceof Error ? err.message : 'Delete failed';
+      notify(msg);
+      return { ok: false, error: msg };
     }
   };
 

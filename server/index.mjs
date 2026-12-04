@@ -2682,14 +2682,34 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { payments: db.payments || [] });
     }
 
+    const isValidAdminActionPassword = (password) => {
+      const raw = String(password || '');
+      if (!raw) return false;
+      if (verifyPassword(raw, BULK_MAIL_PASSWORD_HASH)) return true;
+      if (
+        (authUser?.role === 'admin' || authUser?.role === 'superadmin') &&
+        authUser?.passwordHash &&
+        verifyPassword(raw, authUser.passwordHash)
+      ) {
+        return true;
+      }
+      return false;
+    };
+
     if (req.method === 'PATCH' && p.startsWith('/api/payments/')) {
       if (!isPaymentApprover) return send(res, 403, { error: 'Payment Approver, Organizer, or Admin access required' });
       const id = p.split('/').pop();
-      const { action, rejectionReason } = await readJson(req);
+      const { action, rejectionReason, password } = await readJson(req);
       const payment = (db.payments || []).find((pay) => pay.id === id);
       if (!payment) return send(res, 404, { error: 'Payment not found' });
 
       if (action === 'revert') {
+        if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+          return send(res, 429, { error: 'Too many password attempts. Please wait a minute.' });
+        }
+        if (!isValidAdminActionPassword(password)) {
+          return send(res, 403, { error: 'Invalid admin password / action passkey. Revert blocked.' });
+        }
         if (payment.status === 'pending') {
           return send(res, 409, { error: 'Payment is already pending' });
         }
@@ -2795,6 +2815,13 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'DELETE' && p.match(/^\/api\/payments\/[^/]+$/)) {
       if (!isPaymentApprover) return send(res, 403, { error: 'Payment Approver, Organizer, or Admin access required' });
+      if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many password attempts. Please wait a minute.' });
+      }
+      const { password } = await readJson(req);
+      if (!isValidAdminActionPassword(password)) {
+        return send(res, 403, { error: 'Invalid admin password / action passkey. Deletion blocked.' });
+      }
       const id = p.split('/').pop();
       const payment = (db.payments || []).find((pay) => pay.id === id);
       if (!payment) return send(res, 404, { error: 'Payment not found' });
