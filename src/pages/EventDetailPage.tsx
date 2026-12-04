@@ -229,7 +229,7 @@ export function EventDetailPage() {
             </div>
             <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E4E0D8]">
               <div
-                className="h-full transition-all"
+                className="h-full transition-[width] duration-300 ease-out"
                 style={{
                   width: `${Math.min(100, Math.round((eventTickets.length / Math.max(1, event.capacity)) * 100))}%`,
                   backgroundColor: accent,
@@ -585,7 +585,7 @@ export function EventDetailPage() {
                               ? { backgroundColor: pillColor, borderColor: '#141413' }
                               : undefined
                           }
-                          className={`rounded-sm border-2 px-3 py-2 text-left transition-all ${
+                          className={`rounded-sm border-2 px-3 py-2 text-left transition-colors duration-150 ${
                             active
                               ? 'text-white'
                               : 'border-[#E4E0D8] bg-[#FAF8F5] text-[#4A4843] hover:border-[#141413]'

@@ -698,7 +698,7 @@ export function JudgePage() {
                         onChange={(e) => setIsQualified(e.target.checked)}
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-[#2A2229] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-[#07070A] after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[#F4E9E4] after:border-[#2A2229] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#E8C4B0]"></div>
+                      <div className="w-11 h-6 bg-[#2A2229] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-[#07070A] after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[#F4E9E4] after:border-[#2A2229] after:border after:rounded-full after:h-5 after:w-5 after:transition-transform after:duration-150 peer-checked:bg-[#E8C4B0]"></div>
                     </label>
                   </div>
 

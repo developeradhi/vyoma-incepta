@@ -189,7 +189,7 @@ export function HomePage() {
         <div className="relative mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
             to="/register"
-            className="inline-flex items-center gap-2 rounded-full bg-[#E8C4B0] px-7 py-3 text-sm font-bold text-[#07070A] shadow-lg transition-all hover:-translate-y-0.5 hover:bg-[#F2D9A6]"
+            className="inline-flex items-center gap-2 rounded-full bg-[#E8C4B0] px-7 py-3 text-sm font-bold text-[#07070A] shadow-lg transition-[transform,background-color] duration-150 ease-out hover:-translate-y-0.5 hover:bg-[#F2D9A6] active:scale-[0.97]"
           >
             Register for {siteTitle} <ArrowRight className="h-4 w-4" />
           </Link>

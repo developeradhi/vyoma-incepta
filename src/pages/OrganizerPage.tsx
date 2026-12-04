@@ -612,7 +612,7 @@ export function OrganizerPage() {
 
                 <fieldset
                   disabled={!editingDetails}
-                  className={`sm:col-span-3 grid gap-4 sm:grid-cols-3 transition-all ${
+                  className={`sm:col-span-3 grid gap-4 sm:grid-cols-3 transition-opacity duration-150 ${
                     !editingDetails
                       ? 'opacity-55 grayscale-[40%] [&_*]:cursor-not-allowed'
                       : ''
@@ -731,7 +731,7 @@ export function OrganizerPage() {
                   <button
                     type="submit"
                     disabled={savingEvent || (!editingDetails && !eventSaved)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-[transform,background-color] duration-150 ${
                       eventSaved
                         ? 'bg-emerald-600 text-white scale-[1.02] shadow-lg shadow-emerald-600/25'
                         : 'bg-[#E8C4B0] text-[#07070A] hover:bg-[#F2D9A6]'

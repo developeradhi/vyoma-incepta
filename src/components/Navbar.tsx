@@ -125,7 +125,7 @@ export function Navbar({
             )}
             <Link
               to="/register"
-              className="rounded-full bg-[#E8C4B0] px-4 py-1.5 text-xs font-semibold text-[#07070A] transition-all hover:bg-[#F2D9A6]"
+              className="rounded-full bg-[#E8C4B0] px-4 py-1.5 text-xs font-semibold text-[#07070A] transition-colors duration-150 hover:bg-[#F2D9A6]"
             >
               Register
             </Link>

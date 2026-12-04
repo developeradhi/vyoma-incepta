@@ -629,8 +629,13 @@ function getTicketAttendedDays(t) {
   return days;
 }
 
-function buildTicketSheetPayload(t) {
+function buildTicketSheetPayload(t, db) {
   const attendedDays = getTicketAttendedDays(t);
+  const members = Array.isArray(t.members) ? t.members : [];
+  const memberEmails = Array.isArray(t.memberEmails) ? t.memberEmails : [];
+  const matchedPayment = (db?.payments || []).find((p) => p.ticketId === t.id);
+  const paymentStatus =
+    matchedPayment?.status || (t.status === 'confirmed' ? 'approved' : t.status || 'pending');
   return {
     type: 'registration',
     code: t.code,
@@ -639,9 +644,18 @@ function buildTicketSheetPayload(t) {
     userName: t.userName,
     userEmail: t.userEmail,
     leaderPhone: t.leaderPhone || '',
-    membersText: Array.isArray(t.members) ? t.members.join(', ') : '',
-    memberEmailsText: Array.isArray(t.memberEmails) ? t.memberEmails.join(', ') : '',
+    membersText: members.join(', '),
+    memberEmailsText: memberEmails.join(', '),
+    member1: members[0] || t.userName || '',
+    member2: members[1] || '',
+    member3: members[2] || '',
+    member4: members[3] || '',
+    member1Email: memberEmails[0] || t.userEmail || '',
+    member2Email: memberEmails[1] || '',
+    member3Email: memberEmails[2] || '',
+    member4Email: memberEmails[3] || '',
     status: t.status,
+    paymentStatus,
     day1CheckedIn: t.day1CheckedIn || t.checkedIn ? 'YES' : 'NO',
     day2CheckedIn: t.day2CheckedIn ? 'YES' : 'NO',
     day3CheckedIn: t.day3CheckedIn ? 'YES' : 'NO',
@@ -649,6 +663,7 @@ function buildTicketSheetPayload(t) {
     daysAttendedCount: attendedDays.length,
     assignedRoom: t.assignedRoom || '',
     seatNumber: t.seatNumber || '',
+    tableNumber: t.seatNumber || '',
     bookedAt: t.bookedAt,
   };
 }
@@ -826,7 +841,7 @@ async function syncEventToGoogleSheets(ev, db) {
     });
   }
   for (const t of evTickets) {
-    await pushRow(buildTicketSheetPayload(t));
+    await pushRow(buildTicketSheetPayload(t, db));
   }
   for (const pay of evPayments) {
     await pushRow({
@@ -1982,7 +1997,7 @@ const server = http.createServer(async (req, res) => {
       saveDb(db);
       persistToSupabase('tickets', 'insert', ticket);
 
-      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket));
+      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket, db));
 
       void sendTeamRegistrationEmail(ev, ticket);
       if (ticket.status === 'confirmed') {
@@ -2125,7 +2140,7 @@ const server = http.createServer(async (req, res) => {
         checkedInAt: nowIso,
         checkedInBy: authUser.name,
       });
-      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket));
+      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket, db));
 
       return send(res, 200, {
         ok: true,
@@ -2154,7 +2169,7 @@ const server = http.createServer(async (req, res) => {
       saveDb(db);
       persistToSupabase('tickets', 'upsert', ticket);
       const ev = db.events.find((e) => e.id === ticket.eventId);
-      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket));
+      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket, db));
       return send(res, 200, { ok: true, ticket });
     }
 
@@ -2170,7 +2185,7 @@ const server = http.createServer(async (req, res) => {
       saveDb(db);
       persistToSupabase('tickets', 'upsert', ticket);
       const ev = db.events.find((e) => e.id === ticket.eventId);
-      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket));
+      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket, db));
       return send(res, 200, { ok: true, ticket });
     }
 
@@ -2194,7 +2209,7 @@ const server = http.createServer(async (req, res) => {
       persistToSupabase('tickets', 'upsert', ticket);
 
       const ev = db.events.find((e) => e.id === ticket.eventId);
-      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket));
+      forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket, db));
 
       if (status === 'confirmed' && prevStatus !== 'confirmed' && ev) {
         dispatchPassEmailIfNeeded(ev, ticket, db);
