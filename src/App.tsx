@@ -75,7 +75,8 @@ function AppShell({
   const [idleReady, setIdleReady] = useState(false);
 
   const isSuperAdmin = currentUser?.role === 'superadmin';
-  const showMaintenance = MAINTENANCE_MODE && !isSuperAdmin && pathname !== '/login';
+  const showMaintenance =
+    MAINTENANCE_MODE && !isSuperAdmin && pathname !== '/login' && pathname !== '/register';
 
   useEffect(() => {
     const onVis = () => setTabHidden(document.hidden);
