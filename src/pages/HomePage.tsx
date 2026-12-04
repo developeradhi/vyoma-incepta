@@ -324,7 +324,7 @@ export function HomePage() {
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold uppercase text-[#E8C4B0]">
-                      Round 0{idx + 1} &bull; {r.type}
+                      {/session/i.test(r.title) ? 'Session' : `Stage 0${idx + 1}`} &bull; {r.type}
                     </span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
@@ -343,12 +343,48 @@ export function HomePage() {
                   </h3>
                   <p className="mt-1 text-xs text-[#B89AA2]">{r.description}</p>
                   <div className="mt-3 font-mono text-[11px] text-[#F2D9A6]">
-                    Duration: {r.durationMinutes} mins &bull; Max Score: {r.maxScore}
+                    Duration: {r.durationMinutes} mins{r.maxScore > 0 ? ` • Max Score: ${r.maxScore} pts` : ''}
                   </div>
                 </li>
               );
             })}
           </ol>
+
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                tag: 'Round 1 • Canva',
+                title: 'Creative Design Rules',
+                detail: 'Canva only (no external design or AI image tools). Pick 1 of 5 themes; submit image or PDF.',
+              },
+              {
+                tag: 'Round 2 • HackerRank',
+                title: 'C Programming Prep',
+                detail: 'Create/log in to HackerRank beforehand. Covers variables, loops, arrays, functions, output & debugging.',
+              },
+              {
+                tag: 'Between R2 & R3 • On-Site',
+                title: 'LinkedIn & Photo Session',
+                detail: 'Profile setup, networking, team photo session, and LinkedIn post mentioning INCEPTA.',
+              },
+              {
+                tag: 'Round 3 • Google AI Studio',
+                title: 'Frontend Build Challenge',
+                detail: 'Google account required. Build a responsive frontend site for an on-day problem statement & explain your code.',
+              },
+            ].map((card) => (
+              <div
+                key={card.title}
+                className="rounded-xl border border-[#2A2229] bg-[#101015]/80 p-4 space-y-1.5"
+              >
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#E8C4B0]">
+                  {card.tag}
+                </span>
+                <h4 className="font-serif text-base font-bold text-[#F4E9E4]">{card.title}</h4>
+                <p className="text-[11px] leading-relaxed text-[#B89AA2]">{card.detail}</p>
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* 5. ANNOUNCEMENTS (Live ticker + list) */}

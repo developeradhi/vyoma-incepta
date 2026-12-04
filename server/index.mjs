@@ -194,7 +194,7 @@ function createSeedDb() {
             durationMinutes: 40,
             status: 'upcoming',
             description:
-              'Hosted on Canva. Select 1 of 5 problem statements (Future Campus, Smart City, Eco-Friendly World, Future of Technology, Digital India) and create an original poster/concept using Canva only. Judging (100 pts): Creativity 30, Visual Design 25, Relevance 25, Clarity 20.',
+              'Hosted on Canva (only permitted tool; no external design or image-gen tools). Choose 1 of 5 problem statements (Future Campus, Smart City, Eco-Friendly World, Future of Technology, Digital India) and submit your digital poster/concept in image or PDF format. Judging (100 pts): Creativity & Originality 30, Visual Design & Layout 25, Relevance 25, Clarity of Message 20.',
             maxScore: 100,
           },
           {
@@ -204,7 +204,7 @@ function createSeedDb() {
             durationMinutes: 30,
             status: 'upcoming',
             description:
-              'Hosted on HackerRank. Timed quiz across Beginner, Intermediate, and Advanced C programming: variables, operators, loops, arrays, functions, output prediction, debugging, and logic.',
+              'Hosted on HackerRank (create/log in to HackerRank beforehand). Timed quiz mixing Beginner (variables, data types, operators, I/O, conditions, simple loops), Intermediate (for/while/nested loops, arrays, functions, pattern logic), and Advanced (output prediction, debugging, challenging loop & array logic) MCQs and code-tracing.',
             maxScore: 100,
           },
           {
@@ -214,7 +214,7 @@ function createSeedDb() {
             durationMinutes: 20,
             status: 'upcoming',
             description:
-              'Held between Round 2 and Round 3. Learn LinkedIn profile setup, networking, and posting etiquette, followed by a team photo session to share your INCEPTA experience.',
+              'Held after Round 2 and before Round 3. Covers LinkedIn profile setup (photo, headline, About, skills, projects, certificates), networking, and writing an event post, followed by an on-site team photo session mentioning INCEPTA – The Beginning of the Brilliance.',
             maxScore: 0,
           },
           {
@@ -224,7 +224,7 @@ function createSeedDb() {
             durationMinutes: 60,
             status: 'upcoming',
             description:
-              'Hosted on Google AI Studio. Build a responsive frontend website for an announced problem statement (College Event, Personal Portfolio, Local Business, Travel, or Learning Platform). Judging (100 pts): Functionality 30, Design 25, Relevance 20, Creativity 15, Responsiveness 10.',
+              'Hosted on Google AI Studio (Google account required beforehand). Build a functional, responsive frontend website for an on-day problem statement (e.g. College Event, Personal Portfolio, Local Business, Travel, or Learning Platform) and be ready to explain your design & code. Judging (100 pts): Functionality & Implementation 30, Design & Visual Appeal 25, Relevance 20, Creativity & Originality 15, Responsive Design & Usability 10.',
             maxScore: 100,
           },
         ],
