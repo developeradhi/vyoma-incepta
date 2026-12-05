@@ -1,6 +1,7 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
+import { Analytics } from '@vercel/analytics/react';
 import { CampusProvider, useCampus } from './store/CampusContext';
 import { Navbar } from './components/Navbar';
 import { CampusBroadcastTicker } from './components/CampusBroadcastTicker';
@@ -295,6 +296,7 @@ export default function App() {
             effectsEnabled={effectsEnabled}
             onToggleEffects={toggleEffects}
           />
+          <Analytics />
         </BrowserRouter>
       </CampusProvider>
     </MotionConfig>
