@@ -983,16 +983,11 @@ function forwardToGoogleSheets(ev, payload) {
  * Push all users, registrations, and payments for an event to Google Sheets.
  */
 async function syncEventToGoogleSheets(ev, db) {
-  const rawHook =
-    ev?.googleSheetsWebhook ||
-    process.env.GOOGLE_SHEETS_WEBHOOK_URL ||
-    DEFAULT_GOOGLE_SHEETS_WEBHOOK_URL;
-  const sheetsHook =
-    typeof rawHook === 'string' ? rawHook.trim().replace(/^["']|["']$/g, '').trim() : '';
-  if (!isAllowedWebhookUrl(sheetsHook)) {
+  const hooks = getGoogleSheetsHooks(ev);
+  if (hooks.length === 0) {
     throw new Error('Valid HTTPS Google Apps Script webhook URL is not configured');
   }
-  const pushRow = (payload) => postToSheetsWebhook(sheetsHook, payload);
+  const pushRow = (payload) => Promise.all(hooks.map((h) => postToSheetsWebhook(h, payload)));
 
   const evTickets = db.tickets.filter((t) => t.eventId === ev.id);
   const evPayments = (db.payments || []).filter((pay) => pay.eventId === ev.id);
