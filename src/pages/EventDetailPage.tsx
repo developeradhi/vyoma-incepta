@@ -38,22 +38,11 @@ function useEventCountdown(targetIso: string) {
 
 export function EventDetailPage() {
   const { id } = useParams();
-  const { events, tickets, submissions, payments, currentUser, bookTicket, notify, refreshBootstrap } = useCampus();
+  const { events, tickets, submissions, payments, currentUser, notify, refreshBootstrap } = useCampus();
   const event = events.find((e) => e.id === id);
 
-  const isBietEmail = (email?: string) =>
-    !!email && (email.toLowerCase().endsWith('@bietdvg.edu') || email.toLowerCase().endsWith('@biet.edu'));
-
-  const [visitorType, setVisitorType] = useState<'student' | 'outsider'>(
-    currentUser && !isBietEmail(currentUser.email) ? 'outsider' : 'student'
-  );
-  const [guestName, setGuestName] = useState(currentUser?.name ?? '');
-  const [guestEmail, setGuestEmail] = useState(currentUser?.email ?? '');
-  const [teamName, setTeamName] = useState('');
-  const [memberNames, setMemberNames] = useState<[string, string, string]>(['', '', '']);
   const [confettiTrigger, setConfettiTrigger] = useState(0);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [isBooking, setIsBooking] = useState(false);
   const countdown = useEventCountdown(event?.startIso ?? '2026-12-12T09:30:00+05:30');
 
   const eventTickets = event ? tickets.filter((t) => t.eventId === event.id) : [];
@@ -98,33 +87,7 @@ export function EventDetailPage() {
     .filter((s) => s.eventId === event.id && typeof s.score === 'number')
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
-  const fee = visitorType === 'outsider' ? event.outsiderFee : event.studentFee;
-
-  const handleBook = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isBooking) return;
-    setIsBooking(true);
-    try {
-      const members = memberNames.map((m) => m.trim()).filter(Boolean);
-      const createdTicket = await bookTicket(
-        event.id,
-        teamName.trim() || guestName.trim(),
-        members,
-        visitorType,
-        guestName.trim(),
-        guestEmail.trim()
-      );
-      if (createdTicket) {
-        if (fee > 0) {
-          setShowPaymentModal(true);
-        } else {
-          setConfettiTrigger((c) => c + 1);
-        }
-      }
-    } finally {
-      setIsBooking(false);
-    }
-  };
+  const fee = event.studentFee > 0 ? event.studentFee : event.outsiderFee;
 
   const theme = CATEGORY_THEME[event.category] ?? { color: event.accentColor || '#D94E28', bgTint: '#FFF3EE', label: event.category };
   const accent = theme.color;
@@ -536,136 +499,26 @@ export function EventDetailPage() {
                 </Link>
               </div>
             ) : (
-              <form onSubmit={handleBook} className="space-y-4">
-                {/* Live As-You-Type Pass Preview */}
-                <div className="rounded-sm border border-dashed border-[#C59B5F] bg-[#FDF6E7] p-3">
+              <div className="space-y-4">
+                <div className="rounded-sm border border-dashed border-[#C59B5F] bg-[#FDF6E7] p-4 space-y-1.5">
                   <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#6B6861]">
-                    <span>Live Pass Preview</span>
+                    <span>Standard Registration Fee</span>
                     <span className="font-bold" style={{ color: accent }}>
-                      {visitorType === 'student' ? 'STUDENT TIER' : 'EXTERNAL TIER'}
+                      {fee > 0 ? `₹${fee} / team` : 'FREE'}
                     </span>
                   </div>
-                  <div className="mt-1 font-serif text-base font-bold text-[#141413]">
-                    {teamName.trim() || guestName.trim() || 'Your Team Name'}
-                  </div>
-                  <div className="mt-0.5 truncate font-mono text-[10px] text-[#4A4843]">
-                    Members:{' '}
-                    {memberNames.map((m) => m.trim()).filter(Boolean).join(', ') ||
-                      guestName.trim() ||
-                      'Add team members below'}
-                  </div>
+                  <p className="text-xs text-[#4A4843]">
+                    All participants (including BIET emails) register under the same fee with compulsory mobile number and all member emails.
+                  </p>
                 </div>
-
-                <div>
-                  <label className="font-mono text-[11px] font-semibold uppercase text-[#6B6861]">
-                    Pass Tier
-                  </label>
-                  <div className="mt-1.5 grid grid-cols-2 gap-2.5">
-                    {(['student', 'outsider'] as const).map((vt) => {
-                      const active = visitorType === vt;
-                      const tierFee = vt === 'student' ? event.studentFee : event.outsiderFee;
-                      const pillColor = vt === 'student' ? '#1D4ED8' : '#7C3AED';
-                      return (
-                        <button
-                          key={vt}
-                          type="button"
-                          onClick={() => setVisitorType(vt)}
-                          style={
-                            active
-                              ? { backgroundColor: pillColor, borderColor: '#141413' }
-                              : undefined
-                          }
-                          className={`rounded-sm border-2 px-3 py-2 text-left transition-colors duration-150 ${
-                            active
-                              ? 'text-white'
-                              : 'border-[#E4E0D8] bg-[#FAF8F5] text-[#4A4843] hover:border-[#141413]'
-                          }`}
-                        >
-                          <div className="text-xs font-bold">
-                            {vt === 'student' ? 'BIET Student' : 'External Participant'}
-                          </div>
-                          <div className={`font-mono text-[10px] ${active ? 'text-white/85' : 'text-[#6B6861]'}`}>
-                            {tierFee === 0 ? 'FREE' : `₹${tierFee} / team`}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="text-xs font-semibold text-[#4A4843]">Name</label>
-                    <input
-                      required
-                      value={guestName}
-                      onChange={(e) => setGuestName(e.target.value)}
-                      placeholder="Your name"
-                      className="mt-1 w-full rounded-sm border border-[#E4E0D8] bg-[#FAF8F5] px-3 py-2 text-sm outline-none focus:border-[#141413] focus:bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-[#4A4843]">Email</label>
-                    <input
-                      required
-                      type="email"
-                      value={guestEmail}
-                      onChange={(e) => setGuestEmail(e.target.value)}
-                      placeholder="you@college.edu"
-                      className="mt-1 w-full rounded-sm border border-[#E4E0D8] bg-[#FAF8F5] px-3 py-2 text-sm outline-none focus:border-[#141413] focus:bg-white"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-[#4A4843]">
-                    Team Name
-                  </label>
-                  <input
-                    required
-                    value={teamName}
-                    onChange={(e) => setTeamName(e.target.value)}
-                    placeholder="e.g. Campus Builders"
-                    className="mt-1 w-full rounded-sm border border-[#E4E0D8] bg-[#FAF8F5] px-3 py-2 text-sm outline-none focus:border-[#141413] focus:bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-[#4A4843]">
-                    Team Members (up to 3)
-                  </label>
-                  <div className="mt-1 grid gap-2 sm:grid-cols-3">
-                    {([0, 1, 2] as const).map((idx) => (
-                      <input
-                        key={idx}
-                        value={memberNames[idx]}
-                        onChange={(e) => {
-                          const next: [string, string, string] = [...memberNames] as [
-                            string,
-                            string,
-                            string,
-                          ];
-                          next[idx] = e.target.value;
-                          setMemberNames(next);
-                        }}
-                        placeholder={`Member ${idx + 1}`}
-                        className="w-full rounded-sm border border-[#E4E0D8] bg-[#FAF8F5] px-3 py-2 text-sm outline-none focus:border-[#141413] focus:bg-white"
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isBooking}
+                <Link
+                  to={`/register?event=${encodeURIComponent(event.id)}`}
                   style={{ backgroundColor: accent }}
-                  className="w-full rounded-sm border-2 border-[#141413] py-3 text-xs font-bold uppercase tracking-wider text-white transition-transform hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="block w-full rounded-sm border-2 border-[#141413] py-3 text-center text-xs font-bold uppercase tracking-wider text-white transition-transform hover:opacity-95 active:scale-[0.98]"
                 >
-                  {isBooking
-                    ? 'Registering...'
-                    : `Confirm Team Ticket (${fee === 0 ? 'Free' : `₹${fee}`})`}
-                </button>
-              </form>
+                  Register Team ({fee > 0 ? `₹${fee}` : 'Free'}) →
+                </Link>
+              </div>
             )}
             </div>
           </div>

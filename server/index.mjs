@@ -704,13 +704,11 @@ function dispatchPassEmailIfNeeded(ev, ticket, db) {
     .finally(() => passDispatchInFlight.delete(ticket.id));
 }
 
-function getEventFee(ev, visitorType) {
+function getEventFee(ev, _visitorType) {
   const studentFee = Number(ev?.studentFee || 0);
   const outsiderFee = Number(ev?.outsiderFee || 0);
-  if (visitorType === 'outsider') {
-    return outsiderFee > 0 ? outsiderFee : studentFee;
-  }
-  return studentFee;
+  // Treat all emails & participants identically (no BIET free bypass)
+  return studentFee > 0 ? studentFee : outsiderFee;
 }
 
 function backfillMissingPayments(db) {
@@ -1001,7 +999,6 @@ function getSafeNextPath(raw) {
 
 function handleOAuthSuccess(res, baseUrl, { email, name, provider, nextPath }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
-  const isBiet = cleanEmail.endsWith('@bietdvg.edu') || cleanEmail.endsWith('@biet.edu');
   const db = loadDb();
   let user = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
   const nowIso = new Date().toISOString();
@@ -1011,7 +1008,7 @@ function handleOAuthSuccess(res, baseUrl, { email, name, provider, nextPath }) {
       id: `u-${Date.now()}`,
       name: name || cleanEmail.split('@')[0],
       email: cleanEmail,
-      college: isBiet ? 'BIET' : 'External Participant',
+      college: 'Participant',
       role: 'participant',
       authProvider: provider,
       createdAt: nowIso,
@@ -1586,12 +1583,11 @@ const server = http.createServer(async (req, res) => {
       if (db.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
         return send(res, 409, { error: 'An account with this email already exists. Please sign in first.' });
       }
-      const isBiet = cleanEmail.endsWith('@bietdvg.edu') || cleanEmail.endsWith('@biet.edu');
       const newUser = {
         id: makeUniqueId('u'),
         name: cleanName,
         email: cleanEmail,
-        college: String(college || (isBiet ? 'BIET Davangere' : 'External Participant')).trim(),
+        college: String(college || 'Participant').trim(),
         role: 'participant',
         authProvider: 'email',
         passwordHash: hashPassword(String(password)),

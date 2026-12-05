@@ -171,6 +171,7 @@ export function AdminPage() {
     members: { name: string; email: string }[];
   } | null>(null);
   const [savingTeam, setSavingTeam] = useState(false);
+  const [savedTeamBanner, setSavedTeamBanner] = useState<string | null>(null);
 
   // Passkey confirmation modal for deleting users or teams
   const [deleteAuthTarget, setDeleteAuthTarget] = useState<{
@@ -1203,6 +1204,13 @@ export function AdminPage() {
           </p>
         </div>
 
+        {savedTeamBanner && (
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/40 px-4 py-2.5 text-xs font-semibold text-emerald-300 transition-all duration-300 animate-fade-in">
+            <CheckCircle className="h-4 w-4 shrink-0" />
+            <span>{savedTeamBanner}</span>
+          </div>
+        )}
+
         {isSuperAdmin && editingTeam && (
           <form
             onSubmit={async (e) => {
@@ -1220,7 +1228,12 @@ export function AdminPage() {
                 memberEmails: cleanMembers.map((m) => m.email.trim().toLowerCase()),
               });
               setSavingTeam(false);
-              if (ok) setEditingTeam(null);
+              if (ok) {
+                const updatedName = editingTeam.teamName.trim();
+                setEditingTeam(null);
+                setSavedTeamBanner(`Saved team "${updatedName}" (${editingTeam.code}) to database.`);
+                setTimeout(() => setSavedTeamBanner(null), 4000);
+              }
             }}
             className="rounded-2xl border border-[#E8C4B0]/40 bg-[#101015] p-5 text-[#F4E9E4] space-y-4"
           >
