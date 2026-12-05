@@ -3313,9 +3313,19 @@ const server = http.createServer(async (req, res) => {
         ? round.quizAttempts.find((a) => a.ticketId === ticket.id) || null
         : null;
 
-      const registeredTeamsCount = db.tickets.filter(
+      const confirmedTickets = db.tickets.filter(
         (t) => t.eventId === ev.id && t.status === 'confirmed'
-      ).length;
+      );
+      const registeredTeamsCount = confirmedTickets.length;
+      const startedTicketIds = new Set(round.quizAttempts.map((a) => a.ticketId));
+      const notStartedTeams = confirmedTickets
+        .filter((t) => !startedTicketIds.has(t.id))
+        .map((t) => ({
+          ticketId: t.id,
+          teamCode: t.code,
+          teamName: t.teamName,
+          leaderName: t.leaderName,
+        }));
       const dbFlushStatus = quizFlushStatus.get(ev.id) || {
         pending: quizFlushTimers.has(ev.id),
         lastFlushAt: null,
@@ -3331,6 +3341,7 @@ const server = http.createServer(async (req, res) => {
         durationMinutes: round.durationMinutes,
         remainingSeconds: getRoundRemainingSecNow(round),
         registeredTeamsCount,
+        notStartedTeams,
         dbFlushStatus,
         startedAt: round.startedAt || null,
         totalQuestions: round.quizQuestions.length,
@@ -3512,9 +3523,19 @@ const server = http.createServer(async (req, res) => {
       const { ev, round } = findQuizEventAndRound(db, eventId, roundId);
       if (!ev || !round) return send(res, 404, { error: 'Quiz round not found' });
 
-      const registeredTeamsCount = db.tickets.filter(
+      const confirmedTickets = db.tickets.filter(
         (t) => t.eventId === ev.id && t.status === 'confirmed'
-      ).length;
+      );
+      const registeredTeamsCount = confirmedTickets.length;
+      const startedTicketIds = new Set(round.quizAttempts.map((a) => a.ticketId));
+      const notStartedTeams = confirmedTickets
+        .filter((t) => !startedTicketIds.has(t.id))
+        .map((t) => ({
+          ticketId: t.id,
+          teamCode: t.code,
+          teamName: t.teamName,
+          leaderName: t.leaderName,
+        }));
       const dbFlushStatus = quizFlushStatus.get(ev.id) || {
         pending: quizFlushTimers.has(ev.id),
         lastFlushAt: null,
@@ -3530,6 +3551,7 @@ const server = http.createServer(async (req, res) => {
         durationMinutes: round.durationMinutes,
         remainingSeconds: getRoundRemainingSecNow(round),
         registeredTeamsCount,
+        notStartedTeams,
         dbFlushStatus,
         questions: isSuperAdmin
           ? round.quizQuestions

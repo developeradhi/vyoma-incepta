@@ -46,6 +46,9 @@ export function QuizControlPanel({
   const [dirty, setDirty] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [registeredTeamsCount, setRegisteredTeamsCount] = useState<number>(0);
+  const [notStartedTeams, setNotStartedTeams] = useState<
+    Array<{ ticketId: string; teamCode: string; teamName: string; leaderName: string }>
+  >([]);
   const [dbFlushStatus, setDbFlushStatus] = useState<{
     pending: boolean;
     lastFlushAt: string | null;
@@ -67,6 +70,7 @@ export function QuizControlPanel({
       setRoundStatus(data.roundStatus || 'upcoming');
       setRemainingSeconds(typeof data.remainingSeconds === 'number' ? data.remainingSeconds : null);
       setRegisteredTeamsCount(typeof data.registeredTeamsCount === 'number' ? data.registeredTeamsCount : 0);
+      setNotStartedTeams(Array.isArray(data.notStartedTeams) ? data.notStartedTeams : []);
       if (data.dbFlushStatus) {
         setDbFlushStatus(data.dbFlushStatus);
       }
@@ -529,6 +533,30 @@ export function QuizControlPanel({
           </table>
         )}
       </div>
+      )}
+
+      {/* Teams Not Started Yet */}
+      {notStartedTeams.length > 0 && (
+        <div className="rounded-xl border border-[#2A2229] bg-[#0B0A0F] overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#2A2229] px-4 py-2.5">
+            <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
+              Not Started Yet ({notStartedTeams.length})
+            </h4>
+          </div>
+          <div className="flex flex-wrap gap-2 p-3">
+            {notStartedTeams.map((t) => (
+              <div
+                key={t.ticketId}
+                className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs"
+              >
+                <span className="font-semibold text-[#F4E9E4]">{t.teamName}</span>
+                <span className="ml-1.5 font-mono text-[10px] text-[#B89AA2]">
+                  {t.teamCode} &bull; {t.leaderName}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {/* Superadmin-Only Question Bank Editor */}
