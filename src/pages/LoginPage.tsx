@@ -33,7 +33,9 @@ export function LoginPage() {
         setSearchParams({}, { replace: true });
         if (u) {
           sessionStorage.setItem('incepta_role_entry_routed', u.id);
-          navigate(getRoleHomePath(u.role));
+          const nextParam = searchParams.get('next');
+          const safeNext = nextParam && nextParam.startsWith('/quiz') ? nextParam : null;
+          navigate(safeNext ?? getRoleHomePath(u.role));
         }
       });
     } else if (oauthError) {
@@ -96,7 +98,9 @@ export function LoginPage() {
     setBusy(false);
     if (user) {
       sessionStorage.setItem('incepta_role_entry_routed', user.id);
-      navigate(getRoleHomePath(user.role));
+      const nextParam = searchParams.get('next');
+      const safeNext = nextParam && nextParam.startsWith('/quiz') ? nextParam : null;
+      navigate(safeNext ?? getRoleHomePath(user.role));
     } else {
       setFormError(
         mode === 'login'

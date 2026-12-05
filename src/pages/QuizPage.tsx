@@ -389,7 +389,7 @@ export function QuizPage() {
             Sign in with the registered Team Leader account to enter the Round 2 C Programming Quiz.
           </p>
           <Link
-            to="/login"
+            to={`/login?next=${encodeURIComponent(`/quiz${window.location.search}`)}`}
             className="inline-block rounded-full bg-[#E8C4B0] px-6 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
           >
             Sign In to Continue
