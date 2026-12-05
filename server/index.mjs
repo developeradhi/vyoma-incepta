@@ -771,7 +771,152 @@ function backfillMissingPayments(db) {
 function sanitizeEvent(ev, includeSecrets = false) {
   if (!ev || includeSecrets) return ev;
   const { googleSheetsWebhook: _, ...safe } = ev;
+  if (Array.isArray(safe.rounds)) {
+    safe.rounds = safe.rounds.map((r) => {
+      if (!r || typeof r !== 'object') return r;
+      const { quizQuestions: _q, quizAttempts: _a, ...publicRound } = r;
+      return publicRound;
+    });
+  }
   return safe;
+}
+
+function findQuizEventAndRound(db, eventId, roundId) {
+  const ev =
+    (eventId && db.events.find((e) => e.id === eventId)) ||
+    db.events.find((e) => e.id === 'evt-hackbiet') ||
+    db.events[0];
+  if (!ev || !Array.isArray(ev.rounds)) return { ev: null, round: null };
+  const round =
+    (roundId && ev.rounds.find((r) => r.id === roundId)) ||
+    ev.rounds.find((r) => r.id === 'r-incepta-2') ||
+    ev.rounds.find((r) => /quiz/i.test(r.title || '')) ||
+    ev.rounds[1] ||
+    ev.rounds[0];
+  if (round) {
+    if (!Array.isArray(round.quizQuestions)) round.quizQuestions = [];
+    if (!Array.isArray(round.quizAttempts)) round.quizAttempts = [];
+  }
+  return { ev, round: round || null };
+}
+
+function seededIndices(length, seedStr) {
+  const arr = Array.from({ length }, (_, i) => i);
+  const hash = crypto.createHash('sha256').update(String(seedStr)).digest();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const byte = hash[i % hash.length];
+    const j = byte % (i + 1);
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+function getRoundRemainingSecNow(r) {
+  if (!r) return 0;
+  const full = Math.max(60, (Number(r.durationMinutes) || 30) * 60);
+  if (r.status === 'ended') return 0;
+  if (r.status === 'upcoming') {
+    return typeof r.remainingSeconds === 'number' && r.remainingSeconds > 0 ? r.remainingSeconds : full;
+  }
+  const base = typeof r.remainingSeconds === 'number' && r.remainingSeconds >= 0 ? r.remainingSeconds : full;
+  if (r.status === 'live' && r.startedAt) {
+    const startMs = Date.parse(r.startedAt);
+    if (Number.isFinite(startMs)) {
+      const elapsed = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+      return Math.max(0, base - elapsed);
+    }
+  }
+  return base;
+}
+
+function buildClientQuizQuestions(questions, ticketId) {
+  const qOrder = seededIndices(questions.length, `q:${ticketId}`);
+  return qOrder.map((origIdx) => {
+    const q = questions[origIdx];
+    const optOrder = seededIndices(4, `opt:${ticketId}:${q.id}`);
+    return {
+      id: q.id,
+      prompt: q.prompt,
+      codeSnippet: q.codeSnippet || '',
+      options: optOrder.map((oi) => q.options[oi]),
+      points: Number(q.points) || 1,
+    };
+  });
+}
+
+function gradeAndFinalizeQuizAttempt(db, ev, round, attempt, { terminatedByViolation = false } = {}) {
+  if (!attempt || attempt.status === 'submitted') return attempt;
+  const questions = Array.isArray(round.quizQuestions) ? round.quizQuestions : [];
+  let totalPossible = 0;
+  let earned = 0;
+  let correctCount = 0;
+
+  for (const q of questions) {
+    const pts = Math.max(1, Number(q.points) || 1);
+    totalPossible += pts;
+    const chosenShuffled = attempt.answers?.[q.id];
+    if (typeof chosenShuffled === 'number' && chosenShuffled >= 0 && chosenShuffled < 4) {
+      const optOrder = seededIndices(4, `opt:${attempt.ticketId}:${q.id}`);
+      const origChosenIdx = optOrder[chosenShuffled];
+      if (origChosenIdx === Number(q.correctIndex)) {
+        earned += pts;
+        correctCount += 1;
+      }
+    }
+  }
+
+  const maxScore = Math.max(1, Number(round.maxScore) || 100);
+  const finalScore = totalPossible > 0 ? Math.round((earned / totalPossible) * maxScore) : 0;
+  const nowIso = new Date().toISOString();
+
+  attempt.status = 'submitted';
+  attempt.submittedAt = nowIso;
+  attempt.score = finalScore;
+  attempt.correctCount = correctCount;
+  attempt.totalQuestions = questions.length;
+  attempt.terminatedByViolation = Boolean(terminatedByViolation);
+
+  const ticket = db.tickets.find((t) => t.id === attempt.ticketId);
+  if (!Array.isArray(db.submissions)) db.submissions = [];
+  const existingSub = db.submissions.find(
+    (s) =>
+      s.eventId === ev.id &&
+      s.roundId === round.id &&
+      ((ticket?.userId && s.userId === ticket.userId) ||
+        s.teamName.toLowerCase() === attempt.teamName.toLowerCase())
+  );
+  const summaryText = `Quiz Submitted (${correctCount}/${questions.length} correct)`;
+  const feedbackText = `Auto-graded ${round.title} • Violations: ${attempt.violations || 0}${terminatedByViolation ? ' (Auto-submitted on 2nd violation)' : ''}`;
+
+  if (existingSub) {
+    existingSub.score = finalScore;
+    existingSub.content = summaryText;
+    existingSub.feedback = feedbackText;
+    existingSub.evaluatedBy = 'Quiz Engine';
+    existingSub.evaluatedAt = nowIso;
+    persistToSupabase('submissions', 'upsert', existingSub);
+  } else {
+    const newSub = {
+      id: makeUniqueId('sub'),
+      eventId: ev.id,
+      roundId: round.id,
+      userId: ticket?.userId || attempt.userId || `team-${attempt.ticketId}`,
+      userName: ticket?.userName || attempt.leaderName || attempt.teamName,
+      teamName: attempt.teamName,
+      content: summaryText,
+      score: finalScore,
+      qualified: false,
+      feedback: feedbackText,
+      evaluatedBy: 'Quiz Engine',
+      evaluatedAt: nowIso,
+      submittedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    db.submissions.unshift(newSub);
+    persistToSupabase('submissions', 'insert', newSub);
+  }
+  return attempt;
 }
 
 function pickEventFields(body) {
@@ -1925,7 +2070,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 403, { error: 'Only superadmin can edit round details. Organizers can only maintain round status.' });
       }
 
-      if (isEditingFields || body.action === 'restart') {
+      if (isEditingFields || body.action === 'restart' || body.status === 'ended') {
         const fail = checkAdminKey();
         if (fail) return send(res, fail.status, { error: fail.error });
       }
@@ -1982,6 +2127,13 @@ const server = http.createServer(async (req, res) => {
             } else if (body.status === 'ended') {
               next.remainingSeconds = 0;
               next.startedAt = null;
+              if (Array.isArray(next.quizAttempts)) {
+                for (const att of next.quizAttempts) {
+                  if (att.status === 'in_progress') {
+                    gradeAndFinalizeQuizAttempt(db, e, next, att, { terminatedByViolation: false });
+                  }
+                }
+              }
             } else if (body.status === 'upcoming') {
               next.remainingSeconds = fullSeconds;
               next.startedAt = null;
@@ -3148,6 +3300,308 @@ const server = http.createServer(async (req, res) => {
       target.resolvedAt = new Date().toISOString();
       saveDb(db);
       return send(res, 200, { ok: true, alert: target });
+    }
+
+    // --- ROUND 2 C PROGRAMMING QUIZ ENDPOINTS ---
+    if (req.method === 'GET' && p === '/api/quiz/state') {
+      if (!authUser) return send(res, 401, { error: 'Please sign in to access the quiz.' });
+      const eventId = url.searchParams.get('eventId') || 'evt-hackbiet';
+      const roundId = url.searchParams.get('roundId') || 'r-incepta-2';
+      const teamCode = String(url.searchParams.get('teamCode') || '').trim().toUpperCase();
+      const { ev, round } = findQuizEventAndRound(db, eventId, roundId);
+      if (!ev || !round) return send(res, 404, { error: 'Quiz round not found.' });
+
+      const ticket = db.tickets.find(
+        (t) =>
+          t.eventId === ev.id &&
+          t.status === 'confirmed' &&
+          (!teamCode || t.code.toUpperCase() === teamCode) &&
+          (t.userId === authUser.id || (t.userEmail && t.userEmail.toLowerCase() === authUser.email.toLowerCase()))
+      );
+      const attempt = ticket
+        ? round.quizAttempts.find((a) => a.ticketId === ticket.id) || null
+        : null;
+
+      return send(res, 200, {
+        eventId: ev.id,
+        roundId: round.id,
+        roundTitle: round.title,
+        roundStatus: round.status,
+        durationMinutes: round.durationMinutes,
+        remainingSeconds: getRoundRemainingSecNow(round),
+        startedAt: round.startedAt || null,
+        totalQuestions: round.quizQuestions.length,
+        teamVerified: Boolean(ticket),
+        teamCode: ticket?.code || null,
+        teamName: ticket?.teamName || null,
+        attemptStatus: attempt?.status || 'not_started',
+        violations: attempt?.violations || 0,
+        terminatedByViolation: Boolean(attempt?.terminatedByViolation),
+        submittedAt: attempt?.submittedAt || null,
+        answers: attempt?.answers || {},
+        questions:
+          ticket && round.status === 'live' && attempt && attempt.status === 'in_progress'
+            ? buildClientQuizQuestions(round.quizQuestions, ticket.id)
+            : [],
+      });
+    }
+
+    if (req.method === 'POST' && p === '/api/quiz/enter') {
+      if (!authUser) return send(res, 401, { error: 'Please sign in first.' });
+      const { eventId, roundId, teamCode } = await readJson(req);
+      const cleanCode = String(teamCode || '').trim().toUpperCase();
+      if (!cleanCode) return send(res, 400, { error: 'Enter your Team ID / Code (e.g. INC-1234).' });
+
+      const { ev, round } = findQuizEventAndRound(db, eventId, roundId);
+      if (!ev || !round) return send(res, 404, { error: 'Quiz round not found.' });
+
+      const ticket = db.tickets.find(
+        (t) => t.eventId === ev.id && t.code.toUpperCase() === cleanCode
+      );
+      if (!ticket) return send(res, 404, { error: `Team Code "${cleanCode}" not found for this event.` });
+      if (ticket.status !== 'confirmed') {
+        return send(res, 403, { error: `Team "${ticket.teamName}" pass is ${ticket.status}. Only confirmed teams can enter.` });
+      }
+      const isLeader =
+        ticket.userId === authUser.id ||
+        (ticket.userEmail && ticket.userEmail.toLowerCase() === authUser.email.toLowerCase());
+      if (!isLeader) {
+        return send(res, 403, { error: 'Only the registered Team Leader can open the quiz for your team.' });
+      }
+      if (round.quizQuestions.length === 0) {
+        return send(res, 409, { error: 'Quiz questions have not been published yet. Please wait for Superadmin.' });
+      }
+
+      let attempt = round.quizAttempts.find((a) => a.ticketId === ticket.id);
+      if (!attempt) {
+        attempt = {
+          ticketId: ticket.id,
+          teamCode: ticket.code,
+          teamName: ticket.teamName,
+          leaderName: ticket.userName,
+          userId: ticket.userId,
+          status: 'in_progress',
+          answers: {},
+          violations: 0,
+          terminatedByViolation: false,
+          startedAt: new Date().toISOString(),
+          submittedAt: null,
+          score: null,
+          correctCount: 0,
+        };
+        round.quizAttempts.push(attempt);
+        saveDb(db);
+        persistToSupabase('events', 'upsert', ev);
+      }
+
+      return send(res, 200, {
+        ok: true,
+        eventId: ev.id,
+        roundId: round.id,
+        roundTitle: round.title,
+        roundStatus: round.status,
+        durationMinutes: round.durationMinutes,
+        remainingSeconds: getRoundRemainingSecNow(round),
+        teamCode: ticket.code,
+        teamName: ticket.teamName,
+        attemptStatus: attempt.status,
+        violations: attempt.violations,
+        terminatedByViolation: Boolean(attempt.terminatedByViolation),
+        submittedAt: attempt.submittedAt || null,
+        answers: attempt.answers || {},
+        questions:
+          round.status === 'live' && attempt.status === 'in_progress'
+            ? buildClientQuizQuestions(round.quizQuestions, ticket.id)
+            : [],
+      });
+    }
+
+    if (req.method === 'POST' && p === '/api/quiz/answer') {
+      if (!authUser) return send(res, 401, { error: 'Unauthorized' });
+      const { eventId, roundId, teamCode, questionId, optionIndex } = await readJson(req);
+      const { ev, round } = findQuizEventAndRound(db, eventId, roundId);
+      if (!ev || !round) return send(res, 404, { error: 'Quiz not found' });
+      if (round.status !== 'live') return send(res, 409, { error: `Quiz is currently ${round.status}.` });
+
+      const cleanCode = String(teamCode || '').trim().toUpperCase();
+      const attempt = round.quizAttempts.find(
+        (a) => a.teamCode.toUpperCase() === cleanCode && a.userId === authUser.id
+      );
+      if (!attempt) return send(res, 404, { error: 'Active attempt not found' });
+      if (attempt.status === 'submitted') return send(res, 409, { error: 'Quiz already submitted' });
+
+      if (typeof optionIndex === 'number' && optionIndex >= 0 && optionIndex < 4) {
+        if (!attempt.answers) attempt.answers = {};
+        attempt.answers[String(questionId)] = optionIndex;
+        saveDb(db);
+        persistToSupabase('events', 'upsert', ev);
+      }
+      return send(res, 200, { ok: true, answeredCount: Object.keys(attempt.answers || {}).length });
+    }
+
+    if (req.method === 'POST' && p === '/api/quiz/violation') {
+      if (!authUser) return send(res, 401, { error: 'Unauthorized' });
+      const { eventId, roundId, teamCode, reason } = await readJson(req);
+      const { ev, round } = findQuizEventAndRound(db, eventId, roundId);
+      if (!ev || !round) return send(res, 404, { error: 'Quiz not found' });
+
+      const cleanCode = String(teamCode || '').trim().toUpperCase();
+      const attempt = round.quizAttempts.find(
+        (a) => a.teamCode.toUpperCase() === cleanCode && a.userId === authUser.id
+      );
+      if (!attempt) return send(res, 404, { error: 'Attempt not found' });
+      if (attempt.status === 'submitted') {
+        return send(res, 200, { ok: true, violations: attempt.violations, locked: true, submittedAt: attempt.submittedAt });
+      }
+
+      attempt.violations = (Number(attempt.violations) || 0) + 1;
+      attempt.lastViolationReason = String(reason || 'Left fullscreen / switched tab').slice(0, 120);
+      let locked = false;
+      if (attempt.violations >= 2) {
+        gradeAndFinalizeQuizAttempt(db, ev, round, attempt, { terminatedByViolation: true });
+        locked = true;
+      }
+      saveDb(db);
+      persistToSupabase('events', 'upsert', ev);
+      return send(res, 200, {
+        ok: true,
+        violations: attempt.violations,
+        locked,
+        submittedAt: attempt.submittedAt || null,
+      });
+    }
+
+    if (req.method === 'POST' && p === '/api/quiz/submit') {
+      if (!authUser) return send(res, 401, { error: 'Unauthorized' });
+      const { eventId, roundId, teamCode, answers } = await readJson(req);
+      const { ev, round } = findQuizEventAndRound(db, eventId, roundId);
+      if (!ev || !round) return send(res, 404, { error: 'Quiz not found' });
+
+      const cleanCode = String(teamCode || '').trim().toUpperCase();
+      const attempt = round.quizAttempts.find(
+        (a) => a.teamCode.toUpperCase() === cleanCode && a.userId === authUser.id
+      );
+      if (!attempt) return send(res, 404, { error: 'Attempt not found' });
+
+      if (attempt.status !== 'submitted') {
+        if (answers && typeof answers === 'object') {
+          attempt.answers = { ...(attempt.answers || {}), ...answers };
+        }
+        gradeAndFinalizeQuizAttempt(db, ev, round, attempt, { terminatedByViolation: false });
+        saveDb(db);
+        persistToSupabase('events', 'upsert', ev);
+      }
+
+      const timeTakenSeconds =
+        attempt.startedAt && attempt.submittedAt
+          ? Math.max(0, Math.floor((Date.parse(attempt.submittedAt) - Date.parse(attempt.startedAt)) / 1000))
+          : 0;
+      return send(res, 200, {
+        ok: true,
+        submittedAt: attempt.submittedAt,
+        timeTakenSeconds,
+      });
+    }
+
+    if (req.method === 'GET' && p === '/api/quiz/admin') {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer or Superadmin access required' });
+      const eventId = url.searchParams.get('eventId') || 'evt-hackbiet';
+      const roundId = url.searchParams.get('roundId') || 'r-incepta-2';
+      const { ev, round } = findQuizEventAndRound(db, eventId, roundId);
+      if (!ev || !round) return send(res, 404, { error: 'Quiz round not found' });
+
+      return send(res, 200, {
+        eventId: ev.id,
+        roundId: round.id,
+        roundTitle: round.title,
+        roundStatus: round.status,
+        durationMinutes: round.durationMinutes,
+        remainingSeconds: getRoundRemainingSecNow(round),
+        questions: isSuperAdmin
+          ? round.quizQuestions
+          : round.quizQuestions.map(({ correctIndex: _, ...q }) => q),
+        attempts: round.quizAttempts.map((a) => ({
+          ticketId: a.ticketId,
+          teamCode: a.teamCode,
+          teamName: a.teamName,
+          leaderName: a.leaderName,
+          status: a.status,
+          violations: a.violations || 0,
+          terminatedByViolation: Boolean(a.terminatedByViolation),
+          answeredCount: Object.keys(a.answers || {}).length,
+          totalQuestions: round.quizQuestions.length,
+          score: a.score ?? null,
+          startedAt: a.startedAt,
+          submittedAt: a.submittedAt || null,
+        })),
+      });
+    }
+
+    if (req.method === 'PUT' && p === '/api/quiz/admin/questions') {
+      const body = await readJson(req);
+      const lockFail = checkAdminLockPassword(body.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
+
+      const { ev, round } = findQuizEventAndRound(db, body.eventId, body.roundId);
+      if (!ev || !round) return send(res, 404, { error: 'Quiz round not found' });
+      if (!Array.isArray(body.questions)) {
+        return send(res, 400, { error: 'questions array is required' });
+      }
+      const cleanQuestions = [];
+      for (let i = 0; i < body.questions.length; i++) {
+        const q = body.questions[i];
+        const prompt = String(q?.prompt || '').trim();
+        const opts = Array.isArray(q?.options) ? q.options.map((o) => String(o || '').trim()) : [];
+        const correctIdx = Number(q?.correctIndex);
+        if (!prompt || opts.length !== 4 || opts.some((o) => !o) || ![0, 1, 2, 3].includes(correctIdx)) {
+          return send(res, 400, {
+            error: `Question ${i + 1} must have a prompt, 4 non-empty options, and correctIndex (0-3).`,
+          });
+        }
+        cleanQuestions.push({
+          id: String(q?.id || '').trim() || makeUniqueId('q'),
+          prompt,
+          codeSnippet: String(q?.codeSnippet || '').trim(),
+          options: opts,
+          correctIndex: correctIdx,
+          points: Math.max(1, Number(q?.points) || 1),
+        });
+      }
+      round.quizQuestions = cleanQuestions;
+      saveDb(db);
+      persistToSupabase('events', 'upsert', ev);
+      return send(res, 200, { ok: true, count: cleanQuestions.length, questions: cleanQuestions });
+    }
+
+    if (req.method === 'POST' && p === '/api/quiz/admin/reset-attempt') {
+      const body = await readJson(req);
+      const lockFail = checkAdminLockPassword(body.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
+
+      const { ev, round } = findQuizEventAndRound(db, body.eventId, body.roundId);
+      if (!ev || !round) return send(res, 404, { error: 'Quiz round not found' });
+
+      const targetTicketId = String(body.ticketId || '').trim();
+      const targetAttempt = round.quizAttempts.find((a) => a.ticketId === targetTicketId);
+      if (!targetAttempt) return send(res, 404, { error: 'Quiz attempt not found' });
+
+      round.quizAttempts = round.quizAttempts.filter((a) => a.ticketId !== targetTicketId);
+      if (Array.isArray(db.submissions)) {
+        const removed = db.submissions.filter(
+          (s) =>
+            s.eventId === ev.id &&
+            s.roundId === round.id &&
+            ((targetAttempt.userId && s.userId === targetAttempt.userId) ||
+              s.teamName.toLowerCase() === targetAttempt.teamName.toLowerCase())
+        );
+        db.submissions = db.submissions.filter((s) => !removed.includes(s));
+        for (const sub of removed) {
+          persistToSupabase('submissions', 'delete', null, sub.id);
+        }
+      }
+      saveDb(db);
+      persistToSupabase('events', 'upsert', ev);
+      return send(res, 200, { ok: true });
     }
 
     // BULK PASS & E-CERTIFICATE MAILING + SUPERADMIN HARD RESET

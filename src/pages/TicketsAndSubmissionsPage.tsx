@@ -186,7 +186,15 @@ function LanyardPassCard({
 
         <div className="mt-4 space-y-3">
           {ticket.status === 'confirmed' ? (
-            <TeamQrTicket ticket={ticket} event={event} compact />
+            <div className="space-y-3">
+              <TeamQrTicket ticket={ticket} event={event} compact />
+              <Link
+                to={`/quiz?event=${encodeURIComponent(ticket.eventId)}&code=${encodeURIComponent(ticket.code)}`}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E8C4B0]/50 bg-[#E8C4B0] py-2.5 text-xs font-bold uppercase tracking-wider text-[#07070A] hover:bg-[#F2D9A6] transition-colors"
+              >
+                Enter Round 2 C Programming Quiz &rarr;
+              </Link>
+            </div>
           ) : (
             <div className="space-y-3">
               <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 text-center">
@@ -327,6 +335,18 @@ export function TicketsAndSubmissionsPage() {
                         </div>
 
                         {existingSub ? (
+                          existingSub.evaluatedBy === 'Quiz Engine' ||
+                          /^Quiz Submitted/i.test(existingSub.content || '') ||
+                          r.id === 'r-incepta-2' ? (
+                            <div className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5 text-xs">
+                              <span className="font-semibold text-emerald-900">
+                                ✓ Round 2 Quiz Submitted &amp; Locked
+                              </span>
+                              <p className="mt-0.5 text-[11px] text-emerald-800">
+                                Responses recorded. Scores are visible only to Organizers &amp; Jury.
+                              </p>
+                            </div>
+                          ) : (
                           <div className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5 text-xs">
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-semibold text-emerald-900">
@@ -378,6 +398,7 @@ export function TicketsAndSubmissionsPage() {
                               </button>
                             </div>
                           </div>
+                          )
                         ) : (
                           <div className="mt-2 flex flex-col sm:flex-row gap-2">
                             <input

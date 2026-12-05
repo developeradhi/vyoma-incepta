@@ -4,6 +4,7 @@ import { Plus, Play, Pause, Square, RotateCcw, Clock, Trash2, Save, CheckCircle,
 import { CATEGORY_THEME } from '../data/seed';
 import { useCampus } from '../store/CampusContext';
 import { LandingContentEditor } from '../components/LandingContentEditor';
+import { QuizControlPanel } from '../components/QuizControlPanel';
 import type { EventCategory, Round } from '../types';
 
 function getRoundRemainingSeconds(r: Round, nowMs: number): number {
@@ -119,7 +120,7 @@ export function OrganizerPage() {
   const isReadOnlyAdmin = currentUser?.role === 'admin';
 
   const [selectedId, setSelectedId] = useState(events[0]?.id ?? '');
-  const [tab, setTab] = useState<'details' | 'customize' | 'rounds' | 'tickets' | 'payments' | 'staff' | 'scoring' | 'notices'>('customize');
+  const [tab, setTab] = useState<'details' | 'customize' | 'rounds' | 'quiz' | 'tickets' | 'payments' | 'staff' | 'scoring' | 'notices'>('customize');
   const [customizeNotice, setCustomizeNotice] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
@@ -141,7 +142,7 @@ export function OrganizerPage() {
   const [isRefreshingPayments, setIsRefreshingPayments] = useState(false);
   const [processingPaymentId, setProcessingPaymentId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [restartTarget, setRestartTarget] = useState<{ id: string; title: string; mode: 'restart' | 'reopen' } | null>(null);
+  const [restartTarget, setRestartTarget] = useState<{ id: string; title: string; mode: 'restart' | 'reopen' | 'end' } | null>(null);
   const [restartPassword, setRestartPassword] = useState('');
   const [restartError, setRestartError] = useState('');
   const [restarting, setRestarting] = useState(false);
@@ -591,6 +592,7 @@ export function OrganizerPage() {
                   ['details', 'Event Details'],
                   ['customize', 'Site & Branding'],
                   ['rounds', 'Rounds & Live Control'],
+                  ['quiz', 'Round 2 C Quiz'],
                   ['tickets', `Tickets (${evTickets.length})`],
                   [
                     'payments',
@@ -911,7 +913,11 @@ export function OrganizerPage() {
                               <button
                                 type="button"
                                 disabled={isBusy}
-                                onClick={() => handleRoundChange('ended')}
+                                onClick={() => {
+                                  setRestartPassword('');
+                                  setRestartError('');
+                                  setRestartTarget({ id: r.id, title: r.title, mode: 'end' });
+                                }}
                                 className="inline-flex items-center gap-1 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] disabled:opacity-50"
                               >
                                 <Square className="h-3 w-3" /> End
@@ -1124,15 +1130,23 @@ export function OrganizerPage() {
                     <div className="w-full max-w-md rounded-2xl border border-amber-500/40 bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl space-y-4">
                       <div className="flex items-center gap-2 font-serif text-xl font-bold text-amber-300">
                         <RotateCcw className="h-5 w-5" />{' '}
-                        {restartTarget.mode === 'reopen' ? 'Reopen Ended Round' : 'Restart Round Timer'}
+                        {restartTarget.mode === 'reopen'
+                          ? 'Reopen Ended Round'
+                          : restartTarget.mode === 'end'
+                          ? 'End Round & Lock Quiz'
+                          : 'Restart Round Timer'}
                       </div>
                       <div className="rounded-lg border border-amber-500/35 bg-amber-950/30 px-3 py-2 text-xs font-bold text-amber-200">
                         Call Superadmin to continue.
                       </div>
                       <p className="text-xs text-[#B89AA2] leading-relaxed">
                         Enter the Superadmin DB-reset key to{' '}
-                        {restartTarget.mode === 'reopen' ? 'reopen' : 'restart'}{' '}
-                        <span className="font-semibold text-[#F4E9E4]">{restartTarget.title}</span> from full duration.
+                        {restartTarget.mode === 'reopen'
+                          ? 'reopen'
+                          : restartTarget.mode === 'end'
+                          ? 'end and lock'
+                          : 'restart'}{' '}
+                        <span className="font-semibold text-[#F4E9E4]">{restartTarget.title}</span>.
                       </p>
                       <div className="space-y-1.5">
                         <label className="block text-[11px] font-semibold text-[#E8C4B0]">
@@ -1168,6 +1182,8 @@ export function OrganizerPage() {
                             const res =
                               restartTarget.mode === 'reopen'
                                 ? await updateRoundStatus(active.id, restartTarget.id, 'live', restartPassword)
+                                : restartTarget.mode === 'end'
+                                ? await updateRoundStatus(active.id, restartTarget.id, 'ended', restartPassword)
                                 : await restartRound(active.id, restartTarget.id, restartPassword);
                             setRestarting(false);
                             if (res.ok) {
@@ -1182,9 +1198,13 @@ export function OrganizerPage() {
                           {restarting
                             ? restartTarget.mode === 'reopen'
                               ? 'Reopening...'
+                              : restartTarget.mode === 'end'
+                              ? 'Ending...'
                               : 'Restarting...'
                             : restartTarget.mode === 'reopen'
                             ? 'Confirm Reopen'
+                            : restartTarget.mode === 'end'
+                            ? 'Confirm End'
                             : 'Confirm Restart'}
                         </button>
                       </div>
@@ -1192,6 +1212,14 @@ export function OrganizerPage() {
                   </div>
                 )}
               </div>
+            )}
+
+            {tab === 'quiz' && (
+              <QuizControlPanel
+                eventId={active.id}
+                isSuperAdmin={isSuperAdmin}
+                isReadOnlyAdmin={isReadOnlyAdmin}
+              />
             )}
 
             {tab === 'tickets' && (

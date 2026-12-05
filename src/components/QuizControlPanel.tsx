@@ -1,0 +1,525 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Lock, Play, Plus, RefreshCw, RotateCcw, Save, Terminal, Trash2, Upload } from 'lucide-react';
+import { useCampus } from '../store/CampusContext';
+import type { QuizAttemptSummary, QuizQuestionAdmin } from '../types';
+
+interface QuizControlPanelProps {
+  eventId: string;
+  isSuperAdmin: boolean;
+  isReadOnlyAdmin: boolean;
+}
+
+function getAuthToken() {
+  return sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
+}
+
+export function QuizControlPanel({
+  eventId,
+  isSuperAdmin,
+  isReadOnlyAdmin,
+}: QuizControlPanelProps) {
+  const { updateRoundStatus } = useCampus();
+  const [startingQuiz, setStartingQuiz] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [roundId, setRoundId] = useState('r-incepta-2');
+  const [roundTitle, setRoundTitle] = useState('Round 2: C Programming Quiz');
+  const [roundStatus, setRoundStatus] = useState('upcoming');
+  const [questions, setQuestions] = useState<QuizQuestionAdmin[]>([]);
+  const [attempts, setAttempts] = useState<QuizAttemptSummary[]>([]);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+
+  // Add single MCQ state
+  const [prompt, setPrompt] = useState('');
+  const [codeSnippet, setCodeSnippet] = useState('');
+  const [optA, setOptA] = useState('');
+  const [optB, setOptB] = useState('');
+  const [optC, setOptC] = useState('');
+  const [optD, setOptD] = useState('');
+  const [correctIndex, setCorrectIndex] = useState<0 | 1 | 2 | 3>(0);
+  const [points, setPoints] = useState('1');
+
+  // Bulk JSON import
+  const [showBulk, setShowBulk] = useState(false);
+  const [bulkJson, setBulkJson] = useState('');
+  const [savingQuestions, setSavingQuestions] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  const loadQuizAdmin = useCallback(async () => {
+    try {
+      const token = getAuthToken();
+      const res = await fetch(`/api/quiz/admin?eventId=${encodeURIComponent(eventId)}`, {
+        cache: 'no-store',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setRoundId(data.roundId || 'r-incepta-2');
+      setRoundTitle(data.roundTitle || 'Round 2: C Programming Quiz');
+      setRoundStatus(data.roundStatus || 'upcoming');
+      if (!dirty) {
+        setQuestions(Array.isArray(data.questions) ? data.questions : []);
+      }
+      setAttempts(Array.isArray(data.attempts) ? data.attempts : []);
+    } finally {
+      setLoading(false);
+    }
+  }, [eventId, dirty]);
+
+  useEffect(() => {
+    loadQuizAdmin();
+    const id = setInterval(() => {
+      if (!document.hidden) loadQuizAdmin();
+    }, 5000);
+    return () => clearInterval(id);
+  }, [loadQuizAdmin]);
+
+  const handleAddQuestion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!prompt.trim() || !optA.trim() || !optB.trim() || !optC.trim() || !optD.trim()) {
+      setError('Fill in the question prompt and all 4 options.');
+      return;
+    }
+    setError('');
+    const next: QuizQuestionAdmin = {
+      id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      prompt: prompt.trim(),
+      codeSnippet: codeSnippet.trim(),
+      options: [optA.trim(), optB.trim(), optC.trim(), optD.trim()],
+      correctIndex,
+      points: Math.max(1, Number(points) || 1),
+    };
+    setQuestions((prev) => [...prev, next]);
+    setDirty(true);
+    setPrompt('');
+    setCodeSnippet('');
+    setOptA('');
+    setOptB('');
+    setOptC('');
+    setOptD('');
+    setCorrectIndex(0);
+    setNotice('Added question to draft. Click "Save Question Bank" with Superadmin Key to publish.');
+  };
+
+  const handleBulkImport = () => {
+    setError('');
+    try {
+      const parsed = JSON.parse(bulkJson);
+      if (!Array.isArray(parsed)) throw new Error('JSON must be an array of questions.');
+      const imported: QuizQuestionAdmin[] = parsed.map((item, idx) => {
+        if (!item?.prompt || !Array.isArray(item?.options) || item.options.length !== 4) {
+          throw new Error(`Item #${idx + 1} needs prompt and 4 options.`);
+        }
+        const ci = Number(item.correctIndex);
+        if (![0, 1, 2, 3].includes(ci)) {
+          throw new Error(`Item #${idx + 1} needs correctIndex 0, 1, 2, or 3.`);
+        }
+        return {
+          id: `q-${Date.now()}-${idx}`,
+          prompt: String(item.prompt).trim(),
+          codeSnippet: String(item.codeSnippet || '').trim(),
+          options: [
+            String(item.options[0]).trim(),
+            String(item.options[1]).trim(),
+            String(item.options[2]).trim(),
+            String(item.options[3]).trim(),
+          ],
+          correctIndex: ci as 0 | 1 | 2 | 3,
+          points: Math.max(1, Number(item.points) || 1),
+        };
+      });
+      setQuestions((prev) => [...prev, ...imported]);
+      setDirty(true);
+      setShowBulk(false);
+      setBulkJson('');
+      setNotice(`Imported ${imported.length} questions. Click "Save Question Bank" with Superadmin Key.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid JSON');
+    }
+  };
+
+  const handleSaveQuestions = async () => {
+    const password = window.prompt(
+      'Call Superadmin to continue.\nEnter Superadmin / DB Reset password to save Quiz Questions:'
+    );
+    if (!password || !password.trim()) return;
+    setSavingQuestions(true);
+    setError('');
+    setNotice('');
+    try {
+      const token = getAuthToken();
+      const res = await fetch('/api/quiz/admin/questions', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ eventId, roundId, questions, password: password.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to save questions.');
+        return;
+      }
+      setQuestions(data.questions || questions);
+      setDirty(false);
+      setNotice(`Saved ${data.count} MCQ questions to database!`);
+    } finally {
+      setSavingQuestions(false);
+    }
+  };
+
+  const handleResetAttempt = async (ticketId: string, teamName: string) => {
+    const password = window.prompt(
+      `Call Superadmin to continue.\nEnter Superadmin / DB Reset password to reset quiz attempt for "${teamName}":`
+    );
+    if (!password || !password.trim()) return;
+    setError('');
+    const token = getAuthToken();
+    const res = await fetch('/api/quiz/admin/reset-attempt', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ eventId, roundId, ticketId, password: password.trim() }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || 'Failed to reset attempt.');
+      return;
+    }
+    setNotice(`Reset quiz attempt for "${teamName}". They can now enter /quiz again.`);
+    await loadQuizAdmin();
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2A2229] bg-[#07070A] p-4">
+        <div>
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#E8C4B0]">
+            <Terminal className="h-3.5 w-3.5" /> {roundTitle}
+          </span>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#F4E9E4]">
+            <span>
+              Status: <strong className="uppercase text-[#F2D9A6]">{roundStatus}</strong>
+            </span>
+            <span>&bull;</span>
+            <span>
+              Questions: <strong>{questions.length}</strong>
+            </span>
+            <span>&bull;</span>
+            <span>
+              Attempts: <strong>{attempts.length}</strong>
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] text-[#B89AA2]">
+            Use <strong>Rounds &amp; Live Control</strong> to Start/Pause/Resume (or End/Restart with Superadmin Key). Participant link: <code className="text-[#E8C4B0]">/quiz</code>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={loadQuizAdmin}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> Refresh
+        </button>
+      </div>
+
+      {notice && (
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/30 px-4 py-2.5 text-xs font-semibold text-emerald-300">
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-4 py-2.5 text-xs font-semibold text-rose-300">
+          {error}
+        </div>
+      )}
+
+      {roundStatus === 'upcoming' && !isSuperAdmin ? (
+        <div className="rounded-2xl border border-amber-500/35 bg-[#07070A] p-8 text-center space-y-3">
+          <Lock className="mx-auto h-9 w-9 text-amber-400" />
+          <h3 className="font-serif text-xl font-bold text-[#F4E9E4]">
+            Quiz Not Started Yet
+          </h3>
+          <p className="mx-auto max-w-md text-xs text-[#B89AA2]">
+            {roundTitle} is currently turned off. Once <strong>Superadmin</strong> starts the quiz, all live progress, strike monitors, and dashboards will appear here.
+          </p>
+        </div>
+      ) : (
+        <>
+          {roundStatus === 'upcoming' && isSuperAdmin && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-950/20 p-4">
+              <div>
+                <div className="font-mono text-xs font-bold uppercase text-emerald-300">
+                  Quiz Ready to Launch
+                </div>
+                <p className="mt-0.5 text-xs text-[#B89AA2]">
+                  Turn on &amp; start Round 2 Quiz to unlock live dashboards for Organizers &amp; Admins and open <code className="text-[#E8C4B0]">/quiz</code> for confirmed teams.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={startingQuiz}
+                onClick={async () => {
+                  setStartingQuiz(true);
+                  await updateRoundStatus(eventId, roundId, 'live');
+                  setStartingQuiz(false);
+                  await loadQuizAdmin();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-5 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-500 disabled:opacity-50"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {startingQuiz ? 'Starting...' : 'Start Quiz'}
+              </button>
+            </div>
+          )}
+
+      {/* Live Team Attempts & Anti-Cheat Monitor */}
+      {roundStatus !== 'upcoming' && (
+      <div className="overflow-x-auto rounded-xl border border-[#2A2229] bg-[#07070A]">
+        <div className="border-b border-[#2A2229] px-4 py-3 font-mono text-xs font-bold uppercase text-[#E8C4B0]">
+          Live Quiz Monitor ({attempts.length} Teams)
+        </div>
+        {loading ? (
+          <p className="p-6 text-center text-xs text-[#B89AA2]">Loading quiz data...</p>
+        ) : attempts.length === 0 ? (
+          <p className="p-6 text-center text-xs text-[#B89AA2]">
+            No teams have entered the quiz yet.
+          </p>
+        ) : (
+          <table className="w-full text-left font-mono text-xs text-[#F4E9E4]">
+            <thead className="border-b border-[#2A2229] bg-[#101015] text-[10px] uppercase text-[#B89AA2]">
+              <tr>
+                <th className="px-4 py-2.5">Team</th>
+                <th className="px-4 py-2.5">Answered</th>
+                <th className="px-4 py-2.5">Strikes</th>
+                <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5">Score</th>
+                {isSuperAdmin && <th className="px-4 py-2.5 text-right">Reset</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#2A2229]">
+              {attempts.map((a) => (
+                <tr key={a.ticketId}>
+                  <td className="px-4 py-2.5">
+                    <div className="font-sans font-semibold text-[#F4E9E4]">{a.teamName}</div>
+                    <div className="text-[10px] text-[#B89AA2]">
+                      {a.teamCode} &bull; {a.leaderName}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    {a.answeredCount} / {a.totalQuestions}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span
+                      className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                        a.violations >= 2
+                          ? 'bg-rose-950/50 text-rose-300'
+                          : a.violations === 1
+                          ? 'bg-amber-950/50 text-amber-300'
+                          : 'bg-[#101015] text-[#B89AA2]'
+                      }`}
+                    >
+                      {a.violations}/2{a.terminatedByViolation ? ' (LOCKED)' : ''}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 uppercase text-[10px]">
+                    {a.status === 'submitted' ? (
+                      <span className="text-emerald-300 font-bold">Submitted</span>
+                    ) : (
+                      <span className="text-sky-300 font-bold">In Progress</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5 font-bold text-[#F2D9A6]">
+                    {a.score !== null ? `${a.score}/100` : '—'}
+                  </td>
+                  {isSuperAdmin && (
+                    <td className="px-4 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleResetAttempt(a.ticketId, a.teamName)}
+                        className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-950/30 px-2 py-1 text-[10px] font-semibold text-amber-200 hover:bg-amber-900/40"
+                      >
+                        <RotateCcw className="h-3 w-3" /> Reset
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      )}
+
+      {/* Superadmin-Only Question Bank Editor */}
+      {!isSuperAdmin ? (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-3 text-xs text-amber-200">
+          <Lock className="h-4 w-4 shrink-0" />
+          <span>
+            {isReadOnlyAdmin
+              ? 'Admin access is view-only. Call Superadmin to edit quiz questions.'
+              : 'Question bank editing is locked to Superadmin. Organizers can monitor attempts and Start/Pause/Resume Round 2.'}
+          </span>
+        </div>
+      ) : (
+        <div className="space-y-4 rounded-xl border border-[#2A2229] bg-[#07070A] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A2229] pb-3">
+            <div>
+              <div className="font-mono text-xs font-bold uppercase text-[#E8C4B0]">
+                Superadmin C MCQ Question Bank ({questions.length})
+              </div>
+              <p className="text-[11px] text-[#B89AA2]">
+                Add/edit MCQs below or import JSON, then click Save Question Bank (requires Superadmin Key).
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setShowBulk((b) => !b)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs font-semibold text-[#E8C4B0]"
+              >
+                <Upload className="h-3.5 w-3.5" /> {showBulk ? 'Hide Bulk JSON' : 'Bulk Import JSON'}
+              </button>
+              <button
+                type="button"
+                disabled={savingQuestions}
+                onClick={handleSaveQuestions}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8C4B0] px-4 py-1.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6] disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {savingQuestions ? 'Saving...' : `Save Question Bank${dirty ? ' *' : ''}`}
+              </button>
+            </div>
+          </div>
+
+          {showBulk && (
+            <div className="space-y-2 rounded-xl border border-[#2A2229] bg-[#101015] p-3">
+              <textarea
+                rows={5}
+                value={bulkJson}
+                onChange={(e) => setBulkJson(e.target.value)}
+                placeholder='[{"prompt":"What is sizeof(char)?","codeSnippet":"","options":["1","2","4","8"],"correctIndex":0}]'
+                className="w-full rounded-lg border border-[#2A2229] bg-[#07070A] p-2.5 font-mono text-xs text-[#F4E9E4] outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleBulkImport}
+                className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+              >
+                Import Questions into Draft
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={handleAddQuestion} className="grid gap-3 rounded-xl border border-[#2A2229] bg-[#101015] p-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label className="block text-[11px] font-semibold text-[#E8C4B0]">Question Prompt *</label>
+              <input
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="e.g. What is the output of the following C code?"
+                className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] outline-none"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-[11px] font-semibold text-[#B89AA2]">Optional C Code Snippet</label>
+              <textarea
+                rows={3}
+                value={codeSnippet}
+                onChange={(e) => setCodeSnippet(e.target.value)}
+                placeholder="int x = 5; printf(&quot;%d&quot;, x++);"
+                className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] p-2.5 font-mono text-xs text-[#F2D9A6] outline-none"
+              />
+            </div>
+            <input
+              value={optA}
+              onChange={(e) => setOptA(e.target.value)}
+              placeholder="Option A *"
+              className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4]"
+            />
+            <input
+              value={optB}
+              onChange={(e) => setOptB(e.target.value)}
+              placeholder="Option B *"
+              className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4]"
+            />
+            <input
+              value={optC}
+              onChange={(e) => setOptC(e.target.value)}
+              placeholder="Option C *"
+              className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4]"
+            />
+            <input
+              value={optD}
+              onChange={(e) => setOptD(e.target.value)}
+              placeholder="Option D *"
+              className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4]"
+            />
+            <select
+              value={correctIndex}
+              onChange={(e) => setCorrectIndex(Number(e.target.value) as 0 | 1 | 2 | 3)}
+              className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4]"
+            >
+              <option value={0}>Correct: Option A</option>
+              <option value={1}>Correct: Option B</option>
+              <option value={2}>Correct: Option C</option>
+              <option value={3}>Correct: Option D</option>
+            </select>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                min={1}
+                value={points}
+                onChange={(e) => setPoints(e.target.value)}
+                placeholder="Points"
+                className="w-24 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4]"
+              />
+              <button
+                type="submit"
+                className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add MCQ
+              </button>
+            </div>
+          </form>
+
+          {questions.length > 0 && (
+            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+              {questions.map((q, idx) => (
+                <div
+                  key={q.id}
+                  className="flex items-start justify-between gap-3 rounded-lg border border-[#2A2229] bg-[#101015] p-3 text-xs text-[#F4E9E4]"
+                >
+                  <div>
+                    <div className="font-semibold">
+                      Q{idx + 1}. {q.prompt}
+                    </div>
+                    <div className="mt-1 font-mono text-[10px] text-[#B89AA2]">
+                      Correct: <span className="text-emerald-300">{['A', 'B', 'C', 'D'][q.correctIndex]}</span> ({q.options[q.correctIndex]}) &bull; {q.points || 1} pt
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuestions((prev) => prev.filter((item) => item.id !== q.id));
+                      setDirty(true);
+                    }}
+                    className="text-rose-400 hover:text-rose-300"
+                    aria-label="Delete question"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+        </>
+      )}
+    </div>
+  );
+}

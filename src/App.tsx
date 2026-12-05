@@ -25,6 +25,7 @@ const PaymentsPage = lazy(() => import('./pages/PaymentsPage').then((m) => ({ de
 const SupervisorPage = lazy(() => import('./pages/SupervisorPage').then((m) => ({ default: m.SupervisorPage })));
 const JudgePage = lazy(() => import('./pages/JudgePage').then((m) => ({ default: m.JudgePage })));
 const QrScannerPage = lazy(() => import('./pages/QrScannerPage').then((m) => ({ default: m.QrScannerPage })));
+const QuizPage = lazy(() => import('./pages/QuizPage').then((m) => ({ default: m.QuizPage })));
 
 function RouteFallback() {
   return (
@@ -125,6 +126,7 @@ function AppShell({
 
   const showCodeRain = idleReady && effectsEnabled && CODE_RAIN_ROUTES.has(pathname);
   const isConsole = CONSOLE_ROUTES.has(pathname);
+  const isQuizRoute = pathname === '/quiz';
 
   if (showMaintenance) {
     return (
@@ -175,11 +177,13 @@ function AppShell({
           <CodeRain enabled={showCodeRain} />
         </Suspense>
       )}
-      <CampusBroadcastTicker />
-      <Navbar
-        effectsEnabled={effectsEnabled}
-        onToggleEffects={onToggleEffects}
-      />
+      {!isQuizRoute && <CampusBroadcastTicker />}
+      {!isQuizRoute && (
+        <Navbar
+          effectsEnabled={effectsEnabled}
+          onToggleEffects={onToggleEffects}
+        />
+      )}
       <main className="relative z-10 flex-1">
         <Suspense fallback={<RouteFallback />}>
           <Routes>
@@ -192,6 +196,7 @@ function AppShell({
             <Route path="/login" element={<LoginPage />} />
             <Route path="/account" element={<AccountPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/quiz" element={<QuizPage />} />
             <Route path="/organizer" element={<ConsoleLayout><OrganizerPage /></ConsoleLayout>} />
             <Route path="/payments" element={<ConsoleLayout><PaymentsPage /></ConsoleLayout>} />
             <Route path="/judge" element={<ConsoleLayout><JudgePage /></ConsoleLayout>} />
@@ -203,7 +208,7 @@ function AppShell({
         </Suspense>
       </main>
 
-      {!isConsole && (
+      {!isConsole && !isQuizRoute && (
         <footer className="relative z-10 mt-12 border-t border-[#2A2229] bg-[#07070A] py-8 pb-24 md:pb-8">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
             <div className="flex items-center gap-3.5">

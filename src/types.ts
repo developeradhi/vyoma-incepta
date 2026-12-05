@@ -45,6 +45,33 @@ export interface Round {
   remainingSeconds?: number | null;
 }
 
+export interface QuizQuestion {
+  id: string;
+  prompt: string;
+  codeSnippet?: string;
+  options: [string, string, string, string];
+  points?: number;
+}
+
+export interface QuizQuestionAdmin extends QuizQuestion {
+  correctIndex: 0 | 1 | 2 | 3;
+}
+
+export interface QuizAttemptSummary {
+  ticketId: string;
+  teamCode: string;
+  teamName: string;
+  leaderName: string;
+  status: 'in_progress' | 'submitted';
+  violations: number;
+  terminatedByViolation: boolean;
+  answeredCount: number;
+  totalQuestions: number;
+  score: number | null;
+  startedAt: string;
+  submittedAt?: string | null;
+}
+
 export interface Announcement {
   id: string;
   title: string;

@@ -25,6 +25,7 @@ import {
 import { useCampus } from '../store/CampusContext';
 import type { Ticket, UserRole } from '../types';
 import { LandingContentEditor } from '../components/LandingContentEditor';
+import { QuizControlPanel } from '../components/QuizControlPanel';
 import { exportToCsv } from '../utils/exportCsv';
 
 function formatDmyDateTime(iso: string): string {
@@ -80,7 +81,7 @@ export function AdminPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('organizer');
 
-  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'participants' | 'teams' | 'content' | 'broadcast'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'participants' | 'teams' | 'quiz' | 'content' | 'broadcast'>('payments');
   const [userSearch, setUserSearch] = useState('');
   const [teamSearch, setTeamSearch] = useState('');
   const [teamSort, setTeamSort] = useState<'newest' | 'name' | 'status' | 'code'>('newest');
@@ -473,6 +474,7 @@ export function AdminPage() {
     { id: 'users', label: 'Assigned Roles', badge: assignedRoleUsers.length || undefined },
     { id: 'participants', label: 'Signed-Up Accounts', badge: selfRegisteredUsers.length || undefined },
     { id: 'teams', label: 'Registered Teams', badge: tickets.length || undefined },
+    { id: 'quiz', label: 'Round 2 C Quiz' },
     { id: 'content', label: 'Landing Editor' },
     { id: 'broadcast', label: 'Notifications & Broadcast', badge: openSosCount || undefined },
   ];
@@ -1539,6 +1541,25 @@ export function AdminPage() {
           )}
         </div>
       </section>
+      )}
+
+      {/* SECTION 2D: SUPERADMIN ROUND 2 C QUIZ CONTROL PANEL */}
+      {activeTab === 'quiz' && mainEvent && (
+        <section className="space-y-4">
+          <div>
+            <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
+              Round 2 C Programming Quiz Control
+            </h2>
+            <p className="text-xs text-[#B89AA2] mt-0.5">
+              Manage C MCQ questions, bulk-import JSON, monitor live team progress &amp; strikes, and reset attempts.
+            </p>
+          </div>
+          <QuizControlPanel
+            eventId={mainEvent.id}
+            isSuperAdmin={Boolean(isSuperAdmin)}
+            isReadOnlyAdmin={currentUser.role === 'admin'}
+          />
+        </section>
       )}
 
       {/* SECTION 3: NOTIFICATIONS (TECHNICAL SOS) & CAMPUS EMERGENCY BROADCAST DISPATCHER */}
