@@ -493,6 +493,89 @@ export async function sendTeamRegistrationEmail(ev, ticket) {
   return { sent, total: allRecipients.length };
 }
 
+export async function sendTeamUpdatedEmail(ev, ticket, changes = [], previousEmails = []) {
+  if (!ticket || !Array.isArray(changes) || changes.length === 0) {
+    return { sent: 0, total: 0 };
+  }
+  const currentRecipients = getTicketRecipients(ticket);
+  const recipientMap = new Map(
+    currentRecipients.map((r) => [r.email.toLowerCase(), r])
+  );
+  for (const prevEm of previousEmails) {
+    const clean = String(prevEm || '').trim().toLowerCase();
+    if (clean && !recipientMap.has(clean)) {
+      recipientMap.set(clean, { name: 'Participant', email: clean, isLeader: false });
+    }
+  }
+  const allRecipients = Array.from(recipientMap.values());
+  if (!allRecipients.length) return { sent: 0, total: 0 };
+
+  const eventTitle = escapeHtml(ev?.title || ticket.eventTitle || 'INCEPTA');
+  const teamName = escapeHtml(ticket.teamName);
+  const code = escapeHtml(ticket.code);
+  const membersList = (ticket.members || []).map(escapeHtml).join(', ');
+  const changesHtml = changes
+    .map((c) => `<li style="margin:4px 0;color:#111827;">${escapeHtml(c)}</li>`)
+    .join('');
+  const changesText = changes.map((c) => `- ${c}`).join('\n');
+
+  let sent = 0;
+  for (const r of allRecipients) {
+    const safeName = escapeHtml(r.name);
+    const html = wrapOfficialLayout({
+      preheader: `Team details updated for ${ticket.teamName} (${ticket.code})`,
+      eyebrow: 'TEAM RECORD UPDATED • ADMIN NOTIFICATION',
+      title: 'Team Details Updated',
+      subtitle: `${teamName} (${code}) — ${eventTitle}`,
+      bodyHtml: `
+        <p style="margin:0 0 12px;">Dear <strong>${safeName}</strong>,</p>
+        <p style="margin:0 0 12px;">The following changes have occurred on your team registration for <strong>${eventTitle}</strong> by the Superadmin:</p>
+        <ul style="margin:0 0 16px;padding-left:20px;font-size:13px;">
+          ${changesHtml}
+        </ul>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #ECE8E1;border-radius:10px;overflow:hidden;margin:14px 0;">
+          <tr style="background-color:#FAF9F6;">
+            <td style="padding:10px 14px;font-size:12px;color:#78716C;width:36%;">Team Name</td>
+            <td style="padding:10px 14px;font-size:13px;font-weight:700;color:#111827;">${teamName}</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 14px;font-size:12px;color:#78716C;border-top:1px solid #ECE8E1;">Team ID / Code</td>
+            <td style="padding:10px 14px;font-family:monospace;font-size:14px;font-weight:700;color:#9A3412;border-top:1px solid #ECE8E1;">${code}</td>
+          </tr>
+          <tr style="background-color:#FAF9F6;">
+            <td style="padding:10px 14px;font-size:12px;color:#78716C;border-top:1px solid #ECE8E1;">Team Members</td>
+            <td style="padding:10px 14px;font-size:13px;color:#111827;border-top:1px solid #ECE8E1;">${membersList}</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 14px;font-size:12px;color:#78716C;border-top:1px solid #ECE8E1;">Status</td>
+            <td style="padding:10px 14px;font-size:13px;font-weight:700;color:#111827;border-top:1px solid #ECE8E1;">${escapeHtml(String(ticket.status || '').toUpperCase())}</td>
+          </tr>
+        </table>
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0 8px;">
+          <tr>
+            <td class="btn-col" style="background-color:#111827;border-radius:8px;">
+              <a href="${PORTAL_URL}/tickets" class="btn-link" style="display:inline-block;padding:11px 20px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">View Updated Team Pass &rarr;</a>
+            </td>
+          </tr>
+        </table>
+      `,
+    });
+
+    const subject = `INCEPTA Team Update Notice — ${ticket.teamName} (${ticket.code})`;
+    const textBody = `Dear ${r.name},\n\nThe following changes have occurred on your team registration for ${ev?.title || 'INCEPTA'}:\n${changesText}\n\nUpdated Summary:\nTeam: ${ticket.teamName}\nTeam ID: ${ticket.code}\nMembers: ${(ticket.members || []).join(', ')}\nStatus: ${String(ticket.status || '').toUpperCase()}\n\nView your pass: ${PORTAL_URL}/tickets`;
+
+    const res = await sendMail({
+      to: r.email,
+      subject,
+      text: textBody,
+      html,
+      attachments: getLogoAttachments(),
+    });
+    if (res.ok) sent++;
+  }
+  return { sent, total: allRecipients.length };
+}
+
 /**
  * 3. Send Official Welcome + Individual 3-Day Pass email (with inline + attached QR PNG) to each participant.
  */

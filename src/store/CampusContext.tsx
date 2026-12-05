@@ -861,16 +861,46 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     const password = promptAdminLockPassword('modify team details');
     if (!password) return false;
     try {
-      const { ticket } = await api<{ ok: boolean; ticket: Ticket }>(`/api/tickets/${ticketId}`, {
+      const res = await api<{
+        ok: boolean;
+        ticket: Ticket;
+        updatedPayments?: Payment[];
+        updatedSubmissions?: Submission[];
+        updatedUser?: User | null;
+      }>(`/api/tickets/${ticketId}`, {
         method: 'PATCH',
         body: JSON.stringify({ ...patch, password }),
       });
+      const { ticket, updatedPayments, updatedSubmissions, updatedUser } = res;
       setTickets((prev) => {
         const next = prev.map((t) => (t.id === ticketId ? ticket : t));
         snapshotRef.current.tickets = JSON.stringify(next);
         return next;
       });
-      notify(`Updated team "${ticket.teamName}"`);
+      if (updatedPayments && updatedPayments.length > 0) {
+        const payMap = new Map(updatedPayments.map((p) => [p.id, p]));
+        setPayments((prev) => {
+          const next = prev.map((p) => payMap.get(p.id) ?? p);
+          snapshotRef.current.payments = JSON.stringify(next);
+          return next;
+        });
+      }
+      if (updatedSubmissions && updatedSubmissions.length > 0) {
+        const subMap = new Map(updatedSubmissions.map((s) => [s.id, s]));
+        setSubmissions((prev) => {
+          const next = prev.map((s) => subMap.get(s.id) ?? s);
+          snapshotRef.current.submissions = JSON.stringify(next);
+          return next;
+        });
+      }
+      if (updatedUser) {
+        setUsers((prev) => {
+          const next = prev.map((u) => (u.id === updatedUser.id ? { ...u, ...updatedUser } : u));
+          snapshotRef.current.users = JSON.stringify(next);
+          return next;
+        });
+      }
+      notify(`Updated team "${ticket.teamName}" across DB & sent update emails.`);
       return true;
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to update team');

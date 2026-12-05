@@ -211,6 +211,11 @@ async function writeRecordToClient(client, label, table, action, record, id) {
       const fallbackRes = await client.from(table).upsert(baseRow);
       if (!fallbackRes.error) error = null;
     }
+    if (error && table === 'payments' && (error.code === '23503' || String(error.message || '').includes('payments_ticket_id_fkey'))) {
+      await new Promise((r) => setTimeout(r, 600));
+      const retry = await client.from(table).upsert(dbRow);
+      error = retry.error;
+    }
     if (error) console.error(`[supabase:${label}] ${table} upsert error:`, error.message);
   } else if (action === 'delete') {
     const { error } = await client.from(table).delete().eq('id', id);
@@ -219,20 +224,28 @@ async function writeRecordToClient(client, label, table, action, record, id) {
 }
 
 /**
+ * Awaited write-through to Primary & Backup Supabase (for ordered parent->child writes like tickets->payments)
+ */
+export async function persistToSupabaseAsync(table, action, record, id) {
+  if (SUPABASE_TARGETS.length === 0) return;
+  try {
+    await Promise.allSettled(
+      SUPABASE_TARGETS.map(({ name, client }) =>
+        writeRecordToClient(client, name, table, action, record, id)
+      )
+    );
+  } catch (err) {
+    console.error('[supabase] background write failed:', err);
+  }
+}
+
+/**
  * Async non-blocking write-through to Primary & Backup Supabase via Promise.allSettled
  */
 export function persistToSupabase(table, action, record, id) {
   if (SUPABASE_TARGETS.length === 0) return;
-  queueMicrotask(async () => {
-    try {
-      await Promise.allSettled(
-        SUPABASE_TARGETS.map(({ name, client }) =>
-          writeRecordToClient(client, name, table, action, record, id)
-        )
-      );
-    } catch (err) {
-      console.error('[supabase] background write failed:', err);
-    }
+  queueMicrotask(() => {
+    void persistToSupabaseAsync(table, action, record, id);
   });
 }
 

@@ -80,8 +80,10 @@ export function AdminPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('organizer');
 
-  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'participants' | 'content' | 'broadcast'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'participants' | 'teams' | 'content' | 'broadcast'>('payments');
   const [userSearch, setUserSearch] = useState('');
+  const [teamSearch, setTeamSearch] = useState('');
+  const [teamSort, setTeamSort] = useState<'newest' | 'name' | 'status' | 'code'>('newest');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSyncingSheets, setIsSyncingSheets] = useState(false);
 
@@ -446,10 +448,31 @@ export function AdminPage() {
 
   const openSosCount = sosAlerts.filter((a) => a.status === 'open').length;
 
+  const qTeam = teamSearch.trim().toLowerCase();
+  const filteredTeams = (
+    qTeam
+      ? tickets.filter(
+          (t) =>
+            t.teamName.toLowerCase().includes(qTeam) ||
+            t.code.toLowerCase().includes(qTeam) ||
+            t.userName.toLowerCase().includes(qTeam) ||
+            (t.userEmail || '').toLowerCase().includes(qTeam) ||
+            (t.leaderPhone || '').toLowerCase().includes(qTeam) ||
+            (t.members || []).some((m) => m.toLowerCase().includes(qTeam))
+        )
+      : [...tickets]
+  ).sort((a, b) => {
+    if (teamSort === 'name') return a.teamName.localeCompare(b.teamName);
+    if (teamSort === 'status') return a.status.localeCompare(b.status) || a.teamName.localeCompare(b.teamName);
+    if (teamSort === 'code') return a.code.localeCompare(b.code);
+    return 0;
+  });
+
   const adminTabs: { id: typeof activeTab; label: string; badge?: number }[] = [
     { id: 'payments', label: 'UPI Payments', badge: pendingPayments.length || undefined },
     { id: 'users', label: 'Assigned Roles', badge: assignedRoleUsers.length || undefined },
-    { id: 'participants', label: 'Signed-Up Participants', badge: (tickets.length + selfRegisteredUsers.length) || undefined },
+    { id: 'participants', label: 'Signed-Up Accounts', badge: selfRegisteredUsers.length || undefined },
+    { id: 'teams', label: 'Registered Teams', badge: tickets.length || undefined },
     { id: 'content', label: 'Landing Editor' },
     { id: 'broadcast', label: 'Notifications & Broadcast', badge: openSosCount || undefined },
   ];
@@ -1193,15 +1216,40 @@ export function AdminPage() {
             </div>
           </div>
         </div>
+      </section>
+      )}
 
-        <div className="space-y-4">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
-            Registered Participants &amp; Teams ({tickets.length})
-          </h2>
-          <p className="text-xs text-[#B89AA2] mt-0.5">
-            Separate list of registered student participants, teams, mobile numbers, emails, and 3-day check-in status.
-          </p>
+      {/* SECTION 2C: REGISTERED TEAMS & PASSES (SEPARATE TAB WITH SEARCH & SORT) */}
+      {activeTab === 'teams' && (
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
+              Registered Teams &amp; Passes ({filteredTeams.length}{filteredTeams.length !== tickets.length ? ` / ${tickets.length}` : ''})
+            </h2>
+            <p className="text-xs text-[#B89AA2] mt-0.5">
+              Search, sort, edit, or delete registered teams, mobile numbers, member emails, and 3-day check-in status.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              value={teamSearch}
+              onChange={(e) => setTeamSearch(e.target.value)}
+              placeholder="Filter teams by name, code, leader, mobile..."
+              className="w-64 rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+            />
+            <select
+              value={teamSort}
+              onChange={(e) => setTeamSort(e.target.value as 'newest' | 'name' | 'status' | 'code')}
+              className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs font-semibold text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+            >
+              <option value="newest">Sort: Newest</option>
+              <option value="name">Sort: Team Name (A–Z)</option>
+              <option value="status">Sort: Status</option>
+              <option value="code">Sort: Pass Code</option>
+            </select>
+          </div>
         </div>
 
         {savedTeamBanner && (
@@ -1405,9 +1453,9 @@ export function AdminPage() {
         )}
 
         <div className="overflow-x-auto rounded-2xl border border-[#2A2229] bg-[#101015] text-[#F4E9E4]">
-          {tickets.length === 0 ? (
+          {filteredTeams.length === 0 ? (
             <p className="p-8 text-center text-xs text-[#B89AA2]">
-              No participant team registrations yet.
+              {tickets.length === 0 ? 'No participant team registrations yet.' : 'No teams match your filter.'}
             </p>
           ) : (
             <table className="w-full text-left font-mono text-xs">
@@ -1423,7 +1471,7 @@ export function AdminPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#2A2229]">
-                {tickets.map((t) => (
+                {filteredTeams.map((t) => (
                   <tr key={t.id} className="hover:bg-[#07070A]/50">
                     <td className="px-4 py-3 font-bold text-[#F2D9A6]">{t.code}</td>
                     <td className="px-4 py-3 font-sans font-semibold text-[#F4E9E4]">{t.teamName}</td>
@@ -1489,7 +1537,6 @@ export function AdminPage() {
               </tbody>
             </table>
           )}
-        </div>
         </div>
       </section>
       )}

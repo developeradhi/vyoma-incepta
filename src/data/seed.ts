@@ -60,14 +60,14 @@ export const SEED_USERS: User[] = [
   {
     id: 'u-stu-1',
     name: 'Diya Patel',
-    email: 'diya@biet.edu',
+    email: 'diya@bietdvg.edu',
     college: 'BIET',
     role: 'participant',
   },
   {
     id: 'u-org-1',
     name: 'Aarav Sharma',
-    email: 'aarav@biet.edu',
+    email: 'aarav@bietdvg.edu',
     college: 'BIET Fest Committee',
     role: 'organizer',
   },

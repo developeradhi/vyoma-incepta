@@ -8,12 +8,14 @@ import {
   isSupabaseConfigured,
   syncFromSupabase,
   persistToSupabase,
+  persistToSupabaseAsync,
   clearDemoDataInSupabase,
 } from './supabase.mjs';
 import {
   isMailerConfigured,
   sendOtpEmail,
   sendTeamRegistrationEmail,
+  sendTeamUpdatedEmail,
   sendIndividualPassesForTicket,
   sendCertificatesForTicket,
 } from './mailer.mjs';
@@ -95,6 +97,25 @@ function getClientIp(req) {
     return String(xff[0]).split(',')[0].trim();
   }
   return req.socket?.remoteAddress || 'unknown';
+}
+
+const EMAIL_FORMAT_RE = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
+const INVALID_BIET_DOMAINS = new Set(['biet.edu', 'biet.com', 'biet.in', 'biet.org', 'bietdvg.com', 'bietdvg.in']);
+const TYPO_MAIL_DOMAINS = new Set(['gamil.com', 'gmial.com', 'gmal.com', 'gmail.co', 'gmail.con', 'yaho.com', 'yahoo.co', 'outlok.com', 'hotmal.com']);
+
+function validateEmailDomain(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!EMAIL_FORMAT_RE.test(clean)) {
+    return 'Enter a valid email address (e.g. name@gmail.com or name@bietdvg.edu).';
+  }
+  const domain = clean.split('@')[1] || '';
+  if (INVALID_BIET_DOMAINS.has(domain)) {
+    return `Domain "@${domain}" does not exist. Use "@bietdvg.edu" or a personal email like "@gmail.com".`;
+  }
+  if (TYPO_MAIL_DOMAINS.has(domain)) {
+    return `Domain "@${domain}" looks like a typo. Please check your email domain.`;
+  }
+  return null;
 }
 
 function makeUniqueId(prefix) {
@@ -440,7 +461,7 @@ function createSeedDb() {
         eventTitle: 'INCEPTA',
         userId: 'u-stu-1',
         userName: 'Diya Patel',
-        userEmail: 'diya@biet.edu',
+        userEmail: 'diya@bietdvg.edu',
         visitorType: 'student',
         teamName: 'Pixel Pioneers',
         members: ['Diya Patel', 'Rohan Verma'],
@@ -454,7 +475,7 @@ function createSeedDb() {
         eventTitle: 'BIET Valorant Cup',
         userId: 'u-stu-1',
         userName: 'Diya Patel',
-        userEmail: 'diya@biet.edu',
+        userEmail: 'diya@bietdvg.edu',
         visitorType: 'student',
         teamName: 'Clutch Five',
         members: ['Diya Patel', 'Aarav', 'Kabir', 'Sneha', 'Vikram'],
@@ -738,7 +759,9 @@ function backfillMissingPayments(db) {
     };
     db.payments.push(pay);
     existingTicketIds.add(t.id);
-    persistToSupabase('payments', 'upsert', pay);
+    void persistToSupabaseAsync('tickets', 'upsert', t).then(() =>
+      persistToSupabaseAsync('payments', 'upsert', pay)
+    );
     added++;
   }
   if (added > 0) saveDb(db);
@@ -1574,8 +1597,12 @@ const server = http.createServer(async (req, res) => {
       ) {
         return send(res, 429, { error: 'Too many registration attempts. Please wait a minute.' });
       }
-      if (!cleanName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-        return send(res, 400, { error: 'Valid leader name and email are required' });
+      if (!cleanName) {
+        return send(res, 400, { error: 'Leader name is required' });
+      }
+      const emailDomainErr = validateEmailDomain(cleanEmail);
+      if (emailDomainErr) {
+        return send(res, 400, { error: emailDomainErr });
       }
       if (String(password || '').length < 8 || String(password || '').length > 128) {
         return send(res, 400, { error: 'Password must be between 8 and 128 characters' });
@@ -2138,9 +2165,11 @@ const server = http.createServer(async (req, res) => {
       if (cleanMemberEmails.length !== cleanMembers.length) {
         return send(res, 400, { error: 'Each team member must have a valid email address.' });
       }
-      const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (cleanMemberEmails.some((em) => !EMAIL_REGEX.test(em))) {
-        return send(res, 400, { error: 'One or more team member email addresses are invalid.' });
+      for (const em of cleanMemberEmails) {
+        const domainErr = validateEmailDomain(em);
+        if (domainErr) {
+          return send(res, 400, { error: `${em}: ${domainErr}` });
+        }
       }
       if (new Set(cleanMemberEmails).size !== cleanMemberEmails.length) {
         return send(res, 400, { error: 'Each team member must have a unique email address.' });
@@ -2227,9 +2256,10 @@ const server = http.createServer(async (req, res) => {
         bookedAt: new Date().toISOString().slice(0, 10),
       };
       db.tickets.unshift(ticket);
+      let autoPayment = null;
       if (fee > 0) {
         if (!db.payments) db.payments = [];
-        const autoPayment = {
+        autoPayment = {
           id: makeUniqueId('pay'),
           ticketId: ticket.id,
           eventId: ticket.eventId,
@@ -2244,10 +2274,13 @@ const server = http.createServer(async (req, res) => {
           submittedAt: new Date().toISOString(),
         };
         db.payments.unshift(autoPayment);
-        persistToSupabase('payments', 'insert', autoPayment);
       }
       saveDb(db);
-      persistToSupabase('tickets', 'insert', ticket);
+      // Persist ticket FIRST before payment so Supabase FK payments_ticket_id_fkey never fails
+      await persistToSupabaseAsync('tickets', 'insert', ticket);
+      if (autoPayment) {
+        await persistToSupabaseAsync('payments', 'insert', autoPayment);
+      }
 
       forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket, db));
 
@@ -2267,12 +2300,29 @@ const server = http.createServer(async (req, res) => {
 
       const body = await readJson(req);
       const prevStatus = ticket.status;
+      const prevTeamName = ticket.teamName;
+      const prevUserName = ticket.userName;
+      const prevUserEmail = ticket.userEmail;
+      const prevPhone = ticket.leaderPhone || '';
+      const prevRoom = ticket.assignedRoom || '';
+      const prevMembers = Array.isArray(ticket.members) ? [...ticket.members] : [];
+      const prevMemberEmails = Array.isArray(ticket.memberEmails) ? [...ticket.memberEmails] : [];
+      const previousEmails = [prevUserEmail, ...prevMemberEmails].filter(Boolean);
+      const changes = [];
+
       if (body.status !== undefined) {
         if (!['confirmed', 'pending', 'waitlisted', 'cancelled'].includes(body.status)) {
           return send(res, 400, { error: 'Invalid ticket status' });
         }
+        if (body.status !== prevStatus) {
+          changes.push(`Status: ${prevStatus} → ${body.status}`);
+        }
         ticket.status = body.status;
       }
+
+      const updatedPayments = [];
+      const updatedSubmissions = [];
+      let updatedUser = null;
 
       // Superadmin can edit team name, leader info, members, emails, and assigned room
       if (
@@ -2291,23 +2341,58 @@ const server = http.createServer(async (req, res) => {
           if (cleanTeamName.length < 2) {
             return send(res, 400, { error: 'Team name must be at least 2 characters' });
           }
+          if (cleanTeamName !== prevTeamName) {
+            changes.push(`Team Name: "${prevTeamName}" → "${cleanTeamName}"`);
+          }
           ticket.teamName = cleanTeamName;
         }
-        if (body.userName !== undefined) ticket.userName = String(body.userName || '').trim() || ticket.userName;
-        if (body.userEmail !== undefined) ticket.userEmail = String(body.userEmail || '').trim().toLowerCase() || ticket.userEmail;
-        if (body.leaderPhone !== undefined) ticket.leaderPhone = String(body.leaderPhone || '').trim();
-        if (body.assignedRoom !== undefined) ticket.assignedRoom = String(body.assignedRoom || '').trim() || undefined;
+        if (body.userName !== undefined) {
+          const nextName = String(body.userName || '').trim() || ticket.userName;
+          if (nextName !== prevUserName) changes.push(`Leader Name: "${prevUserName}" → "${nextName}"`);
+          ticket.userName = nextName;
+        }
+        if (body.userEmail !== undefined) {
+          const nextEmail = String(body.userEmail || '').trim().toLowerCase() || ticket.userEmail;
+          const domainErr = validateEmailDomain(nextEmail);
+          if (domainErr) return send(res, 400, { error: domainErr });
+          if (nextEmail !== String(prevUserEmail || '').toLowerCase()) {
+            changes.push(`Leader Email: ${prevUserEmail} → ${nextEmail}`);
+          }
+          ticket.userEmail = nextEmail;
+        }
+        if (body.leaderPhone !== undefined) {
+          const nextPhone = String(body.leaderPhone || '').trim();
+          if (nextPhone !== prevPhone) changes.push(`Leader Mobile: ${prevPhone || '—'} → ${nextPhone || '—'}`);
+          ticket.leaderPhone = nextPhone;
+        }
+        if (body.assignedRoom !== undefined) {
+          const nextRoom = String(body.assignedRoom || '').trim() || undefined;
+          if ((nextRoom || '') !== prevRoom) changes.push(`Assigned Room: ${prevRoom || 'Unassigned'} → ${nextRoom || 'Unassigned'}`);
+          ticket.assignedRoom = nextRoom;
+        }
         if (Array.isArray(body.members)) {
           const cleanMembers = body.members.map((m) => String(m || '').trim()).filter(Boolean);
           if (!cleanMembers.length) {
             return send(res, 400, { error: 'At least one team member is required' });
           }
+          if (cleanMembers.join(', ') !== prevMembers.join(', ')) {
+            changes.push(`Team Members: ${prevMembers.join(', ')} → ${cleanMembers.join(', ')}`);
+          }
           ticket.members = cleanMembers;
         }
         if (Array.isArray(body.memberEmails)) {
-          ticket.memberEmails = body.memberEmails.map((em) => String(em || '').trim().toLowerCase());
+          const cleanEmails = body.memberEmails.map((em) => String(em || '').trim().toLowerCase());
+          for (const em of cleanEmails.filter(Boolean)) {
+            const domainErr = validateEmailDomain(em);
+            if (domainErr) return send(res, 400, { error: `${em}: ${domainErr}` });
+          }
+          if (cleanEmails.join(', ') !== prevMemberEmails.join(', ')) {
+            changes.push('Team Member Emails updated');
+          }
+          ticket.memberEmails = cleanEmails;
         }
-        // Keep linked payment records in sync with updated team name / leader
+
+        // Propagate team changes across payments, submissions, and linked participant user
         if (Array.isArray(db.payments)) {
           for (const pay of db.payments) {
             if (pay.ticketId === ticket.id) {
@@ -2315,7 +2400,42 @@ const server = http.createServer(async (req, res) => {
               pay.userName = ticket.userName;
               pay.userEmail = ticket.userEmail;
               persistToSupabase('payments', 'upsert', pay);
+              updatedPayments.push(pay);
             }
+          }
+        }
+        if (Array.isArray(db.submissions)) {
+          for (const sub of db.submissions) {
+            const sameEvent = sub.eventId === ticket.eventId;
+            const sameTeam =
+              (ticket.userId && sub.userId === ticket.userId) ||
+              (sub.teamName && sub.teamName.toLowerCase() === String(prevTeamName || '').toLowerCase());
+            if (sameEvent && sameTeam) {
+              sub.teamName = ticket.teamName;
+              sub.userName = ticket.userName;
+              persistToSupabase('submissions', 'upsert', sub);
+              updatedSubmissions.push(sub);
+            }
+          }
+        }
+        const linkedUser = db.users.find((u) => u.id === ticket.userId && u.role === 'participant');
+        if (linkedUser) {
+          let userChanged = false;
+          if (ticket.userName && linkedUser.name !== ticket.userName) {
+            linkedUser.name = ticket.userName;
+            userChanged = true;
+          }
+          if (
+            ticket.userEmail &&
+            linkedUser.email.toLowerCase() !== ticket.userEmail.toLowerCase() &&
+            !db.users.some((other) => other.id !== linkedUser.id && other.email.toLowerCase() === ticket.userEmail.toLowerCase())
+          ) {
+            linkedUser.email = ticket.userEmail;
+            userChanged = true;
+          }
+          if (userChanged) {
+            persistToSupabase('users', 'upsert', linkedUser);
+            updatedUser = sanitizeUser(linkedUser);
           }
         }
       }
@@ -2324,10 +2444,19 @@ const server = http.createServer(async (req, res) => {
       persistToSupabase('tickets', 'upsert', ticket);
       const ev = db.events.find((e) => e.id === ticket.eventId);
       forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket, db));
+      if (changes.length > 0) {
+        void sendTeamUpdatedEmail(ev, ticket, changes, previousEmails);
+      }
       if (ticket.status === 'confirmed' && prevStatus !== 'confirmed' && ev) {
         dispatchPassEmailIfNeeded(ev, ticket, db);
       }
-      return send(res, 200, { ok: true, ticket });
+      return send(res, 200, {
+        ok: true,
+        ticket,
+        updatedPayments,
+        updatedSubmissions,
+        updatedUser,
+      });
     }
 
     if (req.method === 'DELETE' && p.match(/^\/api\/tickets\/[^/]+$/)) {
@@ -2762,7 +2891,8 @@ const server = http.createServer(async (req, res) => {
       if (!db.payments) db.payments = [];
       db.payments.unshift(payment);
       saveDb(db);
-      persistToSupabase('payments', 'insert', payment);
+      await persistToSupabaseAsync('tickets', 'upsert', ticket);
+      await persistToSupabaseAsync('payments', 'insert', payment);
       forwardToGoogleSheets(ev, {
         type: 'payment',
         paymentId: payment.id,

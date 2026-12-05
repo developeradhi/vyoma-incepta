@@ -31,7 +31,22 @@ function generateTeamCode() {
   return `INC-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
+const INVALID_BIET_DOMAINS = new Set(['biet.edu', 'biet.com', 'biet.in', 'biet.org', 'bietdvg.com', 'bietdvg.in']);
+const TYPO_MAIL_DOMAINS = new Set(['gamil.com', 'gmial.com', 'gmal.com', 'gmail.co', 'gmail.con', 'yaho.com', 'yahoo.co', 'outlok.com', 'hotmal.com']);
+
+function checkEmailDomain(email: string): string | null {
+  const clean = email.trim().toLowerCase();
+  if (!EMAIL_RE.test(clean)) return 'Enter a valid email address (e.g. name@gmail.com or name@bietdvg.edu).';
+  const domain = clean.split('@')[1] || '';
+  if (INVALID_BIET_DOMAINS.has(domain)) {
+    return `Domain "@${domain}" does not exist. Use "@bietdvg.edu" or "@gmail.com".`;
+  }
+  if (TYPO_MAIL_DOMAINS.has(domain)) {
+    return `Domain "@${domain}" looks like a typo. Please check your email.`;
+  }
+  return null;
+}
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -229,8 +244,9 @@ export function RegisterPage() {
       if (cleanPhone.length !== 10) {
         nextErr.leaderPhone = 'Enter a valid 10-digit mobile number.';
       }
-      if (!EMAIL_RE.test(draft.leaderEmail.trim())) {
-        nextErr.leaderEmail = 'Enter a valid email address (e.g. mail@mail.com).';
+      const leaderEmailErr = checkEmailDomain(draft.leaderEmail);
+      if (leaderEmailErr) {
+        nextErr.leaderEmail = leaderEmailErr;
       }
       if (!draft.college.trim()) nextErr.college = 'College / institution is required.';
       if (!currentUser && leaderPassword.length < 8) {
@@ -251,8 +267,9 @@ export function RegisterPage() {
         if (!m.name.trim()) {
           nextErr[`m_name_${i}`] = `Member ${i + 1} name is required.`;
         }
-        if (!EMAIL_RE.test(em)) {
-          nextErr[`m_email_${i}`] = `Member ${i + 1} valid email is required.`;
+        const memberEmailErr = checkEmailDomain(em);
+        if (memberEmailErr) {
+          nextErr[`m_email_${i}`] = memberEmailErr;
         } else if (seenEmails.has(em)) {
           nextErr[`m_email_${i}`] = 'Duplicate email — each member must use a unique email address.';
         } else {
