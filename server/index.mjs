@@ -1088,6 +1088,25 @@ const server = http.createServer(async (req, res) => {
     authUser && ['admin', 'superadmin'].includes(authUser.role);
   const isSuperAdmin = authUser?.role === 'superadmin';
 
+  // Hardcoded Admin Lock: no DB record may be rewritten/modified/deleted without Superadmin + Admin Lock password
+  const checkAdminLockPassword = (password) => {
+    if (!isSuperAdmin) {
+      return { status: 403, error: 'Admin Lock: Superadmin approval with password required to modify DB.' };
+    }
+    if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+      return { status: 429, error: 'Too many Admin Lock password attempts. Please wait a minute.' };
+    }
+    const rawPass = String(password || '');
+    const valid =
+      rawPass &&
+      (verifyPassword(rawPass, BULK_MAIL_PASSWORD_HASH) ||
+        (authUser?.passwordHash && verifyPassword(rawPass, authUser.passwordHash)));
+    if (!valid) {
+      return { status: 403, error: 'Admin Lock: Invalid Superadmin / DB reset password. Modification blocked.' };
+    }
+    return null;
+  };
+
   const clientIp = getClientIp(req);
 
   try {
@@ -1728,18 +1747,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'PATCH' && p.startsWith('/api/users/')) {
-      if (!isAdminPlus) return send(res, 403, { error: 'Administrator access required to update user roles' });
+      const body = await readJson(req);
+      const lockFail = checkAdminLockPassword(body.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const targetId = p.split('/').pop();
       const target = db.users.find((u) => u.id === targetId);
       if (!target) return send(res, 404, { error: 'User not found' });
 
-      if (target.role === 'superadmin' && authUser.role !== 'superadmin') {
-        return send(res, 403, { error: 'Only superadmin can modify superadmin accounts' });
-      }
-
-      const body = await readJson(req);
-      const allowedRoles = ['participant', 'volunteer', 'supervisor', 'judge', 'treasurer', 'organizer', 'admin'];
-      if (authUser.role === 'superadmin') allowedRoles.push('superadmin');
+      const allowedRoles = ['participant', 'volunteer', 'supervisor', 'judge', 'treasurer', 'organizer', 'admin', 'superadmin'];
 
       if (body.role !== undefined) {
         if (!allowedRoles.includes(body.role)) {
@@ -1790,10 +1805,11 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // EVENTS (Organizer+)
+    // EVENTS (Admin Lock required for create / rewrite / delete)
     if (req.method === 'POST' && p === '/api/events') {
-      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
       const body = await readJson(req);
+      const lockFail = checkAdminLockPassword(body.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const clean = pickEventFields(body);
       if (!clean.title || typeof clean.title !== 'string') {
         return send(res, 400, { error: 'Event title is required' });
@@ -1813,9 +1829,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'PUT' && p.match(/^\/api\/events\/[^/]+$/)) {
-      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
       const id = p.split('/').pop();
       const body = await readJson(req);
+      const lockFail = checkAdminLockPassword(body.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const clean = pickEventFields(body);
       db.events = db.events.map((e) => (e.id === id ? { ...e, ...clean, id } : e));
       saveDb(db);
@@ -1825,7 +1842,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'DELETE' && p.match(/^\/api\/events\/[^/]+$/)) {
-      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      const body = await readJson(req);
+      const lockFail = checkAdminLockPassword(body.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const id = p.split('/').pop();
       db.events = db.events.filter((e) => e.id !== id);
       saveDb(db);
@@ -1834,10 +1853,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/rounds$/)) {
-      if (!isSuperAdmin) return send(res, 403, { error: 'Only superadmin can add rounds' });
       const id = p.split('/')[3];
       const round = await readJson(req);
-      const newRound = { ...round, id: `r-${Date.now()}`, status: 'upcoming' };
+      const lockFail = checkAdminLockPassword(round.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
+      const { password: _pw, ...roundFields } = round;
+      const newRound = { ...roundFields, id: `r-${Date.now()}`, status: 'upcoming' };
       db.events = db.events.map((e) =>
         e.id === id ? { ...e, rounds: [...e.rounds, newRound] } : e
       );
@@ -1963,7 +1984,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'DELETE' && p.match(/^\/api\/events\/[^/]+\/rounds\/[^/]+$/)) {
-      if (!isSuperAdmin) return send(res, 403, { error: 'Only superadmin can delete rounds' });
+      const body = await readJson(req);
+      const lockFail = checkAdminLockPassword(body.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const parts = p.split('/');
       const eventId = parts[3];
       const roundId = parts[5];
@@ -2265,9 +2288,8 @@ const server = http.createServer(async (req, res) => {
         body.memberEmails !== undefined ||
         body.assignedRoom !== undefined
       ) {
-        if (!isSuperAdmin) {
-          return send(res, 403, { error: 'Superadmin access required to edit team details or members' });
-        }
+        const lockFail = checkAdminLockPassword(body.password);
+        if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
         if (body.teamName !== undefined) {
           const cleanTeamName = String(body.teamName || '').trim();
           if (cleanTeamName.length < 2) {
@@ -3147,12 +3169,16 @@ const server = http.createServer(async (req, res) => {
   if (isSupabaseConfigured) {
     try {
       await syncFromSupabase(db);
-      if (!db.events || db.events.length === 0) {
+      if (
+        (!db.events || db.events.length === 0) &&
+        (!db.tickets || db.tickets.length === 0) &&
+        (!db.payments || db.payments.length === 0)
+      ) {
         db.events = createSeedDb().events;
         for (const ev of db.events) {
           persistToSupabase('events', 'upsert', ev);
         }
-        console.log('[seed] Restored default events to Supabase.');
+        console.log('[seed] Restored default events to brand-new Supabase.');
       }
       backfillMissingPayments(db);
       saveDb(db);

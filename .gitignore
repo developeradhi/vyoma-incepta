@@ -23,6 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 server/.dev-secret
+server/db.json
 .env
 .env.*
 *.env

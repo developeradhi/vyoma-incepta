@@ -744,11 +744,24 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const promptAdminLockPassword = (actionLabel: string): string | null => {
+    const entered = window.prompt(
+      `Admin Lock Active: Enter Superadmin / DB Reset password to ${actionLabel}:`
+    );
+    if (!entered || !entered.trim()) {
+      notify('Admin Lock: Password required. Modification cancelled.');
+      return null;
+    }
+    return entered.trim();
+  };
+
   const updateUserRole: CampusContextValue['updateUserRole'] = async (userId, role, details) => {
+    const password = promptAdminLockPassword('modify user role');
+    if (!password) return false;
     try {
       const { user } = await api<{ user: User }>(`/api/users/${userId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ role, ...details }),
+        body: JSON.stringify({ role, ...details, password }),
       });
       setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, ...user } : u)));
       notify(`Updated ${user.name}'s role to ${user.role.toUpperCase()}`);
@@ -845,10 +858,12 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateTeamTicket: CampusContextValue['updateTeamTicket'] = async (ticketId, patch) => {
+    const password = promptAdminLockPassword('modify team details');
+    if (!password) return false;
     try {
       const { ticket } = await api<{ ok: boolean; ticket: Ticket }>(`/api/tickets/${ticketId}`, {
         method: 'PATCH',
-        body: JSON.stringify(patch),
+        body: JSON.stringify({ ...patch, password }),
       });
       setTickets((prev) => {
         const next = prev.map((t) => (t.id === ticketId ? ticket : t));
@@ -944,10 +959,12 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createEvent: CampusContextValue['createEvent'] = async (data) => {
+    const password = promptAdminLockPassword('create event');
+    if (!password) return null;
     try {
       const { event } = await api<{ event: EventItem }>('/api/events', {
         method: 'POST',
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, password }),
       });
       setEvents((prev) => [event, ...prev]);
       notify(`Published "${event.title}"`);
@@ -959,10 +976,12 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateEvent = async (id: string, ev: Partial<EventItem>) => {
+    const password = promptAdminLockPassword('modify event data');
+    if (!password) return;
     try {
       const { event } = await api<{ event: EventItem }>(`/api/events/${id}`, {
         method: 'PUT',
-        body: JSON.stringify(ev),
+        body: JSON.stringify({ ...ev, password }),
       });
       setEvents((prev) => {
         const next = prev.map((e) => (e.id === id ? event : e));
@@ -976,8 +995,13 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteEvent = async (id: string) => {
+    const password = promptAdminLockPassword('delete event');
+    if (!password) return;
     try {
-      await api(`/api/events/${id}`, { method: 'DELETE' });
+      await api(`/api/events/${id}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ password }),
+      });
       setEvents((prev) => prev.filter((e) => e.id !== id));
       notify('Event deleted');
     } catch (err) {
@@ -989,12 +1013,14 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     eventId: string,
     round: Omit<Round, 'id' | 'status'>
   ) => {
+    const password = promptAdminLockPassword('add round');
+    if (!password) return;
     try {
       const { round: newRound } = await api<{ round: Round }>(
         `/api/events/${eventId}/rounds`,
         {
           method: 'POST',
-          body: JSON.stringify(round),
+          body: JSON.stringify({ ...round, password }),
         }
       );
       setEvents((prev) =>
@@ -1043,9 +1069,12 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteRound = async (eventId: string, roundId: string) => {
+    const password = promptAdminLockPassword('delete round');
+    if (!password) return;
     try {
       await api(`/api/events/${eventId}/rounds/${roundId}`, {
         method: 'DELETE',
+        body: JSON.stringify({ password }),
       });
       setEvents((prev) => {
         const next = prev.map((ev) =>

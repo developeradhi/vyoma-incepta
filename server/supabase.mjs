@@ -139,9 +139,14 @@ export async function syncFromSupabase(localDb) {
         applyDbSnapshot(localDb, primary);
         hydratedFrom = 'primary';
 
-        // Auto-seed initial events & users if Primary is brand new and empty
-        if (primary.eRes.data?.length === 0 && localDb.events?.length > 0) {
-          console.log('[supabase:primary] Events table is empty. Seeding initial event data...');
+        // Auto-seed initial events & users ONLY if Primary is completely brand new and empty
+        const isBrandNewDb =
+          primary.eRes.data?.length === 0 &&
+          primary.uRes.data?.length === 0 &&
+          primary.tRes.data?.length === 0 &&
+          primary.pRes.data?.length === 0;
+        if (isBrandNewDb && localDb.events?.length > 0) {
+          console.log('[supabase:primary] Database is completely empty. Seeding initial event data...');
           await mirrorAllToClient(supabase, 'primary', localDb);
           console.log('[supabase:primary] Initial seed uploaded successfully.');
         }
@@ -157,7 +162,12 @@ export async function syncFromSupabase(localDb) {
         hydratedFrom = 'backup';
         console.log('[supabase:backup] Failover hydration succeeded.');
 
-        if (backup.eRes.data?.length === 0 && localDb.events?.length > 0) {
+        const isBackupBrandNew =
+          backup.eRes.data?.length === 0 &&
+          backup.uRes.data?.length === 0 &&
+          backup.tRes.data?.length === 0 &&
+          backup.pRes.data?.length === 0;
+        if (isBackupBrandNew && localDb.events?.length > 0) {
           await mirrorAllToClient(backupSupabase, 'backup', localDb);
         }
       } else {
