@@ -3303,6 +3303,28 @@ const server = http.createServer(async (req, res) => {
     }
 
     // --- ROUND 2 C PROGRAMMING QUIZ ENDPOINTS ---
+    const quizFlushTimers = new Map();
+
+    const flushQuizEventNow = (targetDb, ev) => {
+      if (!ev) return;
+      const pending = quizFlushTimers.get(ev.id);
+      if (pending) {
+        clearTimeout(pending.timer);
+        quizFlushTimers.delete(ev.id);
+      }
+      saveDb(targetDb);
+      persistToSupabase('events', 'upsert', ev);
+    };
+
+    const scheduleQuizEventFlush = (targetDb, ev) => {
+      if (!ev || quizFlushTimers.has(ev.id)) return;
+      const timer = setTimeout(() => {
+        quizFlushTimers.delete(ev.id);
+        saveDb(targetDb);
+        persistToSupabase('events', 'upsert', ev);
+      }, 5000);
+      quizFlushTimers.set(ev.id, { timer, db: targetDb, ev });
+    };
     if (req.method === 'GET' && p === '/api/quiz/state') {
       if (!authUser) return send(res, 401, { error: 'Please sign in to access the quiz.' });
       const eventId = url.searchParams.get('eventId') || 'evt-hackbiet';
@@ -3433,8 +3455,7 @@ const server = http.createServer(async (req, res) => {
       if (typeof optionIndex === 'number' && optionIndex >= 0 && optionIndex < 4) {
         if (!attempt.answers) attempt.answers = {};
         attempt.answers[String(questionId)] = optionIndex;
-        saveDb(db);
-        persistToSupabase('events', 'upsert', ev);
+        scheduleQuizEventFlush(db, ev);
       }
       return send(res, 200, { ok: true, answeredCount: Object.keys(attempt.answers || {}).length });
     }
@@ -3460,9 +3481,10 @@ const server = http.createServer(async (req, res) => {
       if (attempt.violations >= 2) {
         gradeAndFinalizeQuizAttempt(db, ev, round, attempt, { terminatedByViolation: true });
         locked = true;
+        flushQuizEventNow(db, ev);
+      } else {
+        scheduleQuizEventFlush(db, ev);
       }
-      saveDb(db);
-      persistToSupabase('events', 'upsert', ev);
       return send(res, 200, {
         ok: true,
         violations: attempt.violations,
@@ -3488,8 +3510,7 @@ const server = http.createServer(async (req, res) => {
           attempt.answers = { ...(attempt.answers || {}), ...answers };
         }
         gradeAndFinalizeQuizAttempt(db, ev, round, attempt, { terminatedByViolation: false });
-        saveDb(db);
-        persistToSupabase('events', 'upsert', ev);
+        flushQuizEventNow(db, ev);
       }
 
       const timeTakenSeconds =
@@ -3599,8 +3620,7 @@ const server = http.createServer(async (req, res) => {
           persistToSupabase('submissions', 'delete', null, sub.id);
         }
       }
-      saveDb(db);
-      persistToSupabase('events', 'upsert', ev);
+      flushQuizEventNow(db, ev);
       return send(res, 200, { ok: true });
     }
 
@@ -3838,4 +3858,15 @@ const server = http.createServer(async (req, res) => {
       setTimeout(() => runStartupSheetsSync(1), 3000);
     }
   });
+
+  const handleGracefulShutdown = (signal) => {
+    console.log(`[server] ${signal} received, flushing pending quiz writes...`);
+    saveDb(db);
+    for (const ev of db.events || []) {
+      persistToSupabase('events', 'upsert', ev);
+    }
+    setTimeout(() => process.exit(0), 300);
+  };
+  process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));
+  process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
 })();
