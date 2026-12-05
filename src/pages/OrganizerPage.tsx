@@ -131,6 +131,8 @@ export function OrganizerPage() {
   const [staffPassword, setStaffPassword] = useState('');
   const [staffRole, setStaffRole] = useState<'volunteer' | 'supervisor'>('volunteer');
   const [staffRoom, setStaffRoom] = useState('');
+  const [placeDrafts, setPlaceDrafts] = useState<Record<string, string>>({});
+  const [savingPlaceId, setSavingPlaceId] = useState<string | null>(null);
   const [appointing, setAppointing] = useState(false);
   const [updatingRoundId, setUpdatingRoundId] = useState<string | null>(null);
   const [editingRoundId, setEditingRoundId] = useState<string | null>(null);
@@ -1267,7 +1269,42 @@ export function OrganizerPage() {
                             </span>
                           )}
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              placeholder="Assign place..."
+                              value={placeDrafts[t.id] ?? t.assignedRoom ?? ''}
+                              onChange={(e) => setPlaceDrafts((prev) => ({ ...prev, [t.id]: e.target.value }))}
+                              className="w-28 rounded border border-[#E4E0D8] bg-white px-2 py-1 text-xs text-[#1A1A1A] outline-none focus:border-[#D94E28]"
+                            />
+                            <button
+                              type="button"
+                              disabled={savingPlaceId === t.id}
+                              onClick={async () => {
+                                setSavingPlaceId(t.id);
+                                try {
+                                  const token = localStorage.getItem('vyoma_auth_token') || '';
+                                  const res = await fetch(`/api/tickets/${t.id}/place`, {
+                                    method: 'PATCH',
+                                    headers: {
+                                      'Content-Type': 'application/json',
+                                      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                                    },
+                                    body: JSON.stringify({ assignedRoom: placeDrafts[t.id] ?? t.assignedRoom ?? '' }),
+                                  });
+                                  if (res.ok) {
+                                    setPlaceDrafts((prev) => ({ ...prev, [t.id]: (prev[t.id] ?? t.assignedRoom ?? '').trim() }));
+                                  }
+                                } finally {
+                                  setSavingPlaceId(null);
+                                }
+                              }}
+                              className="rounded border border-[#D94E28] bg-white px-2 py-1 text-[11px] font-semibold text-[#D94E28] hover:bg-[#FFF5F2] disabled:opacity-50"
+                            >
+                              {savingPlaceId === t.id ? '...' : 'Save'}
+                            </button>
+                          </div>
                           <button
                             type="button"
                             disabled={t.status === 'confirmed'}

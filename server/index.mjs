@@ -2388,6 +2388,22 @@ const server = http.createServer(async (req, res) => {
       return send(res, 201, { ticket });
     }
 
+    if (req.method === 'PATCH' && p.match(/^\/api\/tickets\/[^/]+\/place$/)) {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer or Admin access required' });
+      const id = p.split('/')[3];
+      const ticket = db.tickets.find((t) => t.id === id);
+      if (!ticket) return send(res, 404, { error: 'Ticket not found' });
+      if (authUser.role === 'organizer' && authUser.assignedEventId && ticket.eventId !== authUser.assignedEventId) {
+        return send(res, 403, { error: 'You can only assign places for your assigned event' });
+      }
+      const body = await readJson(req);
+      const nextRoom = String(body.assignedRoom || '').trim() || undefined;
+      ticket.assignedRoom = nextRoom;
+      saveDb(db);
+      persistToSupabase('tickets', 'upsert', ticket);
+      return send(res, 200, { ok: true, assignedRoom: ticket.assignedRoom || '' });
+    }
+
     if (req.method === 'PATCH' && p.match(/^\/api\/tickets\/[^/]+$/)) {
       if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
       const id = p.split('/').pop();
