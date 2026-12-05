@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, BadgeCheck, Award } from 'lucide-react';
+import { Send, BadgeCheck } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
 import { CATEGORY_THEME } from '../data/seed';
 import { RoundTimer } from '../components/RoundTimer';
 import { TeamQrTicket } from '../components/TeamQrTicket';
 import { PendingPaymentQrBox } from '../components/PendingPaymentQrBox';
-import { CertificateModal } from '../components/CertificateModal';
 import type { EventItem, Ticket } from '../types';
 
 function BarcodeStrip({ code }: { code: string }) {
@@ -32,13 +31,11 @@ function TicketStubCard({
   ticket,
   event,
   fee,
-  onViewCert,
   children,
 }: {
   ticket: Ticket;
   event?: EventItem;
   fee: number;
-  onViewCert?: (tkt: Ticket, ev?: EventItem) => void;
   children?: React.ReactNode;
 }) {
   return (
@@ -97,18 +94,7 @@ function TicketStubCard({
 
       <div className="border-t border-dashed border-[#C59B5F] p-4 space-y-3">
         {ticket.status === 'confirmed' ? (
-          <>
-            <TeamQrTicket ticket={ticket} event={event} compact />
-            {onViewCert && (
-              <button
-                type="button"
-                onClick={() => onViewCert(ticket, event)}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold transition-colors"
-              >
-                <Award className="h-3.5 w-3.5 text-amber-700" /> View Official Participation Certificate
-              </button>
-            )}
-          </>
+          <TeamQrTicket ticket={ticket} event={event} compact />
         ) : (
           <div className="space-y-3">
             <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 text-center">
@@ -133,12 +119,10 @@ function TicketStubCard({
 function LanyardPassCard({
   ticket,
   event,
-  onViewCert,
   children,
 }: {
   ticket: Ticket;
   event?: EventItem;
-  onViewCert?: (tkt: Ticket, ev?: EventItem) => void;
   children?: React.ReactNode;
 }) {
   const accent = event
@@ -202,18 +186,7 @@ function LanyardPassCard({
 
         <div className="mt-4 space-y-3">
           {ticket.status === 'confirmed' ? (
-            <>
-              <TeamQrTicket ticket={ticket} event={event} compact />
-              {onViewCert && (
-                <button
-                  type="button"
-                  onClick={() => onViewCert(ticket, event)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold transition-colors"
-                >
-                  <Award className="h-3.5 w-3.5 text-amber-700" /> View Official Participation Certificate
-                </button>
-              )}
-            </>
+            <TeamQrTicket ticket={ticket} event={event} compact />
           ) : (
             <div className="space-y-3">
               <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 text-center">
@@ -239,10 +212,6 @@ function LanyardPassCard({
 export function TicketsAndSubmissionsPage() {
   const { currentUser, events, tickets, submissions, submitEntry } = useCampus();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [selectedCertTicket, setSelectedCertTicket] = useState<{
-    ticket: Ticket;
-    event?: EventItem;
-  } | null>(null);
 
   if (!currentUser) {
     return (
@@ -447,7 +416,6 @@ export function TicketsAndSubmissionsPage() {
                   ticket={t}
                   event={ev}
                   fee={fee}
-                  onViewCert={(tkt, event) => setSelectedCertTicket({ ticket: tkt, event })}
                 >
                   {submissionBox}
                 </TicketStubCard>
@@ -456,7 +424,6 @@ export function TicketsAndSubmissionsPage() {
                   key={t.id}
                   ticket={t}
                   event={ev}
-                  onViewCert={(tkt, event) => setSelectedCertTicket({ ticket: tkt, event })}
                 >
                   {submissionBox}
                 </LanyardPassCard>
@@ -501,16 +468,6 @@ export function TicketsAndSubmissionsPage() {
           </div>
         )}
       </section>
-
-      {/* Digital Certificate Modal */}
-      {selectedCertTicket && (
-        <CertificateModal
-          ticket={selectedCertTicket.ticket}
-          event={selectedCertTicket.event}
-          isOpen={Boolean(selectedCertTicket)}
-          onClose={() => setSelectedCertTicket(null)}
-        />
-      )}
     </div>
   );
 }
