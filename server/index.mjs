@@ -734,16 +734,16 @@ function findQuizEventAndRound(db, eventId, roundId) {
   if (!Array.isArray(ev.rounds)) ev.rounds = [];
   let round =
     (roundId && ev.rounds.find((r) => r.id === roundId)) ||
-    ev.rounds.find((r) => r.id === 'r-incepta-2') ||
-    ev.rounds.find((r) => /quiz/i.test(r.title || '')) ||
-    ev.rounds[1] ||
-    ev.rounds[0];
+    (!roundId && ev.rounds.find((r) => r.id === 'r-incepta-2')) ||
+    (!roundId && ev.rounds.find((r) => /quiz/i.test(r.title || ''))) ||
+    (!roundId && (ev.rounds[1] || ev.rounds[0]));
   if (!round) {
+    const isDemo = roundId === 'r-incepta-demo';
     round = {
       id: roundId || 'r-incepta-2',
-      title: 'Round 2: C Programming Quiz',
+      title: isDemo ? 'Demo Round: Practice & Anti-Cheat Test' : 'Round 2: C Programming Quiz',
       status: 'upcoming',
-      durationMinutes: 45,
+      durationMinutes: isDemo ? 10 : 45,
       quizQuestions: [],
       quizAttempts: [],
     };

@@ -151,7 +151,7 @@ export function QuizPage() {
     async (reason: string) => {
       if (!activeInQuiz || violationLockRef.current) return;
       const now = Date.now();
-      if (now - lastViolationAtRef.current < 1500) return;
+      if (now - lastViolationAtRef.current < 5000) return;
       lastViolationAtRef.current = now;
       violationLockRef.current = true;
       try {

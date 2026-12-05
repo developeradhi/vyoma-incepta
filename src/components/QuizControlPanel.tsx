@@ -49,7 +49,7 @@ export function QuizControlPanel({
   const [notStartedTeams, setNotStartedTeams] = useState<
     Array<{ ticketId: string; teamCode: string; teamName: string; leaderName: string }>
   >([]);
-  const [teamTab, setTeamTab] = useState<'started' | 'not_started'>('started');
+  const [teamTab, setTeamTab] = useState<'attending' | 'submitted' | 'not_started'>('attending');
 
   const getDurationSec = (startedAt?: string | null, submittedAt?: string | null): number | null => {
     if (!startedAt || !submittedAt) return null;
@@ -133,7 +133,7 @@ export function QuizControlPanel({
   const loadQuizAdmin = useCallback(async () => {
     try {
       const token = getAuthToken();
-      const res = await fetch(`/api/quiz/admin?eventId=${encodeURIComponent(eventId)}`, {
+      const res = await fetch(`/api/quiz/admin?eventId=${encodeURIComponent(eventId)}&roundId=${encodeURIComponent(roundId)}`, {
         cache: 'no-store',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
@@ -155,7 +155,7 @@ export function QuizControlPanel({
     } finally {
       setLoading(false);
     }
-  }, [eventId, dirty]);
+  }, [eventId, roundId, dirty]);
 
   useEffect(() => {
     loadQuizAdmin();
@@ -304,9 +304,38 @@ export function QuizControlPanel({
               Attempts: <strong>{attempts.length}</strong>
             </span>
           </div>
-          <p className="mt-1 text-[11px] text-[#B89AA2]">
-            Use <strong>Rounds &amp; Live Control</strong> to Start/Pause/Resume (or End/Restart with Superadmin Key). Participant link: <code className="text-[#E8C4B0]">/quiz</code>
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#B89AA2]">
+            <span>
+              Participant link:{' '}
+              <code className="text-[#E8C4B0]">
+                {roundId === 'r-incepta-demo' ? '/quiz?roundId=r-incepta-demo' : '/quiz'}
+              </code>
+            </span>
+            <div className="flex items-center gap-1 rounded-lg border border-[#2A2229] bg-[#101015] p-0.5">
+              <button
+                type="button"
+                onClick={() => setRoundId('r-incepta-2')}
+                className={`rounded px-2 py-0.5 font-mono text-[10px] font-semibold transition ${
+                  roundId !== 'r-incepta-demo'
+                    ? 'bg-[#E8C4B0] text-[#07070A]'
+                    : 'text-[#B89AA2] hover:text-[#F4E9E4]'
+                }`}
+              >
+                Round 2 Quiz
+              </button>
+              <button
+                type="button"
+                onClick={() => setRoundId('r-incepta-demo')}
+                className={`rounded px-2 py-0.5 font-mono text-[10px] font-semibold transition ${
+                  roundId === 'r-incepta-demo'
+                    ? 'bg-sky-400 text-[#07070A]'
+                    : 'text-[#B89AA2] hover:text-[#F4E9E4]'
+                }`}
+              >
+                Demo Round
+              </button>
+            </div>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!isReadOnlyAdmin && roundStatus !== 'upcoming' && (
@@ -477,6 +506,32 @@ export function QuizControlPanel({
         </div>
       </div>
 
+      {/* Top Violation / Strike Alert Banner */}
+      {attempts.some((a) => a.violations > 0) && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-950/25 px-4 py-3">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-rose-300">
+            Anti-Cheat Alerts ({attempts.filter((a) => a.violations > 0).length} Teams)
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {attempts
+              .filter((a) => a.violations > 0)
+              .map((a) => (
+                <div
+                  key={a.ticketId}
+                  className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
+                    a.terminatedByViolation
+                      ? 'border-rose-500/50 bg-rose-950/60 text-rose-200'
+                      : 'border-amber-500/40 bg-amber-950/40 text-amber-200'
+                  }`}
+                >
+                  <span className="font-bold">{a.teamName}</span> ({a.teamCode}) &bull;{' '}
+                  {a.terminatedByViolation ? 'LOCKED (2/2)' : `Strike ${a.violations}/2`}
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
       {notice && (
         <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/30 px-4 py-2.5 text-xs font-semibold text-emerald-300">
           {notice}
@@ -550,14 +605,25 @@ export function QuizControlPanel({
             )}
             <button
               type="button"
-              onClick={() => setTeamTab('started')}
+              onClick={() => setTeamTab('attending')}
               className={`rounded-lg px-3 py-1 font-mono text-xs font-semibold transition ${
-                teamTab === 'started'
+                teamTab === 'attending'
                   ? 'bg-[#E8C4B0] text-[#07070A]'
                   : 'border border-[#2A2229] bg-[#101015] text-[#B89AA2] hover:text-[#F4E9E4]'
               }`}
             >
-              Started ({attempts.length})
+              Attending ({attempts.filter((a) => a.status === 'in_progress').length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTeamTab('submitted')}
+              className={`rounded-lg px-3 py-1 font-mono text-xs font-semibold transition ${
+                teamTab === 'submitted'
+                  ? 'bg-emerald-400 text-[#07070A]'
+                  : 'border border-[#2A2229] bg-[#101015] text-[#B89AA2] hover:text-[#F4E9E4]'
+              }`}
+            >
+              Submitted ({attempts.filter((a) => a.status !== 'in_progress').length})
             </button>
             <button
               type="button"
@@ -617,7 +683,11 @@ export function QuizControlPanel({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2A2229]">
-              {sortedAttempts.map((a) => (
+              {sortedAttempts
+                .filter((a) =>
+                  teamTab === 'attending' ? a.status === 'in_progress' : a.status !== 'in_progress'
+                )
+                .map((a) => (
                 <tr key={a.ticketId}>
                   <td className="px-4 py-2.5">
                     <div className="font-sans font-semibold text-[#F4E9E4]">{a.teamName}</div>
