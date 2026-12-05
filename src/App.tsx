@@ -2,6 +2,7 @@ import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { Analytics } from '@vercel/analytics/react';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { CampusProvider, useCampus } from './store/CampusContext';
 import { Navbar } from './components/Navbar';
 import { CampusBroadcastTicker } from './components/CampusBroadcastTicker';
@@ -302,6 +303,7 @@ export default function App() {
             onToggleEffects={toggleEffects}
           />
           <Analytics />
+          <SpeedInsights />
         </BrowserRouter>
       </CampusProvider>
     </MotionConfig>
