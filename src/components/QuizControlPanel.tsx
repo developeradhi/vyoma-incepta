@@ -44,6 +44,14 @@ export function QuizControlPanel({
   const [bulkJson, setBulkJson] = useState('');
   const [savingQuestions, setSavingQuestions] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [registeredTeamsCount, setRegisteredTeamsCount] = useState<number>(0);
+  const [dbFlushStatus, setDbFlushStatus] = useState<{
+    pending: boolean;
+    lastFlushAt: string | null;
+    lastFlushOk: boolean | null;
+    lastFlushError: string | null;
+  }>({ pending: false, lastFlushAt: null, lastFlushOk: null, lastFlushError: null });
 
   const loadQuizAdmin = useCallback(async () => {
     try {
@@ -57,6 +65,11 @@ export function QuizControlPanel({
       setRoundId(data.roundId || 'r-incepta-2');
       setRoundTitle(data.roundTitle || 'Round 2: C Programming Quiz');
       setRoundStatus(data.roundStatus || 'upcoming');
+      setRemainingSeconds(typeof data.remainingSeconds === 'number' ? data.remainingSeconds : null);
+      setRegisteredTeamsCount(typeof data.registeredTeamsCount === 'number' ? data.registeredTeamsCount : 0);
+      if (data.dbFlushStatus) {
+        setDbFlushStatus(data.dbFlushStatus);
+      }
       if (!dirty) {
         setQuestions(Array.isArray(data.questions) ? data.questions : []);
       }
@@ -318,6 +331,71 @@ export function QuizControlPanel({
           >
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </button>
+        </div>
+      </div>
+
+      {/* Live Quiz Status & 5s DB Sync Strip */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+        <div className="rounded-xl border border-[#2A2229] bg-[#0B0A0F] px-3 py-2.5">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">Quiz Status</div>
+          <div className="mt-1 flex items-center gap-2">
+            <span className={`font-mono text-sm font-bold uppercase ${
+              roundStatus === 'live'
+                ? 'text-emerald-400'
+                : roundStatus === 'paused'
+                  ? 'text-amber-400'
+                  : roundStatus === 'ended'
+                    ? 'text-rose-400'
+                    : 'text-[#E8C4B0]'
+            }`}>
+              {roundStatus}
+            </span>
+            {remainingSeconds !== null && (roundStatus === 'live' || roundStatus === 'paused') && (
+              <span className="font-mono text-xs text-[#B89AA2]">
+                {Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, '0')}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#2A2229] bg-[#0B0A0F] px-3 py-2.5">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">Logged In</div>
+          <div className="mt-1 font-mono text-sm font-bold text-[#F4E9E4]">
+            {attempts.length} <span className="text-xs font-normal text-[#B89AA2]">/ {registeredTeamsCount}</span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#2A2229] bg-[#0B0A0F] px-3 py-2.5">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">Not Started</div>
+          <div className="mt-1 font-mono text-sm font-bold text-amber-300">
+            {Math.max(0, registeredTeamsCount - attempts.length)}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#2A2229] bg-[#0B0A0F] px-3 py-2.5">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">Active / Done</div>
+          <div className="mt-1 font-mono text-sm font-bold text-[#F4E9E4]">
+            <span className="text-emerald-400">{attempts.filter((a) => a.status === 'in_progress').length}</span>
+            <span className="mx-1 text-[#B89AA2]">/</span>
+            <span className="text-sky-400">{attempts.filter((a) => a.status !== 'in_progress').length}</span>
+          </div>
+        </div>
+
+        <div className="col-span-2 sm:col-span-1 rounded-xl border border-[#2A2229] bg-[#0B0A0F] px-3 py-2.5">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">5s DB Sync</div>
+          <div className="mt-1 font-mono text-xs font-semibold truncate" title={dbFlushStatus.lastFlushError || ''}>
+            {dbFlushStatus.pending ? (
+              <span className="text-amber-300">Syncing (5s)...</span>
+            ) : dbFlushStatus.lastFlushOk === false ? (
+              <span className="text-rose-400">Error: {dbFlushStatus.lastFlushError || 'Failed'}</span>
+            ) : dbFlushStatus.lastFlushOk === true && dbFlushStatus.lastFlushAt ? (
+              <span className="text-emerald-400">
+                Saved {new Date(dbFlushStatus.lastFlushAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              </span>
+            ) : (
+              <span className="text-[#B89AA2]">Idle</span>
+            )}
+          </div>
         </div>
       </div>
 

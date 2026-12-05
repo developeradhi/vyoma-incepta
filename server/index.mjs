@@ -3248,6 +3248,27 @@ const server = http.createServer(async (req, res) => {
 
     // --- ROUND 2 C PROGRAMMING QUIZ ENDPOINTS ---
     const quizFlushTimers = new Map();
+    const quizFlushStatus = new Map();
+
+    const executeQuizFlush = (targetDb, ev) => {
+      try {
+        saveDb(targetDb);
+        persistToSupabase('events', 'upsert', ev);
+        quizFlushStatus.set(ev.id, {
+          pending: false,
+          lastFlushAt: new Date().toISOString(),
+          lastFlushOk: true,
+          lastFlushError: null,
+        });
+      } catch (err) {
+        quizFlushStatus.set(ev.id, {
+          pending: false,
+          lastFlushAt: new Date().toISOString(),
+          lastFlushOk: false,
+          lastFlushError: err?.message || String(err),
+        });
+      }
+    };
 
     const flushQuizEventNow = (targetDb, ev) => {
       if (!ev) return;
@@ -3256,16 +3277,20 @@ const server = http.createServer(async (req, res) => {
         clearTimeout(pending.timer);
         quizFlushTimers.delete(ev.id);
       }
-      saveDb(targetDb);
-      persistToSupabase('events', 'upsert', ev);
+      executeQuizFlush(targetDb, ev);
     };
 
     const scheduleQuizEventFlush = (targetDb, ev) => {
       if (!ev || quizFlushTimers.has(ev.id)) return;
+      const prev = quizFlushStatus.get(ev.id) || {
+        lastFlushAt: null,
+        lastFlushOk: null,
+        lastFlushError: null,
+      };
+      quizFlushStatus.set(ev.id, { ...prev, pending: true });
       const timer = setTimeout(() => {
         quizFlushTimers.delete(ev.id);
-        saveDb(targetDb);
-        persistToSupabase('events', 'upsert', ev);
+        executeQuizFlush(targetDb, ev);
       }, 5000);
       quizFlushTimers.set(ev.id, { timer, db: targetDb, ev });
     };
@@ -3288,6 +3313,16 @@ const server = http.createServer(async (req, res) => {
         ? round.quizAttempts.find((a) => a.ticketId === ticket.id) || null
         : null;
 
+      const registeredTeamsCount = db.tickets.filter(
+        (t) => t.eventId === ev.id && t.status === 'confirmed'
+      ).length;
+      const dbFlushStatus = quizFlushStatus.get(ev.id) || {
+        pending: quizFlushTimers.has(ev.id),
+        lastFlushAt: null,
+        lastFlushOk: null,
+        lastFlushError: null,
+      };
+
       return send(res, 200, {
         eventId: ev.id,
         roundId: round.id,
@@ -3295,6 +3330,8 @@ const server = http.createServer(async (req, res) => {
         roundStatus: round.status,
         durationMinutes: round.durationMinutes,
         remainingSeconds: getRoundRemainingSecNow(round),
+        registeredTeamsCount,
+        dbFlushStatus,
         startedAt: round.startedAt || null,
         totalQuestions: round.quizQuestions.length,
         teamVerified: Boolean(ticket),
@@ -3475,6 +3512,16 @@ const server = http.createServer(async (req, res) => {
       const { ev, round } = findQuizEventAndRound(db, eventId, roundId);
       if (!ev || !round) return send(res, 404, { error: 'Quiz round not found' });
 
+      const registeredTeamsCount = db.tickets.filter(
+        (t) => t.eventId === ev.id && t.status === 'confirmed'
+      ).length;
+      const dbFlushStatus = quizFlushStatus.get(ev.id) || {
+        pending: quizFlushTimers.has(ev.id),
+        lastFlushAt: null,
+        lastFlushOk: null,
+        lastFlushError: null,
+      };
+
       return send(res, 200, {
         eventId: ev.id,
         roundId: round.id,
@@ -3482,6 +3529,8 @@ const server = http.createServer(async (req, res) => {
         roundStatus: round.status,
         durationMinutes: round.durationMinutes,
         remainingSeconds: getRoundRemainingSecNow(round),
+        registeredTeamsCount,
+        dbFlushStatus,
         questions: isSuperAdmin
           ? round.quizQuestions
           : round.quizQuestions.map(({ correctIndex: _, ...q }) => q),
