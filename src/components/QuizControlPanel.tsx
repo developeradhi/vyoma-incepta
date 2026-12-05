@@ -49,6 +49,7 @@ export function QuizControlPanel({
   const [notStartedTeams, setNotStartedTeams] = useState<
     Array<{ ticketId: string; teamCode: string; teamName: string; leaderName: string }>
   >([]);
+  const [teamTab, setTeamTab] = useState<'started' | 'not_started'>('started');
   const [dbFlushStatus, setDbFlushStatus] = useState<{
     pending: boolean;
     lastFlushAt: string | null;
@@ -460,11 +461,62 @@ export function QuizControlPanel({
       {/* Live Team Attempts & Anti-Cheat Monitor */}
       {roundStatus !== 'upcoming' && (
       <div className="overflow-x-auto rounded-xl border border-[#2A2229] bg-[#07070A]">
-        <div className="border-b border-[#2A2229] px-4 py-3 font-mono text-xs font-bold uppercase text-[#E8C4B0]">
-          Live Quiz Monitor ({attempts.length} Teams)
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A2229] px-4 py-2.5">
+          <div className="font-mono text-xs font-bold uppercase text-[#E8C4B0]">
+            Live Quiz Monitor
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTeamTab('started')}
+              className={`rounded-lg px-3 py-1 font-mono text-xs font-semibold transition ${
+                teamTab === 'started'
+                  ? 'bg-[#E8C4B0] text-[#07070A]'
+                  : 'border border-[#2A2229] bg-[#101015] text-[#B89AA2] hover:text-[#F4E9E4]'
+              }`}
+            >
+              Started ({attempts.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTeamTab('not_started')}
+              className={`rounded-lg px-3 py-1 font-mono text-xs font-semibold transition ${
+                teamTab === 'not_started'
+                  ? 'bg-amber-400 text-[#07070A]'
+                  : 'border border-[#2A2229] bg-[#101015] text-[#B89AA2] hover:text-[#F4E9E4]'
+              }`}
+            >
+              Not Started ({notStartedTeams.length})
+            </button>
+          </div>
         </div>
         {loading ? (
           <p className="p-6 text-center text-xs text-[#B89AA2]">Loading quiz data...</p>
+        ) : teamTab === 'not_started' ? (
+          notStartedTeams.length === 0 ? (
+            <p className="p-6 text-center text-xs text-emerald-300">
+              All confirmed teams have started the quiz!
+            </p>
+          ) : (
+            <table className="w-full text-left font-mono text-xs text-[#F4E9E4]">
+              <thead className="border-b border-[#2A2229] bg-[#101015] text-[10px] uppercase text-[#B89AA2]">
+                <tr>
+                  <th className="px-4 py-2.5">Team Name</th>
+                  <th className="px-4 py-2.5">Team Code</th>
+                  <th className="px-4 py-2.5">Leader</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#2A2229]/60">
+                {notStartedTeams.map((t) => (
+                  <tr key={t.ticketId} className="hover:bg-[#101015]/60">
+                    <td className="px-4 py-2.5 font-sans font-semibold text-[#F4E9E4]">{t.teamName}</td>
+                    <td className="px-4 py-2.5 text-[#E8C4B0]">{t.teamCode}</td>
+                    <td className="px-4 py-2.5 text-[#B89AA2]">{t.leaderName}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
         ) : attempts.length === 0 ? (
           <p className="p-6 text-center text-xs text-[#B89AA2]">
             No teams have entered the quiz yet.
@@ -533,30 +585,6 @@ export function QuizControlPanel({
           </table>
         )}
       </div>
-      )}
-
-      {/* Teams Not Started Yet */}
-      {notStartedTeams.length > 0 && (
-        <div className="rounded-xl border border-[#2A2229] bg-[#0B0A0F] overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#2A2229] px-4 py-2.5">
-            <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
-              Not Started Yet ({notStartedTeams.length})
-            </h4>
-          </div>
-          <div className="flex flex-wrap gap-2 p-3">
-            {notStartedTeams.map((t) => (
-              <div
-                key={t.ticketId}
-                className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs"
-              >
-                <span className="font-semibold text-[#F4E9E4]">{t.teamName}</span>
-                <span className="ml-1.5 font-mono text-[10px] text-[#B89AA2]">
-                  {t.teamCode} &bull; {t.leaderName}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
       )}
 
       {/* Superadmin-Only Question Bank Editor */}
