@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Lock, Pause, Play, Plus, RefreshCw, RotateCcw, Save, Square, Terminal, Trash2, Upload } from 'lucide-react';
+import { Download, Lock, Pause, Play, Plus, RefreshCw, RotateCcw, Save, Square, Terminal, Trash2, Upload } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
 import type { QuizAttemptSummary, QuizQuestionAdmin } from '../types';
 
@@ -50,6 +50,79 @@ export function QuizControlPanel({
     Array<{ ticketId: string; teamCode: string; teamName: string; leaderName: string }>
   >([]);
   const [teamTab, setTeamTab] = useState<'started' | 'not_started'>('started');
+
+  const getDurationSec = (startedAt?: string | null, submittedAt?: string | null): number | null => {
+    if (!startedAt || !submittedAt) return null;
+    const ms = new Date(submittedAt).getTime() - new Date(startedAt).getTime();
+    return Number.isFinite(ms) && ms >= 0 ? Math.round(ms / 1000) : null;
+  };
+
+  const formatDuration = (sec: number | null): string => {
+    if (sec === null) return '—';
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}m ${String(s).padStart(2, '0')}s`;
+  };
+
+  const sortedAttempts = [...attempts].sort((a, b) => {
+    const scoreDiff = (b.score ?? -1) - (a.score ?? -1);
+    if (scoreDiff !== 0) return scoreDiff;
+    const durA = getDurationSec(a.startedAt, a.submittedAt) ?? Number.MAX_SAFE_INTEGER;
+    const durB = getDurationSec(b.startedAt, b.submittedAt) ?? Number.MAX_SAFE_INTEGER;
+    return durA - durB;
+  });
+
+  const handleExportResultsCsv = () => {
+    const headers = [
+      'Rank',
+      'Team Name',
+      'Team Code',
+      'Leader Name',
+      'Status',
+      'Score',
+      'Answered',
+      'Total Questions',
+      'Time Taken (s)',
+      'Time Taken',
+      'Strikes',
+      'Terminated',
+      'Started At',
+      'Submitted At',
+    ];
+    const escapeCsv = (val: unknown) => {
+      const str = String(val ?? '');
+      return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    };
+    const rows = sortedAttempts.map((a, idx) => {
+      const dur = getDurationSec(a.startedAt, a.submittedAt);
+      return [
+        idx + 1,
+        a.teamName,
+        a.teamCode,
+        a.leaderName,
+        a.status,
+        a.score ?? '',
+        a.answeredCount,
+        a.totalQuestions,
+        dur ?? '',
+        formatDuration(dur),
+        a.violations,
+        a.terminatedByViolation ? 'YES' : 'NO',
+        a.startedAt || '',
+        a.submittedAt || '',
+      ]
+        .map(escapeCsv)
+        .join(',');
+    });
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `quiz-results-${eventId}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
   const [dbFlushStatus, setDbFlushStatus] = useState<{
     pending: boolean;
     lastFlushAt: string | null;
@@ -466,6 +539,15 @@ export function QuizControlPanel({
             Live Quiz Monitor
           </div>
           <div className="flex items-center gap-1.5">
+            {isSuperAdmin && attempts.length > 0 && (
+              <button
+                type="button"
+                onClick={handleExportResultsCsv}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-300 hover:bg-emerald-900/40"
+              >
+                <Download className="h-3 w-3" /> Export CSV
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setTeamTab('started')}
@@ -527,6 +609,7 @@ export function QuizControlPanel({
               <tr>
                 <th className="px-4 py-2.5">Team</th>
                 <th className="px-4 py-2.5">Answered</th>
+                <th className="px-4 py-2.5">Time Taken</th>
                 <th className="px-4 py-2.5">Strikes</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5">Score</th>
@@ -534,7 +617,7 @@ export function QuizControlPanel({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2A2229]">
-              {attempts.map((a) => (
+              {sortedAttempts.map((a) => (
                 <tr key={a.ticketId}>
                   <td className="px-4 py-2.5">
                     <div className="font-sans font-semibold text-[#F4E9E4]">{a.teamName}</div>
@@ -544,6 +627,9 @@ export function QuizControlPanel({
                   </td>
                   <td className="px-4 py-2.5">
                     {a.answeredCount} / {a.totalQuestions}
+                  </td>
+                  <td className="px-4 py-2.5 text-[#B89AA2]">
+                    {a.status === 'submitted' ? formatDuration(getDurationSec(a.startedAt, a.submittedAt)) : 'Live'}
                   </td>
                   <td className="px-4 py-2.5">
                     <span
