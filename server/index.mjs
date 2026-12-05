@@ -730,18 +730,28 @@ function findQuizEventAndRound(db, eventId, roundId) {
     (eventId && db.events.find((e) => e.id === eventId)) ||
     db.events.find((e) => e.id === 'evt-hackbiet') ||
     db.events[0];
-  if (!ev || !Array.isArray(ev.rounds)) return { ev: null, round: null };
-  const round =
+  if (!ev) return { ev: null, round: null };
+  if (!Array.isArray(ev.rounds)) ev.rounds = [];
+  let round =
     (roundId && ev.rounds.find((r) => r.id === roundId)) ||
     ev.rounds.find((r) => r.id === 'r-incepta-2') ||
     ev.rounds.find((r) => /quiz/i.test(r.title || '')) ||
     ev.rounds[1] ||
     ev.rounds[0];
-  if (round) {
-    if (!Array.isArray(round.quizQuestions)) round.quizQuestions = [];
-    if (!Array.isArray(round.quizAttempts)) round.quizAttempts = [];
+  if (!round) {
+    round = {
+      id: roundId || 'r-incepta-2',
+      title: 'Round 2: C Programming Quiz',
+      status: 'upcoming',
+      durationMinutes: 45,
+      quizQuestions: [],
+      quizAttempts: [],
+    };
+    ev.rounds.push(round);
   }
-  return { ev, round: round || null };
+  if (!Array.isArray(round.quizQuestions)) round.quizQuestions = [];
+  if (!Array.isArray(round.quizAttempts)) round.quizAttempts = [];
+  return { ev, round };
 }
 
 function seededIndices(length, seedStr) {
