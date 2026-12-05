@@ -468,15 +468,21 @@ export function QuizControlPanel({
               <option value={2}>Correct: Option C</option>
               <option value={3}>Correct: Option D</option>
             </select>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                min={1}
-                value={points}
-                onChange={(e) => setPoints(e.target.value)}
-                placeholder="Points"
-                className="w-24 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4]"
-              />
+            <div className="flex items-end gap-2">
+              <div className="w-24">
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#B89AA2] mb-1">
+                  Points
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={points}
+                  onChange={(e) => setPoints(e.target.value.replace(/\D/g, ''))}
+                  placeholder="1"
+                  className="w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] outline-none"
+                />
+              </div>
               <button
                 type="submit"
                 className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500"
