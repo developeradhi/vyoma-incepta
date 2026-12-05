@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Lock, Play, Plus, RefreshCw, RotateCcw, Save, Terminal, Trash2, Upload } from 'lucide-react';
+import { Lock, Pause, Play, Plus, RefreshCw, RotateCcw, Save, Square, Terminal, Trash2, Upload } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
 import type { QuizAttemptSummary, QuizQuestionAdmin } from '../types';
 
@@ -18,7 +18,7 @@ export function QuizControlPanel({
   isSuperAdmin,
   isReadOnlyAdmin,
 }: QuizControlPanelProps) {
-  const { updateRoundStatus } = useCampus();
+  const { updateRoundStatus, restartRound } = useCampus();
   const [startingQuiz, setStartingQuiz] = useState(false);
   const [loading, setLoading] = useState(true);
   const [roundId, setRoundId] = useState('r-incepta-2');
@@ -217,13 +217,108 @@ export function QuizControlPanel({
             Use <strong>Rounds &amp; Live Control</strong> to Start/Pause/Resume (or End/Restart with Superadmin Key). Participant link: <code className="text-[#E8C4B0]">/quiz</code>
           </p>
         </div>
-        <button
-          type="button"
-          onClick={loadQuizAdmin}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
-        >
-          <RefreshCw className="h-3.5 w-3.5" /> Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {!isReadOnlyAdmin && roundStatus !== 'upcoming' && (
+            <>
+              {roundStatus === 'live' && (
+                <button
+                  type="button"
+                  disabled={startingQuiz}
+                  onClick={async () => {
+                    setStartingQuiz(true);
+                    setError('');
+                    const res = await updateRoundStatus(eventId, roundId, 'paused');
+                    setStartingQuiz(false);
+                    if (!res.ok) setError(res.error || 'Failed to pause quiz.');
+                    await loadQuizAdmin();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
+                >
+                  <Pause className="h-3.5 w-3.5" /> Pause
+                </button>
+              )}
+              {roundStatus === 'paused' && (
+                <button
+                  type="button"
+                  disabled={startingQuiz}
+                  onClick={async () => {
+                    setStartingQuiz(true);
+                    setError('');
+                    const res = await updateRoundStatus(eventId, roundId, 'live');
+                    setStartingQuiz(false);
+                    if (!res.ok) setError(res.error || 'Failed to resume quiz.');
+                    await loadQuizAdmin();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  <Play className="h-3.5 w-3.5" /> Resume
+                </button>
+              )}
+              {roundStatus === 'ended' && (
+                <button
+                  type="button"
+                  disabled={startingQuiz}
+                  onClick={async () => {
+                    const pw = window.prompt('Call Superadmin to continue.\nEnter Superadmin / DB Reset key to Reopen quiz:');
+                    if (!pw || !pw.trim()) return;
+                    setStartingQuiz(true);
+                    setError('');
+                    const res = await updateRoundStatus(eventId, roundId, 'live', pw.trim());
+                    setStartingQuiz(false);
+                    if (!res.ok) setError(res.error || 'Failed to reopen quiz.');
+                    await loadQuizAdmin();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
+                >
+                  <Play className="h-3.5 w-3.5" /> Reopen
+                </button>
+              )}
+              {roundStatus !== 'ended' && (
+                <button
+                  type="button"
+                  disabled={startingQuiz}
+                  onClick={async () => {
+                    const pw = window.prompt('Call Superadmin to continue.\nEnter Superadmin / DB Reset key to End & Lock quiz:');
+                    if (!pw || !pw.trim()) return;
+                    setStartingQuiz(true);
+                    setError('');
+                    const res = await updateRoundStatus(eventId, roundId, 'ended', pw.trim());
+                    setStartingQuiz(false);
+                    if (!res.ok) setError(res.error || 'Failed to end quiz.');
+                    await loadQuizAdmin();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-950/30 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-900/40 disabled:opacity-50"
+                >
+                  <Square className="h-3.5 w-3.5" /> End
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={startingQuiz}
+                onClick={async () => {
+                  const pw = window.prompt('Call Superadmin to continue.\nEnter Superadmin / DB Reset key to Restart quiz timer:');
+                  if (!pw || !pw.trim()) return;
+                  setStartingQuiz(true);
+                  setError('');
+                  const res = await restartRound(eventId, roundId, pw.trim());
+                  setStartingQuiz(false);
+                  if (!res.ok) setError(res.error || 'Failed to restart quiz.');
+                  await loadQuizAdmin();
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Restart
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={loadQuizAdmin}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          </button>
+        </div>
       </div>
 
       {notice && (
@@ -264,8 +359,12 @@ export function QuizControlPanel({
                 disabled={startingQuiz}
                 onClick={async () => {
                   setStartingQuiz(true);
-                  await updateRoundStatus(eventId, roundId, 'live');
+                  setError('');
+                  const res = await updateRoundStatus(eventId, roundId, 'live');
                   setStartingQuiz(false);
+                  if (!res.ok) {
+                    setError(res.error || 'Could not start quiz.');
+                  }
                   await loadQuizAdmin();
                 }}
                 className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-5 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-500 disabled:opacity-50"
