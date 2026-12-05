@@ -951,17 +951,32 @@ function getEventFestDayNow(startIso) {
   return 3;
 }
 
-function forwardToGoogleSheets(ev, payload) {
-  const rawHook =
+function getGoogleSheetsHooks(ev) {
+  const clean = (raw) =>
+    typeof raw === 'string' ? raw.trim().replace(/^["']|["']$/g, '').trim() : '';
+  const primary = clean(
     ev?.googleSheetsWebhook ||
-    process.env.GOOGLE_SHEETS_WEBHOOK_URL ||
-    DEFAULT_GOOGLE_SHEETS_WEBHOOK_URL;
-  const sheetsHook =
-    typeof rawHook === 'string' ? rawHook.trim().replace(/^["']|["']$/g, '').trim() : '';
-  if (!isAllowedWebhookUrl(sheetsHook)) return;
-  postToSheetsWebhook(sheetsHook, payload).catch((err) =>
-    console.warn('[sheets] webhook failed:', err.message)
+      process.env.GOOGLE_SHEETS_WEBHOOK_URL ||
+      DEFAULT_GOOGLE_SHEETS_WEBHOOK_URL
   );
+  const secondary = clean(
+    ev?.secondaryGoogleSheetsWebhook ||
+      process.env.SECONDARY_GOOGLE_SHEETS_WEBHOOK_URL ||
+      ''
+  );
+  const hooks = [];
+  if (isAllowedWebhookUrl(primary)) hooks.push(primary);
+  if (isAllowedWebhookUrl(secondary) && secondary !== primary) hooks.push(secondary);
+  return hooks;
+}
+
+function forwardToGoogleSheets(ev, payload) {
+  const hooks = getGoogleSheetsHooks(ev);
+  for (const hook of hooks) {
+    postToSheetsWebhook(hook, payload).catch((err) =>
+      console.warn('[sheets] webhook failed:', err.message)
+    );
+  }
 }
 
 /**
