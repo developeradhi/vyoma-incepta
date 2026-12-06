@@ -36,6 +36,11 @@ textarea,
   -webkit-tap-highlight-color: transparent;
 }
 
+.font-serif {
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
+}
+
 html.light-theme {
   --v-bg: #FAF6F3;
   --v-surface: #FFFFFF;

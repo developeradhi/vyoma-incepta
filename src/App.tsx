@@ -1,6 +1,5 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
-import { MotionConfig } from 'framer-motion';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { CampusProvider, useCampus } from './store/CampusContext';
@@ -294,18 +293,16 @@ export default function App() {
   };
 
   return (
-    <MotionConfig reducedMotion="user">
-      <CampusProvider>
-        <BrowserRouter>
-          <ScrollToTop />
-          <AppShell
-            effectsEnabled={effectsEnabled}
-            onToggleEffects={toggleEffects}
-          />
-          <Analytics />
-          <SpeedInsights />
-        </BrowserRouter>
-      </CampusProvider>
-    </MotionConfig>
+    <CampusProvider>
+      <BrowserRouter>
+        <ScrollToTop />
+        <AppShell
+          effectsEnabled={effectsEnabled}
+          onToggleEffects={toggleEffects}
+        />
+        <Analytics />
+        <SpeedInsights />
+      </BrowserRouter>
+    </CampusProvider>
   );
 }

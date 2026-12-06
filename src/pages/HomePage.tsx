@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getStaffHomePath } from '../utils/roleRouting';
-import { motion, useScroll } from 'framer-motion';
 import {
   ArrowRight,
   Calendar,
@@ -15,7 +14,9 @@ import {
 } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
 import { BietEmblem, UnicsLogo, VyomaLogo } from '../components/BrandLogos';
-import { LandingContentEditor } from '../components/LandingContentEditor';
+const LandingContentEditor = lazy(() =>
+  import('../components/LandingContentEditor').then((m) => ({ default: m.LandingContentEditor }))
+);
 import {
   canEditSiteContent,
   DEFAULT_ABOUT_HEADING,
@@ -66,9 +67,20 @@ function HeroCountdown({ targetIso }: { targetIso: string }) {
 export function HomePage() {
   const { currentUser, events, submissions, updateEvent, notify } = useCampus();
   const navigate = useNavigate();
-  const { scrollYProgress } = useScroll();
+  const scrollBarRef = useRef<HTMLDivElement | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [editorTab, setEditorTab] = useState<'hero' | 'rounds' | 'prizes' | 'faqs' | null>(null);
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (!scrollBarRef.current) return;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      scrollBarRef.current.style.transform = `scaleX(${progress})`;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -119,9 +131,10 @@ export function HomePage() {
   return (
     <div className="relative z-10 pb-20 md:pb-8">
       {/* Scroll Progress */}
-      <motion.div
-        style={{ scaleX: scrollYProgress }}
-        className="fixed left-0 right-0 top-0 z-50 h-0.5 origin-left bg-[#E8C4B0]"
+      <div
+        ref={scrollBarRef}
+        style={{ transform: 'scaleX(0)' }}
+        className="fixed left-0 right-0 top-0 z-50 h-0.5 origin-left bg-[#E8C4B0] will-change-transform"
         aria-hidden="true"
       />
 
@@ -201,13 +214,15 @@ export function HomePage() {
 
       <div className="mx-auto max-w-6xl space-y-20 px-4 pt-16 sm:px-6 lg:px-8">
         {canEdit && editorTab && mainEvent && (
-          <LandingContentEditor
-            event={mainEvent}
-            initialTab={editorTab}
-            onSave={updateEvent}
-            onClose={() => setEditorTab(null)}
-            notify={notify}
-          />
+          <Suspense fallback={null}>
+            <LandingContentEditor
+              event={mainEvent}
+              initialTab={editorTab}
+              onSave={updateEvent}
+              onClose={() => setEditorTab(null)}
+              notify={notify}
+            />
+          </Suspense>
         )}
 
         {/* 2. ABOUT INCEPTA (Two-column block + key facts) */}
@@ -266,7 +281,7 @@ export function HomePage() {
                 <div className="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">
                   {fact.label}
                 </div>
-                <div className="mt-1 font-serif text-xl font-bold text-[#F4E9E4]">
+                <div className="mt-1 font-sans text-lg font-bold tracking-tight tabular-nums text-[#F4E9E4]">
                   {fact.value}
                 </div>
                 {fact.detail && (
