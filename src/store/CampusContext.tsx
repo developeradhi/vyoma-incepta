@@ -744,19 +744,21 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const promptAdminLockPassword = (actionLabel: string): string | null => {
-    const entered = window.prompt(
-      `Admin Lock Active: Enter Superadmin / DB Reset password to ${actionLabel}:`
-    );
-    if (!entered || !entered.trim()) {
-      notify('Admin Lock: Password required. Modification cancelled.');
-      return null;
-    }
-    return entered.trim();
+  const [adminLockPrompt, setAdminLockPrompt] = useState<{
+    actionLabel: string;
+    resolve: (val: string | null) => void;
+  } | null>(null);
+  const [adminLockInput, setAdminLockInput] = useState('');
+
+  const promptAdminLockPassword = (actionLabel: string): Promise<string | null> => {
+    setAdminLockInput('');
+    return new Promise((resolve) => {
+      setAdminLockPrompt({ actionLabel, resolve });
+    });
   };
 
   const updateUserRole: CampusContextValue['updateUserRole'] = async (userId, role, details) => {
-    const password = promptAdminLockPassword('modify user role');
+    const password = await promptAdminLockPassword('modify user role');
     if (!password) return false;
     try {
       const { user } = await api<{ user: User }>(`/api/users/${userId}`, {
@@ -858,7 +860,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateTeamTicket: CampusContextValue['updateTeamTicket'] = async (ticketId, patch) => {
-    const password = promptAdminLockPassword('modify team details');
+    const password = await promptAdminLockPassword('modify team details');
     if (!password) return false;
     try {
       const res = await api<{
@@ -989,7 +991,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createEvent: CampusContextValue['createEvent'] = async (data) => {
-    const password = promptAdminLockPassword('create event');
+    const password = await promptAdminLockPassword('create event');
     if (!password) return null;
     try {
       const { event } = await api<{ event: EventItem }>('/api/events', {
@@ -1006,7 +1008,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateEvent = async (id: string, ev: Partial<EventItem>) => {
-    const password = promptAdminLockPassword('modify event data');
+    const password = await promptAdminLockPassword('modify event data');
     if (!password) return;
     try {
       const { event } = await api<{ event: EventItem }>(`/api/events/${id}`, {
@@ -1324,6 +1326,70 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      {adminLockPrompt && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              const res = adminLockPrompt.resolve;
+              setAdminLockPrompt(null);
+              notify('Admin Lock: Password required. Modification cancelled.');
+              res(null);
+            }
+          }}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const val = adminLockInput.trim();
+              const res = adminLockPrompt.resolve;
+              setAdminLockPrompt(null);
+              if (!val) {
+                notify('Admin Lock: Password required. Modification cancelled.');
+                res(null);
+              } else {
+                res(val);
+              }
+            }}
+            className="w-full max-w-md rounded-2xl border border-[#2A2229] bg-[#101015] p-6 shadow-2xl"
+          >
+            <h3 className="font-serif text-lg font-bold text-[#F4E9E4]">
+              Admin Lock Active
+            </h3>
+            <p className="mt-1 text-xs text-[#B89AA2]">
+              Enter Superadmin / DB Reset password to <span className="text-[#E8C4B0]">{adminLockPrompt.actionLabel}</span>:
+            </p>
+            <input
+              type="password"
+              autoFocus
+              value={adminLockInput}
+              onChange={(e) => setAdminLockInput(e.target.value)}
+              placeholder="Enter Superadmin / DB Reset password"
+              className="mt-4 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2.5 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const res = adminLockPrompt.resolve;
+                  setAdminLockPrompt(null);
+                  notify('Admin Lock: Password required. Modification cancelled.');
+                  res(null);
+                }}
+                className="rounded-lg border border-[#2A2229] bg-[#07070A] px-4 py-2 text-xs font-semibold text-[#B89AA2] hover:text-[#F4E9E4]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold text-[#07070A] hover:opacity-90"
+              >
+                Confirm
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </CampusContext.Provider>
   );
 }
