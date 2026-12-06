@@ -10,6 +10,8 @@ interface BeforeInstallPromptEvent extends Event {
 const STAFF_ROLES = new Set(['volunteer', 'supervisor', 'judge', 'organizer', 'admin', 'superadmin']);
 
 export const PwaInstallPrompt: React.FC = () => {
+  return null;
+};
   const { currentUser } = useCampus();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [dismissed, setDismissed] = useState(false);
