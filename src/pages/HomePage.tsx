@@ -202,7 +202,7 @@ export function HomePage() {
             <img
               src="/brand/iqac.jpg"
               alt="IQAC - Internal Quality Assurance Cell, BIET Davangere"
-              className="h-full w-full object-cover select-none"
+              className="h-full w-full bg-white object-contain select-none"
             />
           </div>
           <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />

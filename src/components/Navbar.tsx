@@ -76,7 +76,7 @@ export function Navbar({
               <img
                 src="/brand/iqac.jpg"
                 alt="IQAC - BIET Davangere"
-                className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 rounded-full object-cover transition-transform group-hover:scale-105 select-none"
+                className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 rounded-full bg-white object-contain transition-transform group-hover:scale-105 select-none"
               />
             </Link>
             <Link to="/" className="flex items-center group" aria-label="BIET Davangere">
