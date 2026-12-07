@@ -174,20 +174,11 @@ export function EventDetailPage() {
           </div>
           <div>
             <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B6861]">
-              Team &amp; Capacity
+              Team Size
             </div>
             <div className="mt-1 inline-flex items-center gap-1 font-mono text-xs font-bold text-[#141413]">
               <Users className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} />
-              {event.teamMin}–{event.teamMax} / team • {Math.max(0, event.capacity - eventTickets.length)} left
-            </div>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E4E0D8]">
-              <div
-                className="h-full transition-[width] duration-300 ease-out"
-                style={{
-                  width: `${Math.min(100, Math.round((eventTickets.length / Math.max(1, event.capacity)) * 100))}%`,
-                  backgroundColor: accent,
-                }}
-              />
+              {event.teamMin}–{event.teamMax} Members / Team
             </div>
           </div>
           <div>

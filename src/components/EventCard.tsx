@@ -9,14 +9,13 @@ import { ShareMenu } from './ShareMenu';
 interface EventCardProps {
   event: EventItem;
   index: number;
-  bookedCount: number;
+  bookedCount?: number;
 }
 
 const BACK_TILTS = ['-rotate-2', 'rotate-2', '-rotate-1', 'rotate-1', '-rotate-[1.5deg]', 'rotate-[1.5deg]'];
 
-export function EventCard({ event, index, bookedCount }: EventCardProps) {
+export function EventCard({ event, index }: EventCardProps) {
   const theme = CATEGORY_THEME[event.category] ?? CATEGORY_THEME.Hackathon;
-  const seatsLeft = Math.max(0, event.capacity - bookedCount);
   const [hovered, setHovered] = useState(false);
 
   const backTilt = BACK_TILTS[index % BACK_TILTS.length];
@@ -160,9 +159,6 @@ export function EventCard({ event, index, bookedCount }: EventCardProps) {
                 <span className="font-semibold text-[#F2D9A6]">
                   {event.prize ?? 'Certificates'}
                 </span>
-              </span>
-              <span className="font-semibold text-[#E8C4B0]">
-                {seatsLeft} seats left
               </span>
             </li>
           </ol>
