@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getStaffHomePath } from '../utils/roleRouting';
+import { getEventPath } from '../utils/eventSlug';
 import {
   ArrowRight,
   Calendar,
@@ -364,42 +365,6 @@ export function HomePage() {
               );
             })}
           </ol>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                tag: 'Round 1 • CANVEXA',
-                title: 'Creative Design Challenge',
-                detail: '5–6 problem statements provided on-day. Choose one and build a poster/image or prototype on Canva. No advance PPT or prototype required.',
-              },
-              {
-                tag: 'Round 2 • QUIZORA',
-                title: 'Coding & C Programming Quiz',
-                detail: 'Coding MCQs & coding-based questions on HackerRank. No elimination between rounds — every team participates in all three rounds.',
-              },
-              {
-                tag: 'Between R2 & R3 • On-Site',
-                title: 'LinkedIn & Photo Session',
-                detail: 'Profile setup, networking, team photo session, and LinkedIn post mentioning INCEPTA.',
-              },
-              {
-                tag: 'Round 3 • VIBENEXIS',
-                title: 'Frontend Website Building',
-                detail: '4–5 problem statements provided on-day. Choose one and build a frontend site with Google AI Studio. Combined 3-round scores decide 1st, 2nd & 3rd winners.',
-              },
-            ].map((card) => (
-              <div
-                key={card.title}
-                className="rounded-xl border border-[#2A2229] bg-[#101015]/80 p-4 space-y-1.5"
-              >
-                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#E8C4B0]">
-                  {card.tag}
-                </span>
-                <h4 className="font-serif text-base font-bold text-[#F4E9E4]">{card.title}</h4>
-                <p className="text-[11px] leading-relaxed text-[#B89AA2]">{card.detail}</p>
-              </div>
-            ))}
-          </div>
         </section>
 
         {/* 5. ANNOUNCEMENTS (Live ticker + list) */}
@@ -441,7 +406,7 @@ export function HomePage() {
                   <p className="text-sm font-medium text-[#F4E9E4]">{n.title} — {n.message}</p>
                 </div>
                 <Link
-                  to={`/event/${n.eventId}`}
+                  to={getEventPath(n.eventId)}
                   className="font-mono text-xs text-[#E8C4B0] hover:underline"
                 >
                   Details →

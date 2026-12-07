@@ -739,6 +739,7 @@ export function OrganizerPage() {
                     className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
                   />
                 </div>
+                {isSuperAdmin && (
                 <div>
                   <label className="text-[11px] font-semibold text-[#B89AA2]">
                     Registration Deadline ({editForm.deadline || 'Set via pickers'})
@@ -772,6 +773,7 @@ export function OrganizerPage() {
                     />
                   </div>
                 </div>
+                )}
                 <div>
                   <label className="text-[11px] font-semibold text-[#B89AA2]">Venue (Manual)</label>
                   <input

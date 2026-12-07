@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   MapPin,
@@ -19,6 +19,7 @@ import { TeamQrTicket } from '../components/TeamQrTicket';
 import { FlipClockUnit } from '../components/FlipClockUnit';
 import { UpiPaymentModal } from '../components/UpiPaymentModal';
 import { CATEGORY_THEME } from '../data/seed';
+import { resolveEventIdFromSlug } from '../utils/eventSlug';
 
 function useEventCountdown(targetIso: string) {
   const [now, setNow] = useState(() => Date.now());
@@ -36,13 +37,28 @@ function useEventCountdown(targetIso: string) {
   };
 }
 
+function parseDeadlineMs(deadline?: string, startIso?: string): number | null {
+  if (!deadline) return null;
+  const trimmed = deadline.trim();
+  if (!trimmed) return null;
+  const direct = Date.parse(trimmed);
+  if (!Number.isNaN(direct)) return direct;
+  const refYear = startIso ? new Date(startIso).getFullYear() : new Date().getFullYear();
+  const normalized = trimmed.replace(',', '');
+  const withYear = Date.parse(`${normalized} ${refYear} GMT+0530`);
+  return Number.isNaN(withYear) ? null : withYear;
+}
+
 export function EventDetailPage() {
-  const { id } = useParams();
+  const { id: rawId } = useParams();
+  const navigate = useNavigate();
+  const id = resolveEventIdFromSlug(rawId);
   const { events, tickets, submissions, payments, currentUser, notify, refreshBootstrap } = useCampus();
   const event = events.find((e) => e.id === id);
 
   const [confettiTrigger, setConfettiTrigger] = useState(0);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [notFoundCountdown, setNotFoundCountdown] = useState(5);
   const countdown = useEventCountdown(event?.startIso ?? '2026-12-12T09:30:00+05:30');
 
   const eventTickets = event ? tickets.filter((t) => t.eventId === event.id) : [];
@@ -72,13 +88,45 @@ export function EventDetailPage() {
     return () => clearInterval(pollTimer);
   }, [myTicket?.status, refreshBootstrap]);
 
+  useEffect(() => {
+    if (event || rawId === 'evt-hackbiet') return;
+    const interval = setInterval(() => {
+      setNotFoundCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    const timeout = setTimeout(() => {
+      navigate('/', { replace: true });
+    }, 5000);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [event, rawId, navigate]);
+
+  if (rawId === 'evt-hackbiet') {
+    return <Navigate to="/event/incepta" replace />;
+  }
+
   if (!event) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="font-serif text-2xl font-bold">Event not found</h1>
-        <Link to="/" className="mt-4 inline-block text-sm underline">
-          ← Back to Events
-        </Link>
+      <div className="mx-auto max-w-xl px-4 py-20 text-center">
+        <div className="rounded-2xl border border-[#2A2229] bg-[#101015] p-8 shadow-xl space-y-4">
+          <span className="inline-block rounded-full border border-[#E8C4B0]/30 bg-[#18151D] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#E8C4B0]">
+            404 • Event Not Found
+          </span>
+          <h1 className="font-serif text-3xl font-bold text-[#F4E9E4]">Event not found</h1>
+          <p className="text-sm text-[#B89AA2]">
+            Redirecting you back to the main INCEPTA webpage in{' '}
+            <span className="font-mono font-bold text-[#F2D9A6]">{notFoundCountdown}s</span>...
+          </p>
+          <div className="pt-2">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-2 rounded-full bg-[#E8C4B0] px-6 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6] transition-colors"
+            >
+              ← Back to Main Webpage
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
@@ -113,11 +161,31 @@ export function EventDetailPage() {
             >
               {event.category}
             </span>
-            {event.status === 'live' && (
-              <span className="live-badge-glow rounded-full bg-[#DC2626] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                ● Live Now
-              </span>
-            )}
+            {event.status === 'live' && (() => {
+              const nowMs = Date.now();
+              const hasStarted = !event.startIso || new Date(event.startIso).getTime() <= nowMs;
+              const deadlineMs = parseDeadlineMs(event.deadline, event.startIso);
+              const regClosed = deadlineMs !== null && nowMs > deadlineMs;
+              if (hasStarted) {
+                return (
+                  <span className="live-badge-glow rounded-full bg-[#DC2626] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                    ● Live Now
+                  </span>
+                );
+              }
+              if (regClosed) {
+                return (
+                  <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                    ● Registrations Closed
+                  </span>
+                );
+              }
+              return (
+                <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                  ● Registrations Open
+                </span>
+              );
+            })()}
             {event.prize && (
               <span className="inline-flex items-center gap-1 rounded-sm border border-[#F59E0B]/40 bg-[#FEF3C7] px-2.5 py-1 text-[11px] font-bold text-[#92400E]">
                 <Trophy className="h-3 w-3" /> {event.prize}

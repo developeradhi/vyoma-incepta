@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Save, Trash2, X } from 'lucide-react';
 import type { EventItem, Round, RoundStatus } from '../types';
+import { useCampus } from '../store/CampusContext';
 import {
   DEFAULT_ABOUT_HEADING,
   DEFAULT_PRIZES_AND_TRACKS,
@@ -60,6 +61,8 @@ export function LandingContentEditor({
   notify,
   showPreview = false,
 }: LandingContentEditorProps) {
+  const { currentUser } = useCampus();
+  const isSuperAdmin = currentUser?.role === 'superadmin';
   const overrides = getSiteOverrides(event.id);
   const merged = { ...event, ...overrides };
 
@@ -72,6 +75,7 @@ export function LandingContentEditor({
   const [tagline, setTagline] = useState(merged.tagline ?? '');
   const [date, setDate] = useState(merged.date ?? '');
   const [startIso, setStartIso] = useState(merged.startIso ?? '2026-12-12T09:30:00+05:30');
+  const [deadline, setDeadline] = useState(merged.deadline ?? '');
   const [venueName, setVenueName] = useState(merged.venueName ?? '');
   const [aboutHeading, setAboutHeading] = useState(
     merged.aboutHeading ?? DEFAULT_ABOUT_HEADING
@@ -131,17 +135,22 @@ export function LandingContentEditor({
       tagline: tagline.trim(),
       date: date.trim(),
       startIso: startIso.trim(),
+      ...(isSuperAdmin ? { deadline: deadline.trim() } : {}),
       venueName: venueName.trim(),
       aboutHeading: aboutHeading.trim() || DEFAULT_ABOUT_HEADING,
       description: description.trim(),
-      teamMin: Number(teamMin) || 3,
-      teamMax: Number(teamMax) || 4,
-      studentFee: Number(studentFee) || 0,
-      outsiderFee: 0,
+      ...(isSuperAdmin
+        ? {
+            teamMin: Number(teamMin) || 2,
+            teamMax: Number(teamMax) || 4,
+            studentFee: Number(studentFee) || 0,
+            outsiderFee: 0,
+            rounds: cleanedRounds,
+          }
+        : {}),
       prize: prize.trim(),
       prizesTracks: cleanedPrizes,
       faqs: cleanedFaqs,
-      rounds: cleanedRounds,
     };
 
     saveSiteOverrides(event.id, {
@@ -268,6 +277,17 @@ export function LandingContentEditor({
               className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4]"
             />
           </div>
+          {isSuperAdmin && (
+            <div>
+              <label className="text-[11px] font-semibold text-[#E8C4B0]">Registration Closes (Deadline — Superadmin Only)</label>
+              <input
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+                placeholder="e.g. 08 Dec, 1:30 PM"
+                className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4]"
+              />
+            </div>
+          )}
           <div className="sm:col-span-2">
             <label className="text-[11px] font-semibold text-[#E8C4B0]">About Section Heading</label>
             <input

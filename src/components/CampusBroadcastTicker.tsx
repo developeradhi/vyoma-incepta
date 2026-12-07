@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Volume2, X, ChevronRight } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
+import { getEventPath } from '../utils/eventSlug';
 import { Link } from 'react-router-dom';
 
 export function CampusBroadcastTicker() {
@@ -34,7 +35,7 @@ export function CampusBroadcastTicker() {
           {announcements.slice(0, 3).map((item, idx) => (
             <Link
               key={idx}
-              to={`/event/${item.eventId}`}
+              to={getEventPath(item.eventId)}
               className="group inline-flex shrink-0 items-center gap-1.5 transition-colors hover:text-[#E8C4B0]"
             >
               <span className="font-semibold text-[#F2D9A6]">[{item.eventTitle}]:</span>

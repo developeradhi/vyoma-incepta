@@ -1,5 +1,5 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { CampusProvider, useCampus } from './store/CampusContext';
@@ -48,6 +48,49 @@ function PrivacyPage() {
       <Link to="/" className="mt-6 inline-block font-mono text-xs text-[#E8C4B0] hover:underline">
         ← Back to INCEPTA
       </Link>
+    </div>
+  );
+}
+
+function NotFoundRedirectPage() {
+  const navigate = useNavigate();
+  const [secondsLeft, setSecondsLeft] = useState(5);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    const timeout = setTimeout(() => {
+      navigate('/', { replace: true });
+    }, 5000);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [navigate]);
+
+  return (
+    <div className="mx-auto max-w-xl px-4 py-20 text-center">
+      <div className="rounded-2xl border border-[#2A2229] bg-[#101015] p-8 shadow-xl space-y-4">
+        <span className="inline-block rounded-full border border-[#E8C4B0]/30 bg-[#18151D] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#E8C4B0]">
+          404 • Page Not Found
+        </span>
+        <h1 className="font-serif text-3xl font-bold text-[#F4E9E4]">
+          Oops, this page does not exist
+        </h1>
+        <p className="text-sm text-[#B89AA2]">
+          Redirecting you back to the main INCEPTA webpage in{' '}
+          <span className="font-mono font-bold text-[#F2D9A6]">{secondsLeft}s</span>...
+        </p>
+        <div className="pt-2">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 rounded-full bg-[#E8C4B0] px-6 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6] transition-colors"
+          >
+            ← Go to Main Webpage Now
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }
@@ -204,6 +247,7 @@ function AppShell({
             <Route path="/supervisor" element={<ConsoleLayout><SupervisorPage /></ConsoleLayout>} />
             <Route path="/admin" element={<ConsoleLayout><AdminPage /></ConsoleLayout>} />
             <Route path="/scanner" element={<ConsoleLayout><QrScannerPage /></ConsoleLayout>} />
+            <Route path="*" element={<NotFoundRedirectPage />} />
           </Routes>
         </Suspense>
       </main>

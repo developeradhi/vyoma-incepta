@@ -6,7 +6,23 @@ import { CATEGORY_THEME } from '../data/seed';
 import { RoundTimer } from '../components/RoundTimer';
 import { TeamQrTicket } from '../components/TeamQrTicket';
 import { PendingPaymentQrBox } from '../components/PendingPaymentQrBox';
+import { getEventPath } from '../utils/eventSlug';
 import type { EventItem, Ticket } from '../types';
+
+function formatBookedAt(raw?: string): string {
+  if (!raw) return '';
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(raw.trim()) ? new Date(`${raw.trim()}T00:00:00.000Z`) : new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  }).format(d);
+}
 
 function BarcodeStrip({ code }: { code: string }) {
   return (
@@ -56,7 +72,7 @@ function TicketStubCard({
             </div>
 
             <Link
-              to={`/event/${ticket.eventId}`}
+              to={getEventPath(ticket.eventId)}
               className="mt-1 block truncate font-serif text-xl font-bold text-[#141413] hover:underline"
             >
               {ticket.eventTitle}
@@ -64,6 +80,7 @@ function TicketStubCard({
 
             <div className="mt-1.5 space-y-0.5 font-mono text-[11px] text-[#4A4843]">
               <div>{event?.date ?? ticket.bookedAt} • {event?.venueName ?? 'BIET Campus'}</div>
+              <div>Registered: {formatBookedAt(ticket.bookedAt)}</div>
               <div>Team: <span className="font-semibold text-[#141413]">{ticket.teamName}</span></div>
             </div>
           </div>
@@ -154,13 +171,13 @@ function LanyardPassCard({
           <div className="flex items-start justify-between gap-3">
             <div>
               <Link
-                to={`/event/${ticket.eventId}`}
+                to={getEventPath(ticket.eventId)}
                 className="font-serif text-xl font-bold text-[#141413] hover:underline"
               >
                 {ticket.eventTitle}
               </Link>
               <p className="mt-0.5 font-mono text-[11px] text-[#6B6861]">
-                {event?.date ?? ticket.bookedAt} • {event?.venueName ?? 'BIET Campus'}
+                {event?.date ?? ticket.bookedAt} • {event?.venueName ?? 'BIET Campus'} • Registered: {formatBookedAt(ticket.bookedAt)}
               </p>
             </div>
             <span className="rounded-md border border-[#141413] bg-[#FAF8F5] px-2 py-1 font-mono text-[11px] font-bold text-[#141413]">

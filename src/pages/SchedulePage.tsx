@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, Clock, MapPin, Trophy, ArrowRight } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
+import { getEventPath } from '../utils/eventSlug';
 
 interface LiveScheduleEntry {
   id: string;
@@ -199,7 +200,7 @@ export function SchedulePage() {
                   </div>
 
                   <Link
-                    to={`/event/${item.eventId}`}
+                    to={getEventPath(item.eventId)}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#E8C4B0] hover:text-[#F2D9A6] hover:underline"
                   >
                     Event Details <ArrowRight className="w-3.5 h-3.5" />

@@ -187,22 +187,22 @@ function createSeedDb() {
         title: 'INCEPTA',
         tagline: 'The Beginning of the Brilliance — Organized by VYOMA',
         description:
-          'INCEPTA is a three-round technical competition designed to encourage creativity, C programming fundamentals, professional networking, and frontend website development — organized by VYOMA at BIET Davangere.',
-        category: 'Hackathon',
-        date: '08-12-2026, 02:00 PM',
-        time: '02:00 PM onwards',
+          'Three-round technical event across three days (8–10 December 2026, 2:00 PM – 4:00 PM) at SSM Cultural Hall: Round 1 Creative Design Challenge (Canva Free Version Only), Round 2 C Programming Quiz (Offline Written Test, 30 Questions), and Round 3 Website Building Challenge (Google AI Studio) — organized by VYOMA & UniCS Forum at BIET Davangere.',
+        category: 'Workshop',
+        date: '08, 09, 10 Dec 2026',
+        time: '2:00 PM – 4:00 PM',
         deadline: '07-12-2026, 6:00 PM',
         startIso: '2026-12-08T14:00:00+05:30',
         prize: 'To Be Announced',
         venueId: 'v-ilab',
-        venueName: 'SSM Culture Hall',
+        venueName: 'SSM Cultural Hall, BIET Davangere',
         teamMin: 2,
         teamMax: 4,
         capacity: 500,
         studentFee: 111,
         outsiderFee: 0,
         status: 'live',
-        accentColor: '#D94E28',
+        accentColor: '#1D4ED8',
         leaderboardPublished: false,
         providesKit: false,
         providesMeal: false,
@@ -211,22 +211,22 @@ function createSeedDb() {
         rounds: [
           {
             id: 'r-incepta-1',
-            title: 'Round 1: Creative Design Challenge',
-            type: 'Canva',
-            durationMinutes: 40,
+            title: 'Round 1: CANVEXA — Creative Design Challenge',
+            type: 'Canva (Free Version Only)',
+            durationMinutes: 120,
             status: 'upcoming',
             description:
-              'Hosted on Canva (only permitted tool; no external design or image-gen tools). Choose 1 of 5 problem statements (Future Campus, Smart City, Eco-Friendly World, Future of Technology, Digital India) and submit your digital poster/concept in image or PDF format. Judging (100 pts): Creativity & Originality 30, Visual Design & Layout 25, Relevance 25, Clarity of Message 20.',
+              'Day 1 (8 Dec 2026, 2:00 PM – 4:00 PM) • Five themes provided on-day (choose any ONE and create an original Digital Poster). Strictly Canva Free Version Only (Canva Pro or premium elements are not allowed). Judging (100 Marks): Creativity & Originality 30, Visual Design & Layout 25, Relevance to Selected Theme 25, Clarity of Communication 20.',
             maxScore: 100,
           },
           {
             id: 'r-incepta-2',
-            title: 'Round 2: C Programming Quiz',
-            type: 'HackerRank',
-            durationMinutes: 30,
+            title: 'Round 2: QUIZORA — C Programming Quiz',
+            type: 'Offline Written Test (30 Questions)',
+            durationMinutes: 120,
             status: 'upcoming',
             description:
-              'Hosted on HackerRank (create/log in to HackerRank beforehand). Timed quiz mixing Beginner (variables, data types, operators, I/O, conditions, simple loops), Intermediate (for/while/nested loops, arrays, functions, pattern logic), and Advanced (output prediction, debugging, challenging loop & array logic) MCQs and code-tracing.',
+              'Day 2 (9 Dec 2026, 2:00 PM – 4:00 PM) • Offline written test containing 30 questions answered on the provided answer sheet. No negative marking. Mobile phones, notes, or internet assistance are not allowed unless permitted by coordinators. No elimination — every team participates in all three rounds.',
             maxScore: 100,
           },
           {
@@ -236,217 +236,17 @@ function createSeedDb() {
             durationMinutes: 20,
             status: 'upcoming',
             description:
-              'Held after Round 2 and before Round 3. Covers LinkedIn profile setup (photo, headline, About, skills, projects, certificates), networking, and writing an event post, followed by an on-site team photo session mentioning INCEPTA – The Beginning of the Brilliance.',
+              'Covers LinkedIn profile setup (photo, headline, About, skills, projects, certificates), networking, and writing an event post, followed by an on-site team photo session mentioning INCEPTA – The Beginning of the Brilliance.',
             maxScore: 0,
           },
           {
             id: 'r-incepta-3',
-            title: 'Round 3: Frontend Website Building Challenge',
+            title: 'Round 3: VIBENEXIS — Website Building Challenge',
             type: 'Google AI Studio',
-            durationMinutes: 60,
-            status: 'upcoming',
-            description:
-              'Hosted on Google AI Studio (Google account required beforehand). Build a functional, responsive frontend website for an on-day problem statement (e.g. College Event, Personal Portfolio, Local Business, Travel, or Learning Platform) and be ready to explain your design & code. Judging (100 pts): Functionality & Implementation 30, Design & Visual Appeal 25, Relevance 20, Creativity & Originality 15, Responsive Design & Usability 10.',
-            maxScore: 100,
-          },
-        ],
-        announcements: [
-          {
-            id: 'ann-1',
-            title: 'Round 2 Submissions Open',
-            message: 'Submit your GitHub repository URL before 10:00 AM tomorrow.',
-            createdAt: '15 mins ago',
-          },
-        ],
-        faqs: [],
-      },
-      {
-        id: 'evt-neon-beats',
-        title: 'Utsav: Battle of Bands',
-        tagline: 'Live Acoustic & Electric Band Showdown',
-        description:
-          'College bands compete on the Central Courtyard stage. Open to all students and external visitors.',
-        category: 'Cultural',
-        date: '13 Dec, 6:00 PM',
-        time: '6:00 PM',
-        deadline: '11 Dec, 8:00 PM',
-        startIso: '2026-12-13T18:00:00+05:30',
-        prize: '₹30,000 Pool',
-        venueId: 'v-oat',
-        venueName: 'Central Courtyard',
-        teamMin: 2,
-        teamMax: 6,
-        capacity: 400,
-        studentFee: 0,
-        outsiderFee: 150,
-        status: 'open',
-        accentColor: '#7C3AED',
-        leaderboardPublished: false,
-        rounds: [
-          {
-            id: 'r-nb-1',
-            title: 'Main Stage Performance',
-            type: 'Performance',
             durationMinutes: 120,
             status: 'upcoming',
-            description: '8-minute live set per band.',
-            maxScore: 100,
-          },
-        ],
-        announcements: [
-          {
-            id: 'ann-2',
-            title: 'Soundcheck Schedule',
-            message: 'Bands report at Central Courtyard backstage by 4:00 PM for line check.',
-            createdAt: '1 hr ago',
-          },
-        ],
-        faqs: [],
-      },
-      {
-        id: 'evt-cipher-hunt',
-        title: 'Campus Cipher Hunt',
-        tagline: 'Decode 8 QR & Logic Checkpoints Across BIET',
-        description:
-          'A fast-paced physical treasure hunt across campus buildings. First 3 teams to crack the final vault win.',
-        category: 'Quiz',
-        date: '14 Dec, 11:00 AM',
-        time: '11:00 AM',
-        deadline: '13 Dec, 5:00 PM',
-        startIso: '2026-12-14T11:00:00+05:30',
-        prize: '₹15,000 Pool',
-        venueId: 'v-lawn',
-        venueName: 'BIET Road Plaza',
-        teamMin: 2,
-        teamMax: 3,
-        capacity: 80,
-        studentFee: 0,
-        outsiderFee: 100,
-        status: 'open',
-        accentColor: '#0D9488',
-        leaderboardPublished: false,
-        rounds: [
-          {
-            id: 'r-ch-1',
-            title: 'Cipher Trail',
-            type: 'Treasure Hunt',
-            durationMinutes: 90,
-            status: 'upcoming',
-            description: 'Scan QR codes at 8 campus landmarks.',
-            maxScore: 100,
-          },
-        ],
-        announcements: [
-          {
-            id: 'ann-3',
-            title: 'Rulebook Updated',
-            message: 'Only one smartphone per team is permitted for scanning QR clues.',
-            createdAt: '2 hrs ago',
-          },
-        ],
-        faqs: [],
-      },
-      {
-        id: 'evt-valorant',
-        title: 'BIET Valorant Cup',
-        tagline: '5v5 LAN Esports Tournament',
-        description: 'Single-elimination bracket in BIET Block with live spectator stream.',
-        category: 'Gaming',
-        date: '15 Dec, 2:00 PM',
-        time: '2:00 PM',
-        deadline: '14 Dec, 9:00 PM',
-        startIso: '2026-12-15T14:00:00+05:30',
-        prize: '₹20,000 Pool',
-        venueId: 'v-cs3',
-        venueName: 'BIET Block',
-        teamMin: 5,
-        teamMax: 5,
-        capacity: 32,
-        studentFee: 50,
-        outsiderFee: 200,
-        status: 'open',
-        accentColor: '#B45309',
-        leaderboardPublished: false,
-        rounds: [
-          {
-            id: 'r-val-1',
-            title: 'Knockout Brackets',
-            type: 'LAN Match',
-            durationMinutes: 180,
-            status: 'upcoming',
-            description: 'Best of 1 until Finals.',
-            maxScore: 100,
-          },
-        ],
-        announcements: [],
-        faqs: [],
-      },
-      {
-        id: 'evt-groove-fest',
-        title: 'StepUp: Street & Classical Dance',
-        tagline: 'Solo & Crew Choreography Face-Off',
-        description:
-          'High-energy dance showcase spanning hip-hop, contemporary, and classical fusion under the main stage lights.',
-        category: 'Dance',
-        date: '14 Dec, 5:30 PM',
-        time: '5:30 PM',
-        deadline: '12 Dec, 7:00 PM',
-        startIso: '2026-12-14T17:30:00+05:30',
-        prize: '₹25,000 Pool',
-        venueId: 'v-oat',
-        venueName: 'Central Courtyard',
-        teamMin: 1,
-        teamMax: 8,
-        capacity: 200,
-        studentFee: 0,
-        outsiderFee: 150,
-        status: 'open',
-        accentColor: '#DB2777',
-        leaderboardPublished: false,
-        rounds: [
-          {
-            id: 'r-gf-1',
-            title: 'Stage Showcase',
-            type: 'Choreography',
-            durationMinutes: 90,
-            status: 'upcoming',
-            description: '4-minute performance slot.',
-            maxScore: 100,
-          },
-        ],
-        announcements: [],
-        faqs: [],
-      },
-      {
-        id: 'evt-ai-workshop',
-        title: 'Build Local AI Agents Workshop',
-        tagline: 'Hands-on 3-Hour Engineering Lab',
-        description:
-          'Learn tool-calling, structured outputs, and RAG pipelines with live coding in BIET Administrative Block.',
-        category: 'Workshop',
-        date: '13 Dec, 10:00 AM',
-        time: '10:00 AM',
-        deadline: '11 Dec, 6:00 PM',
-        startIso: '2026-12-13T10:00:00+05:30',
-        prize: 'Certificates',
-        venueId: 'v-audi',
-        venueName: 'BIET Administrative Block',
-        teamMin: 1,
-        teamMax: 1,
-        capacity: 180,
-        studentFee: 0,
-        outsiderFee: 100,
-        status: 'open',
-        accentColor: '#1D4ED8',
-        leaderboardPublished: false,
-        rounds: [
-          {
-            id: 'r-ws-1',
-            title: 'Hands-on Lab',
-            type: 'Workshop',
-            durationMinutes: 180,
-            status: 'upcoming',
-            description: 'Bring your laptop with Node.js or Python installed.',
+            description:
+              'Day 3 (10 Dec 2026, 2:00 PM – 4:00 PM) • Five problem statements provided on-day (choose any ONE and build a clean, responsive website using Google AI Studio — aistudio.google.com). Beginner-friendly with a live step-by-step demonstration; no prior website-building or AI experience required.',
             maxScore: 100,
           },
         ],
@@ -592,6 +392,25 @@ function getTicketAttendedDays(t) {
   return days;
 }
 
+function formatIstTimestamp(isoOrDate) {
+  if (!isoOrDate) return '';
+  const raw = String(isoOrDate).trim();
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00.000Z`) : new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return (
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    }).format(d) + ' IST'
+  );
+}
+
 function buildTicketSheetPayload(t, db) {
   const attendedDays = getTicketAttendedDays(t);
   const members = Array.isArray(t.members) ? t.members : [];
@@ -627,7 +446,9 @@ function buildTicketSheetPayload(t, db) {
     assignedRoom: t.assignedRoom || '',
     seatNumber: t.seatNumber || '',
     tableNumber: t.seatNumber || '',
-    bookedAt: t.bookedAt,
+    bookedAt: formatIstTimestamp(t.bookedAt),
+    createdAt: formatIstTimestamp(t.bookedAt),
+    checkedInAt: t.checkedInAt ? formatIstTimestamp(t.checkedInAt) : '',
   };
 }
 
@@ -649,7 +470,8 @@ function buildJurySheetPayload(ev, sub) {
     presentation: sub.rubric?.presentation ?? '',
     feedback: sub.feedback || '',
     evaluatedBy: sub.evaluatedBy || '',
-    evaluatedAt: sub.evaluatedAt || '',
+    evaluatedAt: formatIstTimestamp(sub.evaluatedAt || new Date().toISOString()),
+    judgedAt: formatIstTimestamp(sub.evaluatedAt || new Date().toISOString()),
   };
 }
 
@@ -699,7 +521,11 @@ function backfillMissingPayments(db) {
       amount: fee,
       utrNumber: `UPI Note: ${t.teamName} (${t.code})`,
       status: t.status === 'confirmed' ? 'approved' : 'pending',
-      submittedAt: t.bookedAt ? `${t.bookedAt}T00:00:00.000Z` : new Date().toISOString(),
+      submittedAt: t.bookedAt
+        ? String(t.bookedAt).includes('T')
+          ? t.bookedAt
+          : `${t.bookedAt}T00:00:00.000Z`
+        : new Date().toISOString(),
       ...(t.status === 'confirmed' ? { reviewedBy: 'System Sync', reviewedAt: new Date().toISOString() } : {}),
     };
     db.payments.push(pay);
@@ -1003,7 +829,7 @@ async function syncEventToGoogleSheets(ev, db) {
       userEmail: u.email,
       college: u.college || 'BIET',
       role: u.role,
-      timestamp: u.createdAt,
+      timestamp: formatIstTimestamp(u.createdAt),
     });
   }
   for (const t of evTickets) {
@@ -1021,7 +847,10 @@ async function syncEventToGoogleSheets(ev, db) {
       amount: pay.amount,
       utrNumber: pay.utrNumber,
       status: pay.status,
-      submittedAt: pay.submittedAt,
+      submittedAt: formatIstTimestamp(pay.submittedAt),
+      reviewedBy: pay.reviewedBy || '',
+      reviewedAt: pay.reviewedAt ? formatIstTimestamp(pay.reviewedAt) : '',
+      verifiedAt: pay.reviewedAt ? formatIstTimestamp(pay.reviewedAt) : '',
     });
   }
   for (const sub of evSubmissions) {
@@ -1227,10 +1056,7 @@ const server = http.createServer(async (req, res) => {
       return { status: 429, error: 'Too many Admin Lock password attempts. Please wait a minute.' };
     }
     const rawPass = String(password || '');
-    const valid =
-      rawPass &&
-      (verifyPassword(rawPass, BULK_MAIL_PASSWORD_HASH) ||
-        (authUser?.passwordHash && verifyPassword(rawPass, authUser.passwordHash)));
+    const valid = Boolean(rawPass && verifyPassword(rawPass, BULK_MAIL_PASSWORD_HASH));
     if (!valid) {
       return { status: 403, error: 'Admin Lock: Invalid Superadmin / DB reset password. Modification blocked.' };
     }
@@ -1925,10 +1751,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 400, { error: 'Cannot remove your own account' });
       }
       const { password } = await readJson(req);
-      const validPass =
-        password &&
-        (verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH) ||
-          (authUser?.passwordHash && verifyPassword(String(password), authUser.passwordHash)));
+      const validPass = Boolean(password && verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH));
       if (!validPass) {
         return send(res, 403, { error: 'Invalid superadmin password / action passkey. User removal blocked.' });
       }
@@ -1962,11 +1785,31 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'PUT' && p.match(/^\/api\/events\/[^/]+$/)) {
+      if (!isOrganizerPlus) {
+        return send(res, 403, { error: 'Organizer or Superadmin access required' });
+      }
+      if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many Admin Lock password attempts. Please wait a minute.' });
+      }
       const id = p.split('/').pop();
       const body = await readJson(req);
-      const lockFail = checkAdminLockPassword(body.password);
-      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
+      const rawPass = String(body.password || '');
+      if (!rawPass || !verifyPassword(rawPass, BULK_MAIL_PASSWORD_HASH)) {
+        return send(res, 403, { error: 'Admin Lock: Invalid Superadmin / DB reset password. Modification blocked.' });
+      }
       const clean = pickEventFields(body);
+      const existingEv = db.events.find((e) => e.id === id);
+      if (!isSuperAdmin) {
+        if (clean.deadline !== undefined && existingEv && clean.deadline !== existingEv.deadline) {
+          return send(res, 403, { error: 'Only superadmin can edit Registration Closes (deadline).' });
+        }
+        delete clean.deadline;
+        delete clean.rounds;
+        delete clean.studentFee;
+        delete clean.outsiderFee;
+        delete clean.teamMin;
+        delete clean.teamMax;
+      }
       db.events = db.events.map((e) => (e.id === id ? { ...e, ...clean, id } : e));
       saveDb(db);
       const updated = db.events.find((e) => e.id === id);
@@ -2020,10 +1863,7 @@ const server = http.createServer(async (req, res) => {
           return { status: 429, error: 'Too many password attempts. Please wait a minute.' };
         }
         const rawPass = String(body.password || '');
-        const valid =
-          rawPass &&
-          (verifyPassword(rawPass, BULK_MAIL_PASSWORD_HASH) ||
-            (isSuperAdmin && authUser?.passwordHash && verifyPassword(rawPass, authUser.passwordHash)));
+        const valid = Boolean(rawPass && verifyPassword(rawPass, BULK_MAIL_PASSWORD_HASH));
         if (!valid) {
           return { status: 403, error: 'Invalid superadmin / DB reset key. Call Superadmin to continue.' };
         }
@@ -2069,9 +1909,9 @@ const server = http.createServer(async (req, res) => {
 
           const fullSeconds = Math.max(60, (Number(next.durationMinutes) || 30) * 60);
           if (body.action === 'restart') {
-            next.status = 'live';
+            next.status = 'upcoming';
             next.remainingSeconds = fullSeconds;
-            next.startedAt = new Date().toISOString();
+            next.startedAt = null;
           } else if (body.status && ['upcoming', 'live', 'paused', 'ended'].includes(body.status)) {
             if (body.status === 'live') {
               const canResume =
@@ -2370,7 +2210,7 @@ const server = http.createServer(async (req, res) => {
         members: cleanMembers,
         memberEmails: cleanMemberEmails,
         status: fee > 0 ? 'pending' : 'confirmed',
-        bookedAt: new Date().toISOString().slice(0, 10),
+        bookedAt: new Date().toISOString(),
       };
       db.tickets.unshift(ticket);
       let autoPayment = null;
@@ -2598,24 +2438,34 @@ const server = http.createServer(async (req, res) => {
         return send(res, 429, { error: 'Too many passkey attempts. Please wait a minute.' });
       }
       const { password } = await readJson(req);
-      const validPass =
-        password &&
-        (verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH) ||
-          (authUser?.passwordHash && verifyPassword(String(password), authUser.passwordHash)));
+      const validPass = Boolean(password && verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH));
       if (!validPass) {
         return send(res, 403, { error: 'Invalid superadmin password / action passkey. Team deletion blocked.' });
       }
       const id = p.split('/').pop();
       const ticket = db.tickets.find((t) => t.id === id);
       if (!ticket) return send(res, 404, { error: 'Ticket not found' });
+      const evForSheet = db.events.find((e) => e.id === ticket.eventId);
 
       db.tickets = db.tickets.filter((t) => t.id !== id);
+      const removedPayments = Array.isArray(db.payments)
+        ? db.payments.filter((pay) => pay.ticketId === id)
+        : [];
       if (Array.isArray(db.payments)) {
-        const removedPayments = db.payments.filter((pay) => pay.ticketId === id);
         db.payments = db.payments.filter((pay) => pay.ticketId !== id);
         for (const pay of removedPayments) {
           persistToSupabase('payments', 'delete', null, pay.id);
         }
+      }
+      if (evForSheet) {
+        forwardToGoogleSheets(evForSheet, {
+          type: 'delete_ticket',
+          ticketId: ticket.id,
+          code: ticket.code || '',
+          teamCode: ticket.code || '',
+          teamName: ticket.teamName || '',
+          paymentId: removedPayments[0]?.id || '',
+        });
       }
       saveDb(db);
       persistToSupabase('tickets', 'delete', null, id);
@@ -2849,7 +2699,7 @@ const server = http.createServer(async (req, res) => {
         userName: authUser.name,
         teamName: myTicket?.teamName ?? authUser.name,
         content,
-        submittedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        submittedAt: new Date().toISOString(),
       };
       db.submissions.unshift(sub);
       saveDb(db);
@@ -2896,7 +2746,7 @@ const server = http.createServer(async (req, res) => {
           feedback: feedback || '',
           evaluatedBy: authUser.name,
           evaluatedAt: nowIso,
-          submittedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          submittedAt: nowIso,
         };
         db.submissions.unshift(sub);
       }
@@ -3052,9 +2902,7 @@ const server = http.createServer(async (req, res) => {
     const isValidSuperAdminPassword = (password) => {
       const raw = String(password || '');
       if (!raw || !isSuperAdmin) return false;
-      if (verifyPassword(raw, BULK_MAIL_PASSWORD_HASH)) return true;
-      if (authUser?.passwordHash && verifyPassword(raw, authUser.passwordHash)) return true;
-      return false;
+      return verifyPassword(raw, BULK_MAIL_PASSWORD_HASH);
     };
 
     if (req.method === 'PATCH' && p.startsWith('/api/payments/')) {
@@ -3193,6 +3041,17 @@ const server = http.createServer(async (req, res) => {
       if (!payment) return send(res, 404, { error: 'Payment not found' });
 
       const tkt = db.tickets.find((t) => t.id === payment.ticketId);
+      const evForSheet = db.events.find((e) => e.id === (tkt?.eventId || payment.eventId));
+      if (evForSheet) {
+        forwardToGoogleSheets(evForSheet, {
+          type: 'delete_ticket',
+          ticketId: tkt?.id || payment.ticketId || '',
+          code: tkt?.code || '',
+          teamCode: tkt?.code || '',
+          teamName: tkt?.teamName || payment.teamName || '',
+          paymentId: payment.id,
+        });
+      }
       const teamEmails = new Set(
         [
           payment.userEmail,

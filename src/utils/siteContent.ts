@@ -73,7 +73,7 @@ export type SiteOverrides = Partial<
 };
 
 export function canEditSiteContent(user: User | null): boolean {
-  return Boolean(user && ['superadmin', 'admin', 'organizer'].includes(user.role));
+  return Boolean(user && ['superadmin', 'organizer'].includes(user.role));
 }
 
 export function getSiteOverrides(eventId: string): SiteOverrides {

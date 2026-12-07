@@ -5,6 +5,7 @@ import { ArrowUpRight } from 'lucide-react';
 import type { EventItem } from '../types';
 import { CATEGORY_THEME } from '../data/seed';
 import { ShareMenu } from './ShareMenu';
+import { getEventPath } from '../utils/eventSlug';
 
 interface EventCardProps {
   event: EventItem;
@@ -134,7 +135,7 @@ export function EventCard({ event, index }: EventCardProps) {
             </div>
           </div>
 
-          <Link to={`/event/${event.id}`} className="mt-3 block">
+          <Link to={getEventPath(event.id)} className="mt-3 block">
             <h2 className="font-serif text-xl font-bold tracking-[-0.02em] text-[#F4E9E4] decoration-[#E8C4B0] decoration-1 underline-offset-4 group-hover:underline">
               {event.title}
             </h2>
@@ -167,7 +168,7 @@ export function EventCard({ event, index }: EventCardProps) {
         {/* Actions */}
         <div className="mt-4 flex items-center justify-between gap-2 pt-2">
           <Link
-            to={`/event/${event.id}`}
+            to={getEventPath(event.id)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8C4B0] px-3.5 py-2 text-xs font-semibold text-[#07070A] transition-[background-color,transform] duration-150 hover:bg-[#F2D9A6] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E8C4B0]"
           >
             Register <ArrowUpRight className="h-3.5 w-3.5" />

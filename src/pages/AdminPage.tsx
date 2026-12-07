@@ -441,10 +441,10 @@ export function AdminPage() {
       t.day1CheckedIn || t.checkedIn ? 'YES' : 'NO',
       t.day2CheckedIn ? 'YES' : 'NO',
       t.day3CheckedIn ? 'YES' : 'NO',
-      t.checkedInAt || '',
+      t.checkedInAt ? formatDmyDateTime(t.checkedInAt) : '',
       t.assignedRoom || '',
       t.seatNumber || '',
-      t.bookedAt,
+      formatDmyDateTime(t.bookedAt),
     ]);
     exportToCsv('BIET_All_Fest_Passes', headers, rows);
   };
@@ -1495,7 +1495,12 @@ export function AdminPage() {
                 {filteredTeams.map((t) => (
                   <tr key={t.id} className="hover:bg-[#07070A]/50">
                     <td className="px-4 py-3 font-bold text-[#F2D9A6]">{t.code}</td>
-                    <td className="px-4 py-3 font-sans font-semibold text-[#F4E9E4]">{t.teamName}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-sans font-semibold text-[#F4E9E4]">{t.teamName}</div>
+                      <div className="text-[10px] text-[#B89AA2]">
+                        Registered: {formatDmyDateTime(t.bookedAt)}
+                      </div>
+                    </td>
                     <td className="px-4 py-3">
                       <div className="text-[#F4E9E4]">{t.userName}</div>
                       <div className="text-[10px] text-[#B89AA2]">
