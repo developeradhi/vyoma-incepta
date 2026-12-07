@@ -69,17 +69,31 @@ export function Navbar({
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-[#2A2229] bg-[#07070A]/98 pt-[env(safe-area-inset-top)] md:bg-[#07070A]/95 md:backdrop-blur-md">
-        {/* Top Row: Full-width 3-Logo Bar (Left: BIET, Middle: UniCS, Right: Vyoma) */}
+        {/* Top Row: Full-width 5-Logo Bar (IQAC, BIET, UniCS, Vyoma, IIC) */}
         <div className="border-b border-[#2A2229]/70 bg-[#07070A]">
-          <div className="mx-auto grid max-w-7xl grid-cols-3 items-center px-4 py-2 sm:px-6 lg:px-8">
-            <Link to="/" className="justify-self-start flex items-center group" aria-label="BIET Davangere">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
+            <Link to="/" className="flex items-center group" aria-label="IQAC BIET Davangere">
+              <img
+                src="/brand/iqac.jpg"
+                alt="IQAC - BIET Davangere"
+                className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 rounded-full object-cover transition-transform group-hover:scale-105 select-none"
+              />
+            </Link>
+            <Link to="/" className="flex items-center group" aria-label="BIET Davangere">
               <BietEmblem className="h-9 sm:h-11 w-auto shrink-0 transition-transform group-hover:scale-105" />
             </Link>
-            <Link to="/" className="justify-self-center flex items-center group" aria-label="UniCS Forum">
+            <Link to="/" className="flex items-center group" aria-label="UniCS Forum">
               <UnicsLogo className="h-9 sm:h-11 w-auto shrink-0 transition-transform group-hover:scale-105" />
             </Link>
-            <Link to="/" className="justify-self-end flex items-center group" aria-label="Team Vyoma">
+            <Link to="/" className="flex items-center group" aria-label="Team Vyoma">
               <VyomaLogo className="h-10 sm:h-12 w-auto shrink-0 transition-transform group-hover:scale-105" />
+            </Link>
+            <Link to="/" className="flex items-center group" aria-label="Institution's Innovation Council">
+              <img
+                src="/brand/iic.jpg"
+                alt="Institution's Innovation Council"
+                className="h-8 sm:h-10 w-auto shrink-0 rounded-md object-contain transition-transform group-hover:scale-105 select-none"
+              />
             </Link>
           </div>
         </div>

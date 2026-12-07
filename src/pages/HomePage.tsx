@@ -198,11 +198,11 @@ export function HomePage() {
 
         {/* 1st IQAC, 2nd College, 3rd Forum, 4th Team, 5th IIC Logo Strip */}
         <div className="relative mt-10 flex flex-wrap items-center justify-center gap-4 rounded-2xl border border-[#2A2229] bg-[#101015]/75 px-6 py-4">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-white/95 p-1 shadow-sm sm:h-24 sm:w-24">
+          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full sm:h-24 sm:w-24">
             <img
               src="/brand/iqac.jpg"
               alt="IQAC - Internal Quality Assurance Cell, BIET Davangere"
-              className="h-full w-full rounded-full object-contain select-none"
+              className="h-full w-full object-cover select-none"
             />
           </div>
           <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
@@ -212,7 +212,7 @@ export function HomePage() {
           <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
           <VyomaLogo className="h-16 w-auto shrink-0 sm:h-20" />
           <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
-          <div className="flex h-16 shrink-0 items-center justify-center rounded-xl bg-white/95 px-2.5 py-1.5 shadow-sm sm:h-20">
+          <div className="h-16 shrink-0 overflow-hidden rounded-lg sm:h-20">
             <img
               src="/brand/iic.jpg"
               alt="Institution's Innovation Council (Ministry of HRD Initiative)"
