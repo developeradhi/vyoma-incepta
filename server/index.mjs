@@ -18,6 +18,7 @@ import {
   sendTeamUpdatedEmail,
   sendIndividualPassesForTicket,
   sendCertificatesForTicket,
+  sendBroadcastEmail,
 } from './mailer.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -3788,6 +3789,79 @@ const server = http.createServer(async (req, res) => {
       }
       if (emailsSent > 0) saveDb(db);
       return send(res, 200, { ok: true, ticketsCount: targets.length, emailsSent });
+    }
+
+    if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/broadcast-mail$/)) {
+      if (authUser?.role !== 'superadmin') {
+        return send(res, 403, { error: 'Superadmin access required for broadcast mailing' });
+      }
+      if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many passkey attempts. Please wait a minute.' });
+      }
+      const body = await readJson(req);
+      const password = String(body?.password || '');
+      if (!password || !verifyPassword(password, BULK_MAIL_PASSWORD_HASH)) {
+        return send(res, 403, { error: 'Invalid bulk-mail password. Broadcast mail blocked.' });
+      }
+      if (!isMailerConfigured) {
+        return send(res, 503, { error: 'SMTP_PASS or EMAIL_WEBHOOK_URL is not configured on the server yet' });
+      }
+      const ALLOWED_STATUSES = new Set(['all', 'confirmed', 'pending', 'waitlisted', 'cancelled']);
+      const statusFilter = String(body?.statusFilter || 'all').trim().toLowerCase();
+      if (!ALLOWED_STATUSES.has(statusFilter)) {
+        return send(res, 400, { error: 'Invalid status filter. Must be all, confirmed, pending, waitlisted, or cancelled.' });
+      }
+      const subject = String(body?.subject || '').trim();
+      const message = String(body?.message || '').trim();
+      if (subject.length < 2 || subject.length > 160) {
+        return send(res, 400, { error: 'Subject must be between 2 and 160 characters.' });
+      }
+      if (message.length < 2 || message.length > 5000) {
+        return send(res, 400, { error: 'Message must be between 2 and 5000 characters.' });
+      }
+      const eventId = p.split('/')[3];
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+
+      const matchingTickets = db.tickets.filter(
+        (t) => t.eventId === eventId && (statusFilter === 'all' || String(t.status || '').toLowerCase() === statusFilter)
+      );
+      const emailSet = new Set();
+      for (const t of matchingTickets) {
+        const candidates = [
+          t.userEmail,
+          ...(Array.isArray(t.memberEmails) ? t.memberEmails : []),
+        ];
+        for (const em of candidates) {
+          const clean = String(em || '').trim().toLowerCase();
+          if (clean && EMAIL_FORMAT_RE.test(clean)) {
+            emailSet.add(clean);
+          }
+        }
+      }
+      const recipients = Array.from(emailSet);
+      if (recipients.length === 0) {
+        return send(res, 200, {
+          ok: true,
+          statusFilter,
+          teamsCount: matchingTickets.length,
+          recipientsCount: 0,
+          emailsSent: 0,
+        });
+      }
+      const resMail = await sendBroadcastEmail({
+        recipients,
+        subject,
+        message,
+        eventTitle: ev.title,
+      });
+      return send(res, 200, {
+        ok: true,
+        statusFilter,
+        teamsCount: matchingTickets.length,
+        recipientsCount: recipients.length,
+        emailsSent: resMail.sent || 0,
+      });
     }
 
     if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/sync-sheets$/)) {

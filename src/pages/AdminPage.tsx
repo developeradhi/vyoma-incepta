@@ -70,6 +70,7 @@ export function AdminPage() {
     toggleLeaderboard,
     sendPassesEmail,
     sendCertificatesEmail,
+    sendBroadcastEmail,
     syncAllToSheets,
     updateTeamTicket,
     deleteTeamTicket,
@@ -107,11 +108,14 @@ export function AdminPage() {
   const [broadcastSent, setBroadcastSent] = useState(false);
 
   // Password gate modal for bulk email dispatch
-  const [mailAuthAction, setMailAuthAction] = useState<'passes' | 'certificates' | null>(null);
+  const [mailAuthAction, setMailAuthAction] = useState<'passes' | 'certificates' | 'broadcast' | null>(null);
   const [mailAuthPassword, setMailAuthPassword] = useState('');
   const [mailAuthError, setMailAuthError] = useState('');
   const [mailAuthSuccess, setMailAuthSuccess] = useState('');
   const [mailSending, setMailSending] = useState(false);
+  const [broadcastMailStatus, setBroadcastMailStatus] = useState<'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled'>('all');
+  const [broadcastMailSubject, setBroadcastMailSubject] = useState('');
+  const [broadcastMailBody, setBroadcastMailBody] = useState('');
 
   // Hard Reset Database modal (Superadmin only)
   const [hardResetOpen, setHardResetOpen] = useState(false);
@@ -534,6 +538,21 @@ export function AdminPage() {
               >
                 <Award className="h-3.5 w-3.5" /> Email E-Certificates
               </button>
+              {currentUser?.role === 'superadmin' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMailAuthAction('broadcast');
+                    setBroadcastMailStatus('all');
+                    setMailAuthPassword('');
+                    setMailAuthError('');
+                    setMailAuthSuccess('');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded border border-sky-500/40 bg-[#101015] px-3 py-2 text-xs font-semibold text-sky-300 hover:border-sky-400 transition-colors"
+                >
+                  <Mail className="h-3.5 w-3.5" /> Broadcast Mail
+                </button>
+              )}
               <button
                 type="button"
                 disabled={isSyncingSheets}
@@ -1755,19 +1774,52 @@ export function AdminPage() {
       </section>
       )}
       {/* Password Confirmation Modal for Bulk Mail */}
-      {mailAuthAction && mainEvent && (
+      {mailAuthAction && mainEvent && (() => {
+        const matchingBroadcastTickets =
+          mailAuthAction === 'broadcast'
+            ? tickets.filter(
+                (t) =>
+                  t.eventId === mainEvent.id &&
+                  (broadcastMailStatus === 'all' || t.status === broadcastMailStatus)
+              )
+            : [];
+        const uniqueBroadcastEmails = new Set<string>();
+        for (const t of matchingBroadcastTickets) {
+          for (const em of [t.userEmail, ...(t.memberEmails || [])]) {
+            const clean = String(em || '').trim().toLowerCase();
+            if (clean) uniqueBroadcastEmails.add(clean);
+          }
+        }
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
               if (!mailAuthPassword || mailSending) return;
+              if (mailAuthAction === 'broadcast') {
+                if (broadcastMailSubject.trim().length < 2) {
+                  setMailAuthError('Enter an email subject (at least 2 characters).');
+                  return;
+                }
+                if (broadcastMailBody.trim().length < 2) {
+                  setMailAuthError('Enter the email message (at least 2 characters).');
+                  return;
+                }
+              }
               setMailSending(true);
               setMailAuthError('');
               setMailAuthSuccess('');
               const res =
                 mailAuthAction === 'passes'
                   ? await sendPassesEmail(mainEvent.id, mailAuthPassword)
-                  : await sendCertificatesEmail(mainEvent.id, mailAuthPassword);
+                  : mailAuthAction === 'certificates'
+                  ? await sendCertificatesEmail(mainEvent.id, mailAuthPassword)
+                  : await sendBroadcastEmail(mainEvent.id, {
+                      password: mailAuthPassword,
+                      statusFilter: broadcastMailStatus,
+                      subject: broadcastMailSubject.trim(),
+                      message: broadcastMailBody.trim(),
+                    });
               setMailSending(false);
               if (res.ok) {
                 setMailAuthSuccess(res.message);
@@ -1776,24 +1828,84 @@ export function AdminPage() {
                 setMailAuthError(res.message);
               }
             }}
-            className="w-full max-w-md rounded-2xl border border-[#2A2229] bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl space-y-4"
+            className="w-full max-w-lg rounded-2xl border border-[#2A2229] bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto"
           >
             <div className="flex items-center gap-2 text-[#E8C4B0]">
               <Lock className="h-4 w-4" />
               <h3 className="font-serif text-xl font-bold">
-                {mailAuthAction === 'passes' ? 'Confirm Bulk 3-Day Pass Emails' : 'Confirm Bulk E-Certificate Emails'}
+                {mailAuthAction === 'passes'
+                  ? 'Confirm Bulk 3-Day Pass Emails'
+                  : mailAuthAction === 'certificates'
+                  ? 'Confirm Bulk E-Certificate Emails'
+                  : 'Broadcast Mail to Participants'}
               </h3>
             </div>
             <p className="text-xs text-[#B89AA2]">
-              Enter the bulk-mail authorization password to dispatch{' '}
               {mailAuthAction === 'passes'
-                ? '3-Day QR Passes to confirmed teams who have not received theirs yet.'
-                : 'E-Certificates to checked-in teams who have not received theirs yet.'}
+                ? 'Enter the bulk-mail authorization password to dispatch 3-Day QR Passes to confirmed teams who have not received theirs yet.'
+                : mailAuthAction === 'certificates'
+                ? 'Enter the bulk-mail authorization password to dispatch E-Certificates to checked-in teams who have not received theirs yet.'
+                : 'Select the team status filter, compose your announcement, and authorize with the bulk-mail password to email all matching team leaders & members.'}
             </p>
+            {mailAuthAction === 'broadcast' && (
+              <div className="space-y-3">
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                    Recipient Team Status
+                  </label>
+                  <select
+                    value={broadcastMailStatus}
+                    onChange={(e) =>
+                      setBroadcastMailStatus(
+                        e.target.value as 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled'
+                      )
+                    }
+                    className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                  >
+                    <option value="all">All</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="pending">Pending</option>
+                    <option value="waitlisted">Waitlisted</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                  <p className="mt-1 font-mono text-[11px] text-sky-300">
+                    Targeting {matchingBroadcastTickets.length} team(s) • {uniqueBroadcastEmails.size} unique participant email(s)
+                  </p>
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                    Email Subject
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={160}
+                    value={broadcastMailSubject}
+                    onChange={(e) => setBroadcastMailSubject(e.target.value)}
+                    placeholder="e.g. INCEPTA Round Clarifications & Guidelines"
+                    className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                    Message
+                  </label>
+                  <textarea
+                    required
+                    rows={6}
+                    maxLength={5000}
+                    value={broadcastMailBody}
+                    onChange={(e) => setBroadcastMailBody(e.target.value)}
+                    placeholder="Write the message to send to all selected participants..."
+                    className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+                  />
+                </div>
+              </div>
+            )}
             <input
               type="password"
               required
-              autoFocus
+              autoFocus={mailAuthAction !== 'broadcast'}
               value={mailAuthPassword}
               onChange={(e) => setMailAuthPassword(e.target.value)}
               placeholder="Enter bulk-mail password"
@@ -1832,7 +1944,8 @@ export function AdminPage() {
             </div>
           </form>
         </div>
-      )}
+        );
+      })()}
       {/* Hard Reset Database Confirmation Modal (Superadmin + Admin Lock Password) */}
       {hardResetOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">

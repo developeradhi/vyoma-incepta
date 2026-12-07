@@ -159,6 +159,15 @@ interface CampusContextValue {
   toggleLeaderboard: (eventId: string) => Promise<void>;
   sendPassesEmail: (eventId: string, password: string) => Promise<{ ok: boolean; message: string }>;
   sendCertificatesEmail: (eventId: string, password: string) => Promise<{ ok: boolean; message: string }>;
+  sendBroadcastEmail: (
+    eventId: string,
+    payload: {
+      password: string;
+      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled';
+      subject: string;
+      message: string;
+    }
+  ) => Promise<{ ok: boolean; message: string }>;
   syncAllToSheets: (eventId: string) => Promise<void>;
 }
 
@@ -1251,6 +1260,39 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const sendBroadcastEmail = async (
+    eventId: string,
+    payload: {
+      password: string;
+      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled';
+      subject: string;
+      message: string;
+    }
+  ) => {
+    try {
+      const res = await api<{
+        ok: boolean;
+        statusFilter: string;
+        teamsCount: number;
+        recipientsCount: number;
+        emailsSent: number;
+      }>(`/api/events/${eventId}/broadcast-mail`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const message =
+        res.recipientsCount === 0
+          ? `No matching participant emails found for status "${res.statusFilter}".`
+          : `Broadcast mail sent: ${res.emailsSent} / ${res.recipientsCount} unique participant emails across ${res.teamsCount} teams (${res.statusFilter}).`;
+      notify(message);
+      return { ok: true, message };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to send broadcast email';
+      notify(message);
+      return { ok: false, message };
+    }
+  };
+
   const syncAllToSheets = async (eventId: string) => {
     try {
       const res = await api<{ ok: boolean; users: number; tickets: number; payments: number }>(
@@ -1322,6 +1364,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         toggleLeaderboard,
         sendPassesEmail,
         sendCertificatesEmail,
+        sendBroadcastEmail,
         syncAllToSheets,
       }}
     >

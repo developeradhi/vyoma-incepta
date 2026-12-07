@@ -822,3 +822,43 @@ export async function sendCertificatesForTicket(ev, ticket) {
   }
   return { sent, total: recipients.length };
 }
+
+export async function sendBroadcastEmail({ recipients, subject, message, eventTitle }) {
+  const list = Array.isArray(recipients) ? recipients : [];
+  const cleanTitle = String(eventTitle || 'INCEPTA').trim();
+  const cleanSubject = String(subject || '').trim();
+  const cleanMessage = String(message || '').trim();
+  const formattedBody = escapeHtml(cleanMessage).replace(/\r?\n/g, '<br />');
+
+  const html = buildBrandedEmailHtml({
+    preheader: cleanSubject,
+    eyebrow: 'OFFICIAL ANNOUNCEMENT • VYOMA & UniCS',
+    title: escapeHtml(cleanSubject),
+    subtitle: `${escapeHtml(cleanTitle)} — BIET Davangere`,
+    bodyHtml: `
+      <div style="font-size:14px;line-height:1.7;color:#1F2937;background-color:#FAF9F6;border:1px solid #E5E0D8;border-radius:10px;padding:20px 22px;">
+        ${formattedBody}
+      </div>
+      <table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:20px auto 0;">
+        <tr>
+          <td class="btn-col" style="background-color:#111827;border-radius:8px;">
+            <a href="${PORTAL_URL}" class="btn-link" style="display:inline-block;padding:11px 20px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">Open INCEPTA Portal &rarr;</a>
+          </td>
+        </tr>
+      </table>
+    `,
+  });
+
+  let sent = 0;
+  for (const email of list) {
+    const res = await sendMail({
+      to: email,
+      subject: cleanSubject,
+      text: `${cleanMessage}\n\n---\n${cleanTitle} • VYOMA & UniCS Forum, BIET Davangere\nPortal: ${PORTAL_URL}\nSupport: incepta@bietdvg.edu`,
+      html,
+      attachments: getLogoAttachments(),
+    });
+    if (res.ok) sent++;
+  }
+  return { sent, total: list.length };
+}
