@@ -15,6 +15,7 @@ import {
   Download,
   Radio,
   Mail,
+  MapPin,
   Award,
   Lock,
   Pencil,
@@ -71,6 +72,7 @@ export function AdminPage() {
     sendPassesEmail,
     sendCertificatesEmail,
     sendBroadcastEmail,
+    bulkAssignPlace,
     syncAllToSheets,
     updateTeamTicket,
     deleteTeamTicket,
@@ -108,7 +110,7 @@ export function AdminPage() {
   const [broadcastSent, setBroadcastSent] = useState(false);
 
   // Password gate modal for bulk email dispatch
-  const [mailAuthAction, setMailAuthAction] = useState<'passes' | 'certificates' | 'broadcast' | null>(null);
+  const [mailAuthAction, setMailAuthAction] = useState<'passes' | 'certificates' | 'broadcast' | 'bulk_place' | null>(null);
   const [mailAuthPassword, setMailAuthPassword] = useState('');
   const [mailAuthError, setMailAuthError] = useState('');
   const [mailAuthSuccess, setMailAuthSuccess] = useState('');
@@ -116,6 +118,9 @@ export function AdminPage() {
   const [broadcastMailStatus, setBroadcastMailStatus] = useState<'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled'>('all');
   const [broadcastMailSubject, setBroadcastMailSubject] = useState('');
   const [broadcastMailBody, setBroadcastMailBody] = useState('');
+  const [broadcastExcludeEmails, setBroadcastExcludeEmails] = useState('');
+  const [bulkPlaceName, setBulkPlaceName] = useState('');
+  const [bulkPlaceOnlyUnassigned, setBulkPlaceOnlyUnassigned] = useState(false);
 
   // Hard Reset Database modal (Superadmin only)
   const [hardResetOpen, setHardResetOpen] = useState(false);
@@ -539,19 +544,36 @@ export function AdminPage() {
                 <Award className="h-3.5 w-3.5" /> Email E-Certificates
               </button>
               {currentUser?.role === 'superadmin' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMailAuthAction('broadcast');
-                    setBroadcastMailStatus('all');
-                    setMailAuthPassword('');
-                    setMailAuthError('');
-                    setMailAuthSuccess('');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded border border-sky-500/40 bg-[#101015] px-3 py-2 text-xs font-semibold text-sky-300 hover:border-sky-400 transition-colors"
-                >
-                  <Mail className="h-3.5 w-3.5" /> Broadcast Mail
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMailAuthAction('broadcast');
+                      setBroadcastMailStatus('all');
+                      setMailAuthPassword('');
+                      setMailAuthError('');
+                      setMailAuthSuccess('');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded border border-sky-500/40 bg-[#101015] px-3 py-2 text-xs font-semibold text-sky-300 hover:border-sky-400 transition-colors"
+                  >
+                    <Mail className="h-3.5 w-3.5" /> Broadcast Mail
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMailAuthAction('bulk_place');
+                      setBroadcastMailStatus('confirmed');
+                      setBulkPlaceName('');
+                      setBulkPlaceOnlyUnassigned(false);
+                      setMailAuthPassword('');
+                      setMailAuthError('');
+                      setMailAuthSuccess('');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-[#101015] px-3 py-2 text-xs font-semibold text-emerald-300 hover:border-emerald-400 transition-colors"
+                  >
+                    <MapPin className="h-3.5 w-3.5" /> Bulk Place
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -1811,6 +1833,12 @@ export function AdminPage() {
                   return;
                 }
               }
+              if (mailAuthAction === 'bulk_place') {
+                if (!bulkPlaceName.trim()) {
+                  setMailAuthError('Please enter a Place / Room name.');
+                  return;
+                }
+              }
               setMailSending(true);
               setMailAuthError('');
               setMailAuthSuccess('');
@@ -1819,11 +1847,19 @@ export function AdminPage() {
                   ? await sendPassesEmail(mainEvent.id, mailAuthPassword)
                   : mailAuthAction === 'certificates'
                   ? await sendCertificatesEmail(mainEvent.id, mailAuthPassword)
+                  : mailAuthAction === 'bulk_place'
+                  ? await bulkAssignPlace(mainEvent.id, {
+                      password: mailAuthPassword,
+                      assignedRoom: bulkPlaceName.trim(),
+                      statusFilter: broadcastMailStatus,
+                      onlyUnassigned: bulkPlaceOnlyUnassigned,
+                    })
                   : await sendBroadcastEmail(mainEvent.id, {
                       password: mailAuthPassword,
                       statusFilter: broadcastMailStatus,
                       subject: broadcastMailSubject.trim(),
                       message: broadcastMailBody.trim(),
+                      excludeEmails: broadcastExcludeEmails.trim() || undefined,
                     });
               setMailSending(false);
               if (res.ok) {
@@ -1842,6 +1878,8 @@ export function AdminPage() {
                   ? 'Confirm Bulk 3-Day Pass Emails'
                   : mailAuthAction === 'certificates'
                   ? 'Confirm Bulk E-Certificate Emails'
+                  : mailAuthAction === 'bulk_place'
+                  ? 'Bulk Assign Place / Room'
                   : 'Broadcast Mail to Participants'}
               </h3>
             </div>
@@ -1850,8 +1888,57 @@ export function AdminPage() {
                 ? 'Enter the bulk-mail authorization password to dispatch 3-Day QR Passes to confirmed teams who have not received theirs yet.'
                 : mailAuthAction === 'certificates'
                 ? 'Enter the bulk-mail authorization password to dispatch E-Certificates to checked-in teams who have not received theirs yet.'
+                : mailAuthAction === 'bulk_place'
+                ? 'Superadmin only: assign a Hall / Place name to all matching teams in one step after entering the bulk authorization password.'
                 : 'Select the team status filter, compose your announcement, and authorize with the bulk-mail password to email all matching team leaders & members.'}
             </p>
+            {mailAuthAction === 'bulk_place' && (
+              <div className="space-y-3">
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                    Place / Hall / Room Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    value={bulkPlaceName}
+                    onChange={(e) => setBulkPlaceName(e.target.value)}
+                    placeholder="e.g. SSM Cultural Hall"
+                    className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                    Target Team Status
+                  </label>
+                  <select
+                    value={broadcastMailStatus}
+                    onChange={(e) =>
+                      setBroadcastMailStatus(
+                        e.target.value as 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled'
+                      )
+                    }
+                    className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                  >
+                    <option value="confirmed">Confirmed</option>
+                    <option value="all">All</option>
+                    <option value="pending">Pending</option>
+                    <option value="waitlisted">Waitlisted</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+                <label className="flex items-center gap-2 text-xs text-[#D0BCC2] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={bulkPlaceOnlyUnassigned}
+                    onChange={(e) => setBulkPlaceOnlyUnassigned(e.target.checked)}
+                    className="h-4 w-4 accent-[#E8C4B0]"
+                  />
+                  Only assign to teams without an existing place
+                </label>
+              </div>
+            )}
             {mailAuthAction === 'broadcast' && (
               <div className="space-y-3">
                 <div>
@@ -1903,6 +1990,18 @@ export function AdminPage() {
                     onChange={(e) => setBroadcastMailBody(e.target.value)}
                     placeholder="Write the message to send to all selected participants..."
                     className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2] mb-1">
+                    Skip Already-Sent Emails (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={broadcastExcludeEmails}
+                    onChange={(e) => setBroadcastExcludeEmails(e.target.value)}
+                    placeholder="Paste already-emailed addresses (comma or newline separated) — already tracked ones are skipped automatically..."
+                    className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2 text-xs text-[#F4E9E4] placeholder:text-[#8A6B73] outline-none focus:border-[#E8C4B0]"
                   />
                 </div>
               </div>

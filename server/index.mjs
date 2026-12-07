@@ -2668,6 +2668,60 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, ticket });
     }
 
+    // BULK PLACE / ROOM ALLOCATION (SUPERADMIN ONLY + BULK PASSWORD)
+    if (req.method === 'POST' && p === '/api/tickets/bulk-place') {
+      if (authUser?.role !== 'superadmin') {
+        return send(res, 403, { error: 'Superadmin access required for bulk place assignment' });
+      }
+      if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many password attempts. Please wait a minute.' });
+      }
+      const body = await readJson(req);
+      const password = String(body?.password || '');
+      if (!password || !verifyPassword(password, BULK_MAIL_PASSWORD_HASH)) {
+        return send(res, 403, { error: 'Invalid bulk password. Bulk place assignment blocked.' });
+      }
+      const assignedRoom = String(body?.assignedRoom || '').trim();
+      if (!assignedRoom || assignedRoom.length > 100) {
+        return send(res, 400, { error: 'Place / Room name is required (max 100 chars).' });
+      }
+      const ALLOWED_STATUSES = new Set(['all', 'confirmed', 'pending', 'waitlisted', 'cancelled']);
+      const statusFilter = String(body?.statusFilter || 'confirmed').trim().toLowerCase();
+      if (!ALLOWED_STATUSES.has(statusFilter)) {
+        return send(res, 400, { error: 'Invalid status filter.' });
+      }
+      const eventId = body?.eventId ? String(body.eventId).trim() : null;
+      const onlyUnassigned = Boolean(body?.onlyUnassigned);
+
+      let updatedCount = 0;
+      const updatedTickets = [];
+      for (const t of db.tickets) {
+        if (eventId && t.eventId !== eventId) continue;
+        if (statusFilter !== 'all' && String(t.status || '').toLowerCase() !== statusFilter) continue;
+        if (onlyUnassigned && String(t.assignedRoom || '').trim() !== '') continue;
+        t.assignedRoom = assignedRoom;
+        updatedCount++;
+        updatedTickets.push(t);
+      }
+
+      if (updatedCount > 0) {
+        saveDb(db);
+        for (const t of updatedTickets) {
+          persistToSupabase('tickets', 'upsert', t);
+          const ev = db.events.find((e) => e.id === t.eventId);
+          if (ev) forwardToGoogleSheets(ev, buildTicketSheetPayload(t, db));
+        }
+      }
+
+      return send(res, 200, {
+        ok: true,
+        updatedCount,
+        assignedRoom,
+        statusFilter,
+        tickets: db.tickets,
+      });
+    }
+
     // TICKET SEAT / ROOM ALLOCATION (SUPERVISOR / ORGANIZER)
     if (req.method === 'PATCH' && p.match(/^\/api\/tickets\/[^/]+\/seat$/)) {
       if (!isStaffPlus) return send(res, 403, { error: 'Staff access required' });
@@ -3698,28 +3752,77 @@ const server = http.createServer(async (req, res) => {
           }
         }
       }
-      const recipients = Array.from(emailSet);
+      const allRecipients = Array.from(emailSet);
+      if (!ev.broadcastHistory || typeof ev.broadcastHistory !== 'object') {
+        ev.broadcastHistory = {};
+      }
+      const subjectKey = subject.toLowerCase();
+      const prevEntry = ev.broadcastHistory[subjectKey];
+      const alreadySentSet = new Set(
+        Array.isArray(prevEntry?.sentEmails)
+          ? prevEntry.sentEmails.map((e) => String(e).trim().toLowerCase())
+          : []
+      );
+      const rawExcludes = Array.isArray(body?.excludeEmails)
+        ? body.excludeEmails
+        : String(body?.excludeEmails || '').split(/[\s,;]+/);
+      for (const ex of rawExcludes) {
+        const cleanEx = String(ex || '').trim().toLowerCase();
+        if (cleanEx && EMAIL_FORMAT_RE.test(cleanEx)) {
+          alreadySentSet.add(cleanEx);
+        }
+      }
+      const skipAlreadySent = body?.onlyUnsent !== false;
+      const recipients = skipAlreadySent
+        ? allRecipients.filter((em) => !alreadySentSet.has(em))
+        : allRecipients;
+
       if (recipients.length === 0) {
         return send(res, 200, {
           ok: true,
           statusFilter,
           teamsCount: matchingTickets.length,
           recipientsCount: 0,
+          alreadySentCount: alreadySentSet.size,
           emailsSent: 0,
         });
       }
-      const resMail = await sendBroadcastEmail({
+
+      void sendBroadcastEmail({
         recipients,
         subject,
         message,
         eventTitle: ev.title,
-      });
-      return send(res, 200, {
+        onBatchSent: async (batchEmails) => {
+          for (const em of batchEmails) {
+            alreadySentSet.add(String(em).trim().toLowerCase());
+          }
+          ev.broadcastHistory[subjectKey] = {
+            subject,
+            sentEmails: Array.from(alreadySentSet),
+            lastSentAt: new Date().toISOString(),
+          };
+          saveDb(db);
+          persistToSupabase('events', 'upsert', ev);
+        },
+      })
+        .then((resMail) => {
+          console.log(
+            `[mailer] Broadcast complete (${statusFilter}): ${resMail?.sent ?? 0}/${recipients.length} sent`
+          );
+        })
+        .catch((err) => {
+          console.error('[mailer] Broadcast background error:', err?.message || err);
+        });
+
+      return send(res, 202, {
         ok: true,
+        queued: true,
         statusFilter,
         teamsCount: matchingTickets.length,
         recipientsCount: recipients.length,
-        emailsSent: resMail.sent || 0,
+        skippedAlreadySent: allRecipients.length - recipients.length,
+        emailsSent: recipients.length,
       });
     }
 

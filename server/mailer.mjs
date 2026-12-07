@@ -823,7 +823,13 @@ export async function sendCertificatesForTicket(ev, ticket) {
   return { sent, total: recipients.length };
 }
 
-export async function sendBroadcastEmail({ recipients, subject, message, eventTitle }) {
+export async function sendBroadcastEmail({
+  recipients,
+  subject,
+  message,
+  eventTitle,
+  onBatchSent,
+}) {
   const list = Array.isArray(recipients) ? recipients : [];
   const cleanTitle = String(eventTitle || 'INCEPTA').trim();
   const cleanSubject = String(subject || '').trim();
@@ -850,15 +856,37 @@ export async function sendBroadcastEmail({ recipients, subject, message, eventTi
   });
 
   let sent = 0;
-  for (const email of list) {
-    const res = await sendMail({
-      to: email,
-      subject: cleanSubject,
-      text: `${cleanMessage}\n\n---\n${cleanTitle} • VYOMA & UniCS Forum, BIET Davangere\nPortal: ${PORTAL_URL}\nSupport: incepta@bietdvg.edu`,
-      html,
-      attachments: getLogoAttachments(),
-    });
-    if (res.ok) sent++;
+  const BATCH_SIZE = 5;
+  const textBody = `${cleanMessage}\n\n---\n${cleanTitle} • VYOMA & UniCS Forum, BIET Davangere\nPortal: ${PORTAL_URL}\nSupport: incepta@bietdvg.edu`;
+  const logoAttachments = getLogoAttachments();
+  for (let i = 0; i < list.length; i += BATCH_SIZE) {
+    const batch = list.slice(i, i + BATCH_SIZE);
+    const results = await Promise.allSettled(
+      batch.map((email) =>
+        sendMail({
+          to: email,
+          subject: cleanSubject,
+          text: textBody,
+          html,
+          attachments: logoAttachments,
+        })
+      )
+    );
+    const batchSent = [];
+    for (let idx = 0; idx < results.length; idx++) {
+      const r = results[idx];
+      if (r.status === 'fulfilled' && r.value?.ok) {
+        sent++;
+        batchSent.push(batch[idx]);
+      }
+    }
+    if (batchSent.length > 0 && typeof onBatchSent === 'function') {
+      try {
+        await onBatchSent(batchSent);
+      } catch (err) {
+        console.warn('[mailer] onBatchSent callback failed:', err?.message || err);
+      }
+    }
   }
   return { sent, total: list.length };
 }

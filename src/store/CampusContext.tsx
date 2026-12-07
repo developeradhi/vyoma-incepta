@@ -166,6 +166,16 @@ interface CampusContextValue {
       statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled';
       subject: string;
       message: string;
+      excludeEmails?: string;
+    }
+  ) => Promise<{ ok: boolean; message: string }>;
+  bulkAssignPlace: (
+    eventId: string,
+    payload: {
+      password: string;
+      assignedRoom: string;
+      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled';
+      onlyUnassigned?: boolean;
     }
   ) => Promise<{ ok: boolean; message: string }>;
   syncAllToSheets: (eventId: string) => Promise<void>;
@@ -1267,27 +1277,72 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled';
       subject: string;
       message: string;
+      excludeEmails?: string;
     }
   ) => {
     try {
       const res = await api<{
         ok: boolean;
+        queued?: boolean;
         statusFilter: string;
         teamsCount: number;
         recipientsCount: number;
+        skippedAlreadySent?: number;
+        alreadySentCount?: number;
         emailsSent: number;
       }>(`/api/events/${eventId}/broadcast-mail`, {
         method: 'POST',
         body: JSON.stringify(payload),
       });
+      const skipped = res.skippedAlreadySent ?? res.alreadySentCount ?? 0;
       const message =
         res.recipientsCount === 0
-          ? `No matching participant emails found for status "${res.statusFilter}".`
-          : `Broadcast mail sent: ${res.emailsSent} / ${res.recipientsCount} unique participant emails across ${res.teamsCount} teams (${res.statusFilter}).`;
+          ? skipped > 0
+            ? `All ${skipped} matching participant(s) already received this broadcast.`
+            : `No matching participant emails found for status "${res.statusFilter}".`
+          : res.queued
+            ? `Queued broadcast mail for ${res.recipientsCount} unsent email(s) across ${res.teamsCount} teams${skipped > 0 ? ` (skipped ${skipped} already sent)` : ''}. You can close this window.`
+            : `Broadcast mail sent: ${res.emailsSent} / ${res.recipientsCount} unique participant emails across ${res.teamsCount} teams (${res.statusFilter}).`;
       notify(message);
       return { ok: true, message };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to send broadcast email';
+      notify(message);
+      return { ok: false, message };
+    }
+  };
+
+  const bulkAssignPlace = async (
+    eventId: string,
+    payload: {
+      password: string;
+      assignedRoom: string;
+      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled';
+      onlyUnassigned?: boolean;
+    }
+  ) => {
+    try {
+      const res = await api<{
+        ok: boolean;
+        updatedCount: number;
+        assignedRoom: string;
+        statusFilter: string;
+        tickets?: Ticket[];
+      }>('/api/tickets/bulk-place', {
+        method: 'POST',
+        body: JSON.stringify({ ...payload, eventId }),
+      });
+      if (Array.isArray(res.tickets)) {
+        setTickets(res.tickets);
+      }
+      const message =
+        res.updatedCount === 0
+          ? `No matching teams updated for status "${res.statusFilter}".`
+          : `Assigned "${res.assignedRoom}" to ${res.updatedCount} team(s) (${res.statusFilter}).`;
+      notify(message);
+      return { ok: true, message };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Bulk place assignment failed';
       notify(message);
       return { ok: false, message };
     }
@@ -1365,6 +1420,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         sendPassesEmail,
         sendCertificatesEmail,
         sendBroadcastEmail,
+        bulkAssignPlace,
         syncAllToSheets,
       }}
     >
