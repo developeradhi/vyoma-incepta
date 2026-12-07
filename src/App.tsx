@@ -26,6 +26,7 @@ const SupervisorPage = lazy(() => import('./pages/SupervisorPage').then((m) => (
 const JudgePage = lazy(() => import('./pages/JudgePage').then((m) => ({ default: m.JudgePage })));
 const QrScannerPage = lazy(() => import('./pages/QrScannerPage').then((m) => ({ default: m.QrScannerPage })));
 const QuizPage = lazy(() => import('./pages/QuizPage').then((m) => ({ default: m.QuizPage })));
+const StaffAppPage = lazy(() => import('./pages/StaffAppPage').then((m) => ({ default: m.StaffAppPage })));
 
 function RouteFallback() {
   return (
@@ -247,6 +248,7 @@ function AppShell({
             <Route path="/supervisor" element={<ConsoleLayout><SupervisorPage /></ConsoleLayout>} />
             <Route path="/admin" element={<ConsoleLayout><AdminPage /></ConsoleLayout>} />
             <Route path="/scanner" element={<ConsoleLayout><QrScannerPage /></ConsoleLayout>} />
+            <Route path="/staff-app" element={<StaffAppPage />} />
             <Route path="*" element={<NotFoundRedirectPage />} />
           </Routes>
         </Suspense>
