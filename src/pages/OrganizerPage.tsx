@@ -175,14 +175,14 @@ export function OrganizerPage() {
   const [title, setTitle] = useState('');
   const [tagline, setTagline] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<EventCategory>('Hackathon');
-  const [date, setDate] = useState('15 Dec, 10:00 AM');
-  const [time, setTime] = useState('10:00 AM');
-  const [deadline, setDeadline] = useState('14-12-2026, 06:00 PM');
-  const [createDeadlineDate, setCreateDeadlineDate] = useState('2026-12-14');
-  const [createDeadlineTime, setCreateDeadlineTime] = useState('18:00');
-  const [startIso, setStartIso] = useState('2026-12-15T10:00:00+05:30');
-  const [venueName, setVenueName] = useState('SSM Culture Hall, BIET Davangere');
+  const [category, setCategory] = useState<EventCategory>('Workshop');
+  const [date, setDate] = useState('08, 09, 10 Dec 2026');
+  const [time, setTime] = useState('2:00 PM – 4:00 PM');
+  const [deadline, setDeadline] = useState('07-12-2026, 11:59 PM');
+  const [createDeadlineDate, setCreateDeadlineDate] = useState('2026-12-07');
+  const [createDeadlineTime, setCreateDeadlineTime] = useState('23:59');
+  const [startIso, setStartIso] = useState('2026-12-08T14:00:00+05:30');
+  const [venueName, setVenueName] = useState('SSM Cultural Hall, BIET Davangere');
   const [teamMin, setTeamMin] = useState('1');
   const [teamMax, setTeamMax] = useState('4');
   const [studentFee, setStudentFee] = useState('0');
@@ -198,7 +198,7 @@ export function OrganizerPage() {
     title: '',
     tagline: '',
     description: '',
-    category: 'Hackathon' as EventCategory,
+    category: 'Workshop' as EventCategory,
     date: '',
     time: '',
     deadline: '',

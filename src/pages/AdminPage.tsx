@@ -1738,7 +1738,7 @@ export function AdminPage() {
                 type="text"
                 value={broadcastTitle}
                 onChange={(e) => setBroadcastTitle(e.target.value)}
-                placeholder="e.g. URGENT: Hackathon Round 2 Deadline Extended to 3:30 PM"
+                placeholder="e.g. URGENT: Round 2 Reporting Time Updated to 2:00 PM"
                 className="mt-1.5 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3.5 py-2 text-xs font-medium text-[#F4E9E4] placeholder:text-[#D0BCC2] focus:border-[#E8C4B0] outline-none"
               />
             </div>

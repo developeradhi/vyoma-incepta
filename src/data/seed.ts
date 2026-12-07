@@ -20,7 +20,7 @@ export const CAMPUS_VENUES: Venue[] = [
     building: 'BIET Administrative Block',
     floor: 'Ground Floor',
     capacity: 600,
-    description: 'Main Auditorium, keynotes, and hackathon opening ceremony.',
+    description: 'Main Auditorium, keynotes, and workshop opening ceremony.',
   },
   {
     id: 'v-ilab',
@@ -28,7 +28,7 @@ export const CAMPUS_VENUES: Venue[] = [
     building: 'BIET Workshop',
     floor: 'Ground & 1st Floor',
     capacity: 150,
-    description: '24-hour hackathon workspace, hardware bay, and maker terminals.',
+    description: 'Technical workshop workspace, hardware bay, and maker terminals.',
   },
   {
     id: 'v-oat',
