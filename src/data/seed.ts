@@ -87,7 +87,7 @@ export const SEED_EVENTS: EventItem[] = [
     tagline: 'The Beginning of the Brilliance',
     description:
       'Three-round technical competition featuring Creative Design Challenge (Canva), C Programming Quiz (HackerRank), LinkedIn & Photo Session, and Frontend Website Building Challenge (Google AI Studio) — organized by VYOMA & UniCS Forum at BIET Davangere.',
-    category: 'Hackathon',
+    category: 'Workshop',
     date: '08, 09, 10 Dec 2026',
     time: '2:00 PM – 4:00 PM',
     deadline: '07 Dec, 11:59 PM',
@@ -101,27 +101,27 @@ export const SEED_EVENTS: EventItem[] = [
     studentFee: 111,
     outsiderFee: 111,
     status: 'live',
-    accentColor: CATEGORY_THEME.Hackathon.color,
+    accentColor: CATEGORY_THEME.Workshop.color,
     leaderboardPublished: true,
     rounds: [
       {
         id: 'r-incepta-1',
-        title: 'Round 1: Creative Design Challenge',
+        title: 'Round 1: CANVEXA — Creative Design Challenge',
         type: 'Canva',
         durationMinutes: 40,
         status: 'upcoming',
         description:
-          'Hosted on Canva (only permitted tool; no external design or image-gen tools). Choose 1 of 5 problem statements (Future Campus, Smart City, Eco-Friendly World, Future of Technology, Digital India) and submit your digital poster/concept in image or PDF format. Judging (100 pts): Creativity & Originality 30, Visual Design & Layout 25, Relevance 25, Clarity of Message 20.',
+          'We will provide 5–6 problem statements on-day (no advance PPT, architecture, or prototype needed). Choose one and develop a poster/image or prototype on Canva to present your solution. Non-elimination round.',
         maxScore: 100,
       },
       {
         id: 'r-incepta-2',
-        title: 'Round 2: C Programming Quiz',
+        title: 'Round 2: QUIZORA — C Programming & Coding Quiz',
         type: 'HackerRank',
         durationMinutes: 30,
         status: 'upcoming',
         description:
-          'Hosted on HackerRank (create/log in to HackerRank beforehand). Timed quiz mixing Beginner (variables, data types, operators, I/O, conditions, simple loops), Intermediate (for/while/nested loops, arrays, functions, pattern logic), and Advanced (output prediction, debugging, challenging loop & array logic) MCQs and code-tracing.',
+          'Hosted on HackerRank. Coding-related MCQs and coding-based questions covering fundamentals, loops, arrays, functions, output prediction, and debugging. No elimination — every team participates in all three rounds.',
         maxScore: 100,
       },
       {
@@ -136,12 +136,12 @@ export const SEED_EVENTS: EventItem[] = [
       },
       {
         id: 'r-incepta-3',
-        title: 'Round 3: Frontend Website Building Challenge',
+        title: 'Round 3: VIBENEXIS — Frontend Website Building',
         type: 'Google AI Studio',
         durationMinutes: 60,
         status: 'upcoming',
         description:
-          'Hosted on Google AI Studio (Google account required beforehand). Build a functional, responsive frontend website for an on-day problem statement (e.g. College Event, Personal Portfolio, Local Business, Travel, or Learning Platform) and be ready to explain your design & code. Judging (100 pts): Functionality & Implementation 30, Design & Visual Appeal 25, Relevance 20, Creativity & Originality 15, Responsive Design & Usability 10.',
+          'We will provide 4–5 problem statements on-day. Each team chooses one and builds a frontend website assisted by Google AI Studio. Combined scores across CANVEXA, QUIZORA, and VIBENEXIS decide the 1st, 2nd, and 3rd prize winners.',
         maxScore: 100,
       },
     ],

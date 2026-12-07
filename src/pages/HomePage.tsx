@@ -368,14 +368,14 @@ export function HomePage() {
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
-                tag: 'Round 1 • Canva',
-                title: 'Creative Design Rules',
-                detail: 'Canva only (no external design or AI image tools). Pick 1 of 5 themes; submit image or PDF.',
+                tag: 'Round 1 • CANVEXA',
+                title: 'Creative Design Challenge',
+                detail: '5–6 problem statements provided on-day. Choose one and build a poster/image or prototype on Canva. No advance PPT or prototype required.',
               },
               {
-                tag: 'Round 2 • HackerRank',
-                title: 'C Programming Prep',
-                detail: 'Create/log in to HackerRank beforehand. Covers variables, loops, arrays, functions, output & debugging.',
+                tag: 'Round 2 • QUIZORA',
+                title: 'Coding & C Programming Quiz',
+                detail: 'Coding MCQs & coding-based questions on HackerRank. No elimination between rounds — every team participates in all three rounds.',
               },
               {
                 tag: 'Between R2 & R3 • On-Site',
@@ -383,9 +383,9 @@ export function HomePage() {
                 detail: 'Profile setup, networking, team photo session, and LinkedIn post mentioning INCEPTA.',
               },
               {
-                tag: 'Round 3 • Google AI Studio',
-                title: 'Frontend Build Challenge',
-                detail: 'Google account required. Build a responsive frontend site for an on-day problem statement & explain your code.',
+                tag: 'Round 3 • VIBENEXIS',
+                title: 'Frontend Website Building',
+                detail: '4–5 problem statements provided on-day. Choose one and build a frontend site with Google AI Studio. Combined 3-round scores decide 1st, 2nd & 3rd winners.',
               },
             ].map((card) => (
               <div
