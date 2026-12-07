@@ -830,7 +830,7 @@ export async function sendBroadcastEmail({ recipients, subject, message, eventTi
   const cleanMessage = String(message || '').trim();
   const formattedBody = escapeHtml(cleanMessage).replace(/\r?\n/g, '<br />');
 
-  const html = buildBrandedEmailHtml({
+  const html = wrapOfficialLayout({
     preheader: cleanSubject,
     eyebrow: 'OFFICIAL ANNOUNCEMENT • VYOMA & UniCS',
     title: escapeHtml(cleanSubject),
