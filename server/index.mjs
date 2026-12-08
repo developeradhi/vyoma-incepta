@@ -872,7 +872,7 @@ function readJson(req) {
     let bytes = 0;
     req.on('data', (chunk) => {
       bytes += chunk.length;
-      if (bytes > 1024 * 1024) {
+      if (bytes > 10 * 1024 * 1024) {
         reject(new Error('Payload too large'));
         req.destroy();
         return;

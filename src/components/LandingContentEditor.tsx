@@ -68,6 +68,7 @@ export function LandingContentEditor({
 
   const [tab, setTab] = useState<'hero' | 'rounds' | 'prizes' | 'faqs'>(initialTab);
   const [busy, setBusy] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
 
   const [title, setTitle] = useState(
     merged.title && !/hack\s*biet/i.test(merged.title) ? merged.title : 'INCEPTA'
@@ -159,6 +160,8 @@ export function LandingContentEditor({
     });
     await onSave(event.id, patch);
     setBusy(false);
+    setSavedFlash(true);
+    setTimeout(() => setSavedFlash(false), 3000);
     notify('Landing content updated!');
     onClose?.();
   };
@@ -706,9 +709,13 @@ export function LandingContentEditor({
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#E8C4B0] px-6 py-2 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6] disabled:opacity-60"
+          className={`inline-flex items-center gap-1.5 rounded-full px-6 py-2 text-xs font-bold transition-all disabled:opacity-60 ${
+            savedFlash
+              ? 'bg-emerald-600 text-white scale-[1.02]'
+              : 'bg-[#E8C4B0] text-[#07070A] hover:bg-[#F2D9A6]'
+          }`}
         >
-          <Save className="h-3.5 w-3.5" /> {busy ? 'Saving...' : 'Save All Changes'}
+          <Save className="h-3.5 w-3.5" /> {busy ? 'Saving...' : savedFlash ? '✓ Saved!' : 'Save All Changes'}
         </button>
       </div>
     </form>
