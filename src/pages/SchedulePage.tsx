@@ -31,6 +31,7 @@ function formatTimeIst(d: Date): string {
 
 export function SchedulePage() {
   const { events } = useCampus();
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [filterCat, setFilterCat] = useState<string>('All');
 
   const scheduleEntries = useMemo<LiveScheduleEntry[]>(() => {
@@ -72,6 +73,10 @@ export function SchedulePage() {
           venue: ev.venueName || 'BIET Campus',
           description: r.description || `${r.type} • ${mins} minutes`,
           roundStatus: r.status,
+          requiredPlatform: r.requiredPlatform,
+          instructions: r.instructions,
+          judgingCriteria: r.judgingCriteria,
+          rules: r.rules,
         });
       }
     }
@@ -153,7 +158,18 @@ export function SchedulePage() {
               />
 
               {/* Card */}
-              <div className="bg-[#101015] border border-[#2A2229] p-5 rounded-2xl hover:border-[#E8C4B0]/40 transition-colors">
+              <div
+                onClick={() => {
+                  if (item.requiredPlatform || item.instructions || item.judgingCriteria || item.rules) {
+                    setExpandedId((prev) => (prev === item.id ? null : item.id));
+                  }
+                }}
+                className={`bg-[#101015] border border-[#2A2229] p-5 rounded-2xl hover:border-[#E8C4B0]/40 transition-colors ${
+                  item.requiredPlatform || item.instructions || item.judgingCriteria || item.rules
+                    ? 'cursor-pointer'
+                    : ''
+                }`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#2A2229]/80">
                   <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#E8C4B0]">
                     <Clock className="w-3.5 h-3.5" />
@@ -201,11 +217,41 @@ export function SchedulePage() {
 
                   <Link
                     to={getEventPath(item.eventId)}
+                    onClick={(e) => e.stopPropagation()}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#E8C4B0] hover:text-[#F2D9A6] hover:underline"
                   >
                     Event Details <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
+
+                {expandedId === item.id && (
+                  <div className="mt-4 space-y-3 border-t border-[#2A2229]/80 pt-4 text-xs text-[#B89AA2]">
+                    {item.requiredPlatform && (
+                      <div>
+                        <div className="font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">Required Platform &amp; Formats</div>
+                        <p className="mt-1 whitespace-pre-line">{item.requiredPlatform}</p>
+                      </div>
+                    )}
+                    {item.instructions && (
+                      <div>
+                        <div className="font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">Step-by-Step Instructions</div>
+                        <p className="mt-1 whitespace-pre-line">{item.instructions}</p>
+                      </div>
+                    )}
+                    {item.judgingCriteria && (
+                      <div>
+                        <div className="font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">Judging Criteria</div>
+                        <p className="mt-1 whitespace-pre-line">{item.judgingCriteria}</p>
+                      </div>
+                    )}
+                    {item.rules && (
+                      <div>
+                        <div className="font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">Rules &amp; Regulations</div>
+                        <p className="mt-1 whitespace-pre-line">{item.rules}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           ))
