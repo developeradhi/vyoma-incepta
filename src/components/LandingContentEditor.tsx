@@ -443,17 +443,78 @@ export function LandingContentEditor({
                 </div>
                 </div>
               </div>
-              <textarea
-                rows={2}
-                value={r.description}
-                onChange={(e) =>
-                  setRoundsList((prev) =>
-                    prev.map((row, i) => (i === idx ? { ...row, description: e.target.value } : row))
-                  )
-                }
-                placeholder="Round rules, problem statements, and judging criteria..."
-                className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#B89AA2]"
-              />
+              <div>
+                <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Description</label>
+                <textarea
+                  rows={2}
+                  value={r.description}
+                  onChange={(e) =>
+                    setRoundsList((prev) =>
+                      prev.map((row, i) => (i === idx ? { ...row, description: e.target.value } : row))
+                    )
+                  }
+                  placeholder="About the round..."
+                  className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#B89AA2]"
+                />
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Required Platform &amp; Formats</label>
+                  <textarea
+                    rows={2}
+                    value={r.requiredPlatform || ''}
+                    onChange={(e) =>
+                      setRoundsList((prev) =>
+                        prev.map((row, i) => (i === idx ? { ...row, requiredPlatform: e.target.value } : row))
+                      )
+                    }
+                    placeholder="e.g. Canva (Free Version Only), Digital Poster..."
+                    className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#B89AA2]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Step-by-Step Instructions</label>
+                  <textarea
+                    rows={2}
+                    value={r.instructions || ''}
+                    onChange={(e) =>
+                      setRoundsList((prev) =>
+                        prev.map((row, i) => (i === idx ? { ...row, instructions: e.target.value } : row))
+                      )
+                    }
+                    placeholder="1. Read themes... 2. Choose one..."
+                    className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#B89AA2]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Judging Criteria</label>
+                  <textarea
+                    rows={2}
+                    value={r.judgingCriteria || ''}
+                    onChange={(e) =>
+                      setRoundsList((prev) =>
+                        prev.map((row, i) => (i === idx ? { ...row, judgingCriteria: e.target.value } : row))
+                      )
+                    }
+                    placeholder="e.g. Creativity: 30, Layout: 25..."
+                    className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#B89AA2]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Rules &amp; Regulations</label>
+                  <textarea
+                    rows={2}
+                    value={r.rules || ''}
+                    onChange={(e) =>
+                      setRoundsList((prev) =>
+                        prev.map((row, i) => (i === idx ? { ...row, rules: e.target.value } : row))
+                      )
+                    }
+                    placeholder="Original work only, no negative marking..."
+                    className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#B89AA2]"
+                  />
+                </div>
+              </div>
             </div>
           ))}
           <button

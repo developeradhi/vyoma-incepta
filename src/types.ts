@@ -43,6 +43,10 @@ export interface Round {
   maxScore: number;
   startedAt?: string | null;
   remainingSeconds?: number | null;
+  requiredPlatform?: string;
+  instructions?: string;
+  judgingCriteria?: string;
+  rules?: string;
 }
 
 export interface QuizQuestion {
