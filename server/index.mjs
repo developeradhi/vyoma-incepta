@@ -2087,10 +2087,37 @@ const server = http.createServer(async (req, res) => {
     }
 
     // TICKETS
+function isRegistrationClosedByDeadline(ev) {
+  if (!ev) return true;
+  if (ev.registrationsClosed) return true;
+  const raw = String(ev.deadline || '').trim();
+  if (!raw) return false;
+  // Support DD-MM-YYYY, h:mm AM/PM (e.g. "07-12-2026, 6:00 PM") in IST (+05:30)
+  const dmy = raw.match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:,\s*(\d{1,2}):(\d{2})\s*(AM|PM))?$/i);
+  if (dmy) {
+    const [, dd, mm, yyyy, hhRaw, minRaw, ampm] = dmy;
+    let hh = hhRaw ? Number(hhRaw) : 23;
+    const min = minRaw ? Number(minRaw) : 59;
+    if (ampm) {
+      const up = ampm.toUpperCase();
+      if (up === 'PM' && hh < 12) hh += 12;
+      if (up === 'AM' && hh === 12) hh = 0;
+    }
+    const iso = `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}T${String(hh).padStart(2, '0')}:${String(min).padStart(2, '0')}:00+05:30`;
+    const ms = Date.parse(iso);
+    if (Number.isFinite(ms)) return Date.now() > ms;
+  }
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? Date.now() > parsed : false;
+}
+
     if (req.method === 'POST' && p === '/api/tickets') {
       const { eventId, teamName, members, visitorType, guestName, guestEmail, leaderPhone, memberEmails, code: requestedCode } = await readJson(req);
       const ev = db.events.find((e) => e.id === eventId);
       if (!ev) return send(res, 404, { error: 'Event not found' });
+      if (isRegistrationClosedByDeadline(ev)) {
+        return send(res, 403, { error: 'Registrations are closed for this event.' });
+      }
       if (!authUser) {
         return send(res, 401, {
           error: 'Please sign in to book a pass.',
