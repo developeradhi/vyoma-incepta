@@ -13,6 +13,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
+import { InceptaGuidelines } from '../components/InceptaGuidelines';
 import { ConfettiBurst } from '../components/ConfettiBurst';
 import { ShareMenu } from '../components/ShareMenu';
 import { TeamQrTicket } from '../components/TeamQrTicket';
@@ -327,12 +328,25 @@ export function EventDetailPage() {
                     </div>
                     <h3 className="mt-1 font-semibold text-[#141413]">{r.title}</h3>
                     <p className="mt-0.5 text-xs text-[#4A4843]">{r.description}</p>
+                    {(r.id === 'r-incepta-2' || r.id === 'r-incepta-demo' || /quiz/i.test(r.title || '')) && (
+                      <div className="mt-3">
+                        <Link
+                          to={r.id === 'r-incepta-demo' ? '/quiz?roundId=r-incepta-demo' : '/quiz'}
+                          className="inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 font-mono text-xs font-bold text-white transition hover:opacity-90"
+                          style={{ backgroundColor: accent }}
+                        >
+                          Take Quiz &rarr;
+                        </Link>
+                      </div>
+                    )}
                   </div>
                 </div>
                 ))
               )}
             </div>
           </section>
+
+          <InceptaGuidelines />
 
           {event.leaderboardPublished && leaderboard.length > 0 && (
             <section>
