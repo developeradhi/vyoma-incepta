@@ -807,18 +807,8 @@ export function OrganizerPage() {
                   <textarea
                     rows={3}
                     placeholder="Full event overview, objectives, and round summary..."
-                    value={(editForm as Record<string, string>).description ?? active?.description ?? ''}
-                    onChange={(e) => setEditForm({ ...editForm, description: e.target.value } as typeof editForm)}
-                    className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <label className="text-[11px] font-semibold text-[#B89AA2]">Rules &amp; Guidelines (one per line)</label>
-                  <textarea
-                    rows={4}
-                    placeholder="Enter each rule or guideline on a new line..."
-                    value={(editForm as Record<string, string>).rulesText ?? (active?.rules || []).join('\n')}
-                    onChange={(e) => setEditForm({ ...editForm, rulesText: e.target.value } as typeof editForm)}
+                    value={editForm.description}
+                    onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
                     className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
                   />
                 </div>
