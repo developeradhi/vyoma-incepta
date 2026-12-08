@@ -444,17 +444,41 @@ export function LandingContentEditor({
                 </div>
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Round Banner Image URL</label>
-                <input
-                  value={r.bannerUrl || ''}
-                  onChange={(e) =>
-                    setRoundsList((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, bannerUrl: e.target.value } : row))
-                    )
-                  }
-                  placeholder="https://... or /brand/round1-banner.jpg"
-                  className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
-                />
+                <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Round Banner Image</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={r.bannerUrl || ''}
+                    onChange={(e) =>
+                      setRoundsList((prev) =>
+                        prev.map((row, i) => (i === idx ? { ...row, bannerUrl: e.target.value } : row))
+                      )
+                    }
+                    placeholder="https://... or choose an image file"
+                    className="flex-1 min-w-[180px] rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
+                  />
+                  <label className="cursor-pointer rounded-lg border border-[#E8C4B0]/50 bg-[#101015] px-3 py-1.5 font-mono text-[11px] font-semibold text-[#E8C4B0] hover:bg-[#1A161C]">
+                    Choose Image
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          const result = typeof reader.result === 'string' ? reader.result : '';
+                          if (result) {
+                            setRoundsList((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, bannerUrl: result } : row))
+                            );
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
               <div>
                 <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Description</label>
