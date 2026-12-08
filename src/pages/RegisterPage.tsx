@@ -410,7 +410,29 @@ export function RegisterPage() {
   };
 
   if (createdTicket) {
+    if (currentUser?.role !== 'superadmin') {
     return (
+      <div className="mx-auto max-w-lg px-4 py-16 text-center">
+        <div className="rounded-3xl border border-[#2A2229] bg-[#101015]/95 p-8 shadow-2xl space-y-4">
+          <Lock className="mx-auto h-9 w-9 text-[#E8C4B0]" />
+          <h1 className="font-serif text-3xl font-bold text-[#F4E9E4]">
+            Registrations Are Closed
+          </h1>
+          <p className="text-xs leading-relaxed text-[#B89AA2]">
+            Public registration for INCEPTA is now closed. Please contact the organizing team / Superadmin for any on-spot or manual team additions.
+          </p>
+          <Link
+            to="/"
+            className="inline-block rounded-full bg-[#E8C4B0] px-6 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
+          >
+            &larr; Back to Main Webpage
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
       <div className="relative z-10 mx-auto max-w-2xl px-4 py-12 sm:px-6">
         <div className="rounded-3xl border border-[#E8C4B0]/40 bg-[#101015] p-6 sm:p-8">
           <div className="flex items-center gap-3 text-[#F2D9A6]">
@@ -448,6 +470,28 @@ export function RegisterPage() {
               Back to Home
             </Link>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (currentUser?.role !== 'superadmin') {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16 text-center">
+        <div className="rounded-3xl border border-[#2A2229] bg-[#101015]/95 p-8 shadow-2xl space-y-4">
+          <Lock className="mx-auto h-9 w-9 text-[#E8C4B0]" />
+          <h1 className="font-serif text-3xl font-bold text-[#F4E9E4]">
+            Registrations Are Closed
+          </h1>
+          <p className="text-xs leading-relaxed text-[#B89AA2]">
+            Public registration for INCEPTA is now closed. Please contact the organizing team / Superadmin for any on-spot or manual team additions.
+          </p>
+          <Link
+            to="/"
+            className="inline-block rounded-full bg-[#E8C4B0] px-6 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
+          >
+            &larr; Back to Main Webpage
+          </Link>
         </div>
       </div>
     );

@@ -1305,6 +1305,14 @@ export function AdminPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {currentUser?.role === 'superadmin' && (
+              <Link
+                to="/register"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8C4B0] px-3 py-1.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add New Team
+              </Link>
+            )}
             <input
               type="search"
               value={teamSearch}

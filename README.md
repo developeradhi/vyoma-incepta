@@ -38,4 +38,50 @@ This repository powers the end-to-end event lifecycle for **500+ concurrent part
 
 ---
 
+## Workflow & Task Architecture
+
+```mermaid
+flowchart TD
+    U["Participants & Staff"] --> Web["Web Portal (incepta.vyoma.cc.cd)"]
+    U --> iOS["iPhone Staff PWA (/staff-app)"]
+    U --> APK["Android App (Incepta-app.apk)"]
+
+    Web --> Auth["Auth & RBAC (/api/auth/*)"]
+    iOS --> Auth
+    APK --> Auth
+
+    Auth --> Vol["Volunteer / Supervisor (/scanner, /supervisor)"]
+    Auth --> Tre["Treasurer (/payments)"]
+    Auth --> Jud["Judge (/judge)"]
+    Auth --> Cert["Certificate Issuer (/certificates)"]
+    Auth --> Org["Organizer (/organizer)"]
+    Auth --> SA["Superadmin (/admin)"]
+
+    Vol -->|"Sub-2ms O(1) QR + Day 1-3 Check-In"| API["Node.js API (server/index.mjs)"]
+    Tre -->|"Approve / Reject UPI"| API
+    Jud -->|"4x25 Rubric Grading"| API
+    Cert -->|"Upload Templates + Propose Name/Email Edits"| API
+    Org -->|"Edit Event (No Deadline), Rounds, Quiz Pause/Resume"| API
+
+    SA -->|"Mandatory Bulk Password"| Gate{"Bulk / Admin Lock Gate"}
+    Gate -->|"Approve/Reject Certificates + Name/Email Fixes"| API
+    Gate -->|"Alter / Reverse Attendance"| API
+    Gate -->|"Bulk Place Assignment"| API
+    Gate -->|"Async Broadcast Mail (Unsent-Only)"| Mailer["Mailer Queue (Batches of 5)"]
+    Gate -->|"Add Teams (/register), Full Quiz Control, Delete"| API
+
+    API -->|"5s Debounced + Immediate Flush"| DB["Local JSON + Supabase"]
+    API -->|"Parallel Webhooks"| Sheets["Dual Google Sheets (Primary + Secondary)"]
+    Mailer -->|"Gmail SMTP"| Inbox["Participant Inboxes"]
+```
+
+## Working Efficiency
+
+- **Sub-2ms Check-In & Zero Stale State**: The Android app pre-indexes all tickets in an O(1) `HashMap` (including `-P1`..`-P4` personal pass suffixes), scans `480×360` CameraX frames, and auto-refreshes every 10s, on tab switch, on app resume, and after every mutation.
+- **Non-Blocking Async Broadcasts**: `POST /api/events/:id/broadcast-mail` returns `202` in **< 1 second**, sends in concurrent batches of `5` in the background, and persists `ev.broadcastHistory` after each batch so repeat runs automatically skip already-emailed participants.
+- **Strict Role & Bulk-Password Isolation**: Public `/register` is closed (`403` for non-superadmin), Organizers cannot touch deadlines/questions/deletions, Certificate Issuers can only submit templates & name/email edit requests as `pending_approval`, and every Superadmin bulk/destructive action (certificates, attendance reversal, bulk place, broadcast mail, deletes) is rate-limited and gated by `BULK_MAIL_PASSWORD_HASH`.
+- **Single-Schema Persistence & Dual-Sheet Sync**: All event/round/quiz/certificate data lives cleanly inside existing Supabase tables without schema changes, while every operational change syncs in parallel to both Primary and Secondary Google Sheets.
+
+---
+
 **Organized by VYOMA & UniCS Forum** • Bapuji Institute of Engineering & Technology, Davangere

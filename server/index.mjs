@@ -2117,12 +2117,14 @@ function isRegistrationClosedByDeadline(ev) {
       const { eventId, teamName, members, visitorType, guestName, guestEmail, leaderPhone, memberEmails, code: requestedCode } = await readJson(req);
       const ev = db.events.find((e) => e.id === eventId);
       if (!ev) return send(res, 404, { error: 'Event not found' });
-      if (isRegistrationClosedByDeadline(ev)) {
-        return send(res, 403, { error: 'Registrations are closed for this event.' });
-      }
       if (!authUser) {
         return send(res, 401, {
           error: 'Please sign in to book a pass.',
+        });
+      }
+      if (!isSuperAdmin) {
+        return send(res, 403, {
+          error: 'Public registrations are closed. Only Superadmin can add new teams.',
         });
       }
       if (isRateLimited(`tickets:${authUser.id}`, 10, 60_000)) {
