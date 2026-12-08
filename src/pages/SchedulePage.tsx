@@ -156,10 +156,12 @@ export function SchedulePage() {
             <div key={item.id} className={`relative group ${item.isMainEvent ? '' : 'ml-5 sm:ml-9 pl-4 sm:pl-6 border-l-2 border-[#2A2229]'}`}>
               {/* Dot */}
               <div
-                className={`absolute top-1.5 rounded-full border-2 transition-colors ${
-                  item.isMainEvent
-                    ? '-left-[31px] md:-left-[39px] w-4 h-4 border-[#E8C4B0] bg-[#E8C4B0]'
-                    : '-left-[7px] w-3 h-3 border-[#E8C4B0]/60 bg-[#07070A] group-hover:bg-[#E8C4B0] group-hover:border-[#E8C4B0]'
+                className={`absolute top-2 rounded-full border-2 transition-colors ${
+                  item.roundStatus === 'live'
+                    ? '-left-[33px] md:-left-[41px] w-4 h-4 border-emerald-400 bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]'
+                    : item.isMainEvent
+                      ? '-left-[33px] md:-left-[41px] w-4 h-4 border-[#E8C4B0] bg-[#E8C4B0]'
+                      : '-left-[7px] w-3 h-3 border-[#E8C4B0]/60 bg-[#07070A] group-hover:bg-[#E8C4B0] group-hover:border-[#E8C4B0]'
                 }`}
               />
 
@@ -170,7 +172,11 @@ export function SchedulePage() {
                     setExpandedId((prev) => (prev === item.id ? null : item.id));
                   }
                 }}
-                className={`bg-[#101015] border border-[#2A2229] p-5 rounded-2xl hover:border-[#E8C4B0]/40 transition-colors ${
+                className={`p-5 rounded-2xl border transition-colors ${
+                  item.roundStatus === 'live'
+                    ? 'border-emerald-500/60 bg-emerald-950/15 shadow-lg shadow-emerald-500/10'
+                    : 'border-[#2A2229] bg-[#101015] hover:border-[#E8C4B0]/40'
+                } ${
                   item.requiredPlatform || item.instructions || item.judgingCriteria || item.rules
                     ? 'cursor-pointer'
                     : ''
@@ -221,13 +227,19 @@ export function SchedulePage() {
                     </span>
                   </div>
 
-                  <Link
-                    to={getEventPath(item.eventId)}
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#E8C4B0] hover:text-[#F2D9A6] hover:underline"
-                  >
-                    Event Details <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
+                  {item.isMainEvent ? (
+                    <Link
+                      to={getEventPath(item.eventId)}
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#E8C4B0] hover:text-[#F2D9A6] hover:underline"
+                    >
+                      Event Details <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#E8C4B0]">
+                      {expandedId === item.id ? 'Hide Details' : 'Round Details'} <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  )}
                 </div>
 
                 {expandedId === item.id && (
