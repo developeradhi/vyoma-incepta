@@ -128,6 +128,13 @@ export function LandingContentEditor({
         status: r.status || 'upcoming',
         description: r.description.trim(),
         maxScore: Number(r.maxScore) || 0,
+        ...(r.startedAt !== undefined ? { startedAt: r.startedAt } : {}),
+        ...(r.remainingSeconds !== undefined ? { remainingSeconds: r.remainingSeconds } : {}),
+        ...(r.requiredPlatform?.trim() ? { requiredPlatform: r.requiredPlatform.trim() } : {}),
+        ...(r.instructions?.trim() ? { instructions: r.instructions.trim() } : {}),
+        ...(r.judgingCriteria?.trim() ? { judgingCriteria: r.judgingCriteria.trim() } : {}),
+        ...(r.rules?.trim() ? { rules: r.rules.trim() } : {}),
+        ...(r.bannerUrl?.trim() ? { bannerUrl: r.bannerUrl.trim() } : {}),
       }))
       .filter((r) => r.title);
 
