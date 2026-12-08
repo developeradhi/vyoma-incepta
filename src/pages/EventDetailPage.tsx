@@ -13,7 +13,6 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
-import { InceptaGuidelines } from '../components/InceptaGuidelines';
 import { ConfettiBurst } from '../components/ConfettiBurst';
 import { ShareMenu } from '../components/ShareMenu';
 import { TeamQrTicket } from '../components/TeamQrTicket';
@@ -345,8 +344,6 @@ export function EventDetailPage() {
               )}
             </div>
           </section>
-
-          <InceptaGuidelines />
 
           {event.leaderboardPublished && leaderboard.length > 0 && (
             <section>

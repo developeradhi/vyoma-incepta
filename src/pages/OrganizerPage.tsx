@@ -791,16 +791,36 @@ export function OrganizerPage() {
                 <div>
                   <label className="text-[11px] font-semibold text-[#B89AA2]">Team Min / Max</label>
                   <div className="mt-1 flex gap-2">
-                    <input type="text" inputMode="numeric" autoComplete="off" value={editForm.teamMin} onChange={(e) => setEditForm({ ...editForm, teamMin: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
-                    <input type="text" inputMode="numeric" autoComplete="off" value={editForm.teamMax} onChange={(e) => setEditForm({ ...editForm, teamMax: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                    <input type="text" placeholder="Min" inputMode="numeric" autoComplete="off" value={editForm.teamMin} onChange={(e) => setEditForm({ ...editForm, teamMin: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                    <input type="text" placeholder="Max" inputMode="numeric" autoComplete="off" value={editForm.teamMax} onChange={(e) => setEditForm({ ...editForm, teamMax: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
                   </div>
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-[#B89AA2]">Student Fee / Outsider Fee (₹)</label>
                   <div className="mt-1 flex gap-2">
-                    <input type="text" inputMode="numeric" autoComplete="off" value={editForm.studentFee} onChange={(e) => setEditForm({ ...editForm, studentFee: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
-                    <input type="text" inputMode="numeric" autoComplete="off" value={editForm.outsiderFee} onChange={(e) => setEditForm({ ...editForm, outsiderFee: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                    <input type="text" placeholder="Student ₹" inputMode="numeric" autoComplete="off" value={editForm.studentFee} onChange={(e) => setEditForm({ ...editForm, studentFee: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
+                    <input type="text" placeholder="Outsider ₹" inputMode="numeric" autoComplete="off" value={editForm.outsiderFee} onChange={(e) => setEditForm({ ...editForm, outsiderFee: e.target.value.replace(/\D/g, '') })} className="w-1/2 rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]" />
                   </div>
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="text-[11px] font-semibold text-[#B89AA2]">Event Description</label>
+                  <textarea
+                    rows={3}
+                    placeholder="Full event overview, objectives, and round summary..."
+                    value={(editForm as Record<string, string>).description ?? active?.description ?? ''}
+                    onChange={(e) => setEditForm({ ...editForm, description: e.target.value } as typeof editForm)}
+                    className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="text-[11px] font-semibold text-[#B89AA2]">Rules &amp; Guidelines (one per line)</label>
+                  <textarea
+                    rows={4}
+                    placeholder="Enter each rule or guideline on a new line..."
+                    value={(editForm as Record<string, string>).rulesText ?? (active?.rules || []).join('\n')}
+                    onChange={(e) => setEditForm({ ...editForm, rulesText: e.target.value } as typeof editForm)}
+                    className="mt-1 w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                  />
                 </div>
                 </fieldset>
 
