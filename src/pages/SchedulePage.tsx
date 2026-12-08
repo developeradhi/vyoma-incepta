@@ -77,6 +77,7 @@ export function SchedulePage() {
           instructions: r.instructions,
           judgingCriteria: r.judgingCriteria,
           rules: r.rules,
+          bannerUrl: r.bannerUrl,
         });
       }
     }
@@ -226,6 +227,13 @@ export function SchedulePage() {
 
                 {expandedId === item.id && (
                   <div className="mt-4 space-y-3 border-t border-[#2A2229]/80 pt-4 text-xs text-[#B89AA2]">
+                    {item.bannerUrl && (
+                      <img
+                        src={item.bannerUrl}
+                        alt={item.title}
+                        className="max-h-48 w-full rounded-xl object-cover border border-[#2A2229]"
+                      />
+                    )}
                     {item.requiredPlatform && (
                       <div>
                         <div className="font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">Required Platform &amp; Formats</div>

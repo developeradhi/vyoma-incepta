@@ -47,6 +47,7 @@ export interface Round {
   instructions?: string;
   judgingCriteria?: string;
   rules?: string;
+  bannerUrl?: string;
 }
 
 export interface QuizQuestion {

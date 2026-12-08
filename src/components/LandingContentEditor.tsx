@@ -444,6 +444,19 @@ export function LandingContentEditor({
                 </div>
               </div>
               <div>
+                <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Round Banner Image URL</label>
+                <input
+                  value={r.bannerUrl || ''}
+                  onChange={(e) =>
+                    setRoundsList((prev) =>
+                      prev.map((row, i) => (i === idx ? { ...row, bannerUrl: e.target.value } : row))
+                    )
+                  }
+                  placeholder="https://... or /brand/round1-banner.jpg"
+                  className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
+                />
+              </div>
+              <div>
                 <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Description</label>
                 <textarea
                   rows={2}

@@ -326,6 +326,13 @@ export function EventDetailPage() {
                       </span>
                     </div>
                     <h3 className="mt-1 font-semibold text-[#141413]">{r.title}</h3>
+                    {r.bannerUrl && (
+                      <img
+                        src={r.bannerUrl}
+                        alt={r.title}
+                        className="mt-2 max-h-48 w-full rounded-sm object-cover border border-[#E4E0D8]"
+                      />
+                    )}
                     <p className="mt-0.5 text-xs text-[#4A4843]">{r.description}</p>
                     {(r.requiredPlatform || r.instructions || r.judgingCriteria || r.rules) && (
                       <div className="mt-3 space-y-2 border-t border-[#E4E0D8] pt-3 text-xs text-[#4A4843]">
