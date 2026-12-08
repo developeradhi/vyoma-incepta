@@ -327,6 +327,34 @@ export function EventDetailPage() {
                     </div>
                     <h3 className="mt-1 font-semibold text-[#141413]">{r.title}</h3>
                     <p className="mt-0.5 text-xs text-[#4A4843]">{r.description}</p>
+                    {(r.requiredPlatform || r.instructions || r.judgingCriteria || r.rules) && (
+                      <div className="mt-3 space-y-2 border-t border-[#E4E0D8] pt-3 text-xs text-[#4A4843]">
+                        {r.requiredPlatform && (
+                          <div>
+                            <div className="font-mono text-[10px] font-bold uppercase text-[#141413]">Required Platform &amp; Formats</div>
+                            <p className="mt-0.5 whitespace-pre-line">{r.requiredPlatform}</p>
+                          </div>
+                        )}
+                        {r.instructions && (
+                          <div>
+                            <div className="font-mono text-[10px] font-bold uppercase text-[#141413]">Step-by-Step Instructions</div>
+                            <p className="mt-0.5 whitespace-pre-line">{r.instructions}</p>
+                          </div>
+                        )}
+                        {r.judgingCriteria && (
+                          <div>
+                            <div className="font-mono text-[10px] font-bold uppercase text-[#141413]">Judging Criteria</div>
+                            <p className="mt-0.5 whitespace-pre-line">{r.judgingCriteria}</p>
+                          </div>
+                        )}
+                        {r.rules && (
+                          <div>
+                            <div className="font-mono text-[10px] font-bold uppercase text-[#141413]">Rules &amp; Regulations</div>
+                            <p className="mt-0.5 whitespace-pre-line">{r.rules}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {(r.id === 'r-incepta-2' || r.id === 'r-incepta-demo' || /quiz/i.test(r.title || '')) && (
                       <div className="mt-3">
                         <Link
