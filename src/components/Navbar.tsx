@@ -72,11 +72,11 @@ export function Navbar({
         {/* Top Row: Full-width 5-Logo Bar (IQAC, BIET, UniCS, Vyoma, IIC) */}
         <div className="border-b border-[#2A2229]/70 bg-[#07070A]">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
-            <Link to="/" className="flex items-center group" aria-label="IQAC BIET Davangere">
+            <Link to="/" className="flex items-center group overflow-hidden rounded-full" aria-label="IQAC BIET Davangere">
               <img
                 src="/brand/iqac.jpg"
                 alt="IQAC - BIET Davangere"
-                className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 rounded-full bg-white object-contain transition-transform group-hover:scale-105 select-none"
+                className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 rounded-full bg-black object-contain scale-[1.45] translate-y-[3%] transition-transform group-hover:scale-[1.52] select-none"
               />
             </Link>
             <Link to="/" className="flex items-center group" aria-label="BIET Davangere">
