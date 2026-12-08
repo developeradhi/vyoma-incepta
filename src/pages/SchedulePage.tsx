@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Calendar, Clock, MapPin, Trophy, ArrowRight } from 'lucide-react';
 import { useCampus } from '../store/CampusContext';
 import { getEventPath } from '../utils/eventSlug';
+import { InceptaGuidelines } from '../components/InceptaGuidelines';
 
 interface LiveScheduleEntry {
   id: string;
@@ -210,6 +211,10 @@ export function SchedulePage() {
             </div>
           ))
         )}
+      </div>
+
+      <div className="mt-10">
+        <InceptaGuidelines />
       </div>
     </div>
   );
