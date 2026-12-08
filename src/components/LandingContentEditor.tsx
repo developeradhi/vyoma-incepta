@@ -13,7 +13,7 @@ import {
 interface LandingContentEditorProps {
   event: EventItem;
   initialTab?: 'hero' | 'rounds' | 'prizes' | 'faqs';
-  onSave: (id: string, patch: Partial<EventItem>) => Promise<void>;
+  onSave: (id: string, patch: Partial<EventItem>) => Promise<boolean | void>;
   onClose?: () => void;
   notify: (msg: string) => void;
   showPreview?: boolean;

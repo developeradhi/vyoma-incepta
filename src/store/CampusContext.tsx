@@ -135,7 +135,7 @@ interface CampusContextValue {
   createEvent: (
     ev: Omit<EventItem, 'id' | 'announcements' | 'leaderboardPublished'>
   ) => Promise<EventItem | null>;
-  updateEvent: (id: string, ev: Partial<EventItem>) => Promise<void>;
+  updateEvent: (id: string, ev: Partial<EventItem>) => Promise<boolean>;
   deleteEvent: (id: string) => Promise<void>;
   addRound: (eventId: string, round: Omit<Round, 'id' | 'status'>) => Promise<void>;
   updateRound: (
@@ -1028,7 +1028,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
 
   const updateEvent = async (id: string, ev: Partial<EventItem>) => {
     const password = await promptAdminLockPassword('modify event data');
-    if (!password) return;
+    if (!password) return false;
     try {
       const { event } = await api<{ event: EventItem }>(`/api/events/${id}`, {
         method: 'PUT',
