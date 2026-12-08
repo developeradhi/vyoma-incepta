@@ -82,11 +82,11 @@ export function Navbar({
             <Link to="/" className="flex items-center group" aria-label="BIET Davangere">
               <BietEmblem className="h-9 sm:h-11 w-auto shrink-0 transition-transform group-hover:scale-105" />
             </Link>
-            <Link to="/" className="flex items-center group" aria-label="UniCS Forum">
-              <UnicsLogo className="h-9 sm:h-11 w-auto shrink-0 transition-transform group-hover:scale-105" />
-            </Link>
             <Link to="/" className="flex items-center group" aria-label="Team Vyoma">
               <VyomaLogo className="h-10 sm:h-12 w-auto shrink-0 transition-transform group-hover:scale-105" />
+            </Link>
+            <Link to="/" className="flex items-center group" aria-label="UniCS Forum">
+              <UnicsLogo className="h-9 sm:h-11 w-auto shrink-0 transition-transform group-hover:scale-105" />
             </Link>
             <Link to="/" className="flex items-center group" aria-label="Institution's Innovation Council">
               <img

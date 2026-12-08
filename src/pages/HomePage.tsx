@@ -208,9 +208,9 @@ export function HomePage() {
           <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
           <BietEmblem className="h-20 w-20 shrink-0 sm:h-24 sm:w-24" />
           <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
-          <UnicsLogo className="h-20 w-20 shrink-0 sm:h-24 sm:w-24" />
-          <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
           <VyomaLogo className="h-16 w-auto shrink-0 sm:h-20" />
+          <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
+          <UnicsLogo className="h-20 w-20 shrink-0 sm:h-24 sm:w-24" />
           <span className="hidden h-12 w-px bg-[#2A2229] sm:block" aria-hidden="true" />
           <div className="h-16 shrink-0 overflow-hidden rounded-lg sm:h-20">
             <img
@@ -221,7 +221,7 @@ export function HomePage() {
           </div>
           <div className="w-full text-center pt-1">
             <span className="block font-mono text-[10px] uppercase tracking-wider text-[#C98B9B]">
-              IQAC &bull; BIET Davangere &bull; UniCS Forum (Beyond Academics) &bull; Team Vyoma &bull; Institution&apos;s Innovation Council
+              IQAC &bull; BIET Davangere &bull; Team Vyoma &bull; UniCS Forum (Beyond Academics) &bull; Institution&apos;s Innovation Council
             </span>
           </div>
         </div>
