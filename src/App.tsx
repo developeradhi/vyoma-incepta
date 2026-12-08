@@ -25,6 +25,7 @@ const PaymentsPage = lazy(() => import('./pages/PaymentsPage').then((m) => ({ de
 const SupervisorPage = lazy(() => import('./pages/SupervisorPage').then((m) => ({ default: m.SupervisorPage })));
 const JudgePage = lazy(() => import('./pages/JudgePage').then((m) => ({ default: m.JudgePage })));
 const QrScannerPage = lazy(() => import('./pages/QrScannerPage').then((m) => ({ default: m.QrScannerPage })));
+const CertificateIssuerPage = lazy(() => import('./pages/CertificateIssuerPage').then((m) => ({ default: m.CertificateIssuerPage })));
 const QuizPage = lazy(() => import('./pages/QuizPage').then((m) => ({ default: m.QuizPage })));
 const StaffAppPage = lazy(() => import('./pages/StaffAppPage').then((m) => ({ default: m.StaffAppPage })));
 
@@ -243,6 +244,7 @@ function AppShell({
             <Route path="/quiz" element={<QuizPage />} />
             <Route path="/organizer" element={<ConsoleLayout><OrganizerPage /></ConsoleLayout>} />
             <Route path="/payments" element={<ConsoleLayout><PaymentsPage /></ConsoleLayout>} />
+            <Route path="/certificates" element={<ConsoleLayout><CertificateIssuerPage /></ConsoleLayout>} />
             <Route path="/judge" element={<ConsoleLayout><JudgePage /></ConsoleLayout>} />
             <Route path="/volunteer" element={<ConsoleLayout><SupervisorPage /></ConsoleLayout>} />
             <Route path="/supervisor" element={<ConsoleLayout><SupervisorPage /></ConsoleLayout>} />

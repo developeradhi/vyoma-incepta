@@ -84,7 +84,29 @@ export function AdminPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('organizer');
 
-  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'participants' | 'teams' | 'quiz' | 'content' | 'broadcast'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'participants' | 'teams' | 'quiz' | 'certificates' | 'content' | 'broadcast'>('payments');
+  const [certReviewModal, setCertReviewModal] = useState<{
+    targetType: 'template' | 'request';
+    targetId: string;
+    action: 'approve' | 'reject';
+    label: string;
+  } | null>(null);
+  const [certReviewPassword, setCertReviewPassword] = useState('');
+  const [certReviewReason, setCertReviewReason] = useState('');
+  const [certReviewBusy, setCertReviewBusy] = useState(false);
+  const [saTplName, setSaTplName] = useState('');
+  const [saTplCategory, setSaTplCategory] = useState('participation');
+  const [saTplUrl, setSaTplUrl] = useState('');
+  const [saTplUploading, setSaTplUploading] = useState(false);
+  const [attendanceModal, setAttendanceModal] = useState<{
+    ticket: Ticket;
+    d1: boolean;
+    d2: boolean;
+    d3: boolean;
+    password: string;
+    busy: boolean;
+    error: string;
+  } | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [teamSearch, setTeamSearch] = useState('');
   const [teamSort, setTeamSort] = useState<'newest' | 'name' | 'status' | 'code'>('newest');
@@ -345,6 +367,7 @@ export function AdminPage() {
     'admin',
     'organizer',
     'treasurer',
+    'certificate_issuer',
     'judge',
     'supervisor',
     'volunteer',
@@ -478,12 +501,19 @@ export function AdminPage() {
     return 0;
   });
 
+  const certTemplates = ((mainEvent as unknown as { certificateTemplates?: Array<{ id: string; name: string; category: string; templateUrl: string; uploadedBy: string; uploadedAt: string; status: string; rejectionReason?: string }> })?.certificateTemplates ?? []);
+  const certRequests = ((mainEvent as unknown as { certificateRequests?: Array<{ id: string; templateName: string; category: string; teamCodes: string[]; recipientUpdates?: Array<{ teamCode: string; memberIndex: number; newName?: string; newEmail?: string }>; note?: string; requestedBy: string; requestedAt: string; status: string; rejectionReason?: string }> })?.certificateRequests ?? []);
+  const pendingCertCount =
+    certTemplates.filter((t) => t.status === 'pending_approval').length +
+    certRequests.filter((r) => r.status === 'pending_approval').length;
+
   const adminTabs: { id: typeof activeTab; label: string; badge?: number }[] = [
     { id: 'payments', label: 'UPI Payments', badge: pendingPayments.length || undefined },
     { id: 'users', label: 'Assigned Roles', badge: assignedRoleUsers.length || undefined },
     { id: 'participants', label: 'Signed-Up Accounts', badge: selfRegisteredUsers.length || undefined },
     { id: 'teams', label: 'Registered Teams', badge: tickets.length || undefined },
     { id: 'quiz', label: 'Round 2 C Quiz' },
+    { id: 'certificates', label: 'Certificates', badge: pendingCertCount || undefined },
     { id: 'content', label: 'Landing Editor' },
     { id: 'broadcast', label: 'Notifications & Broadcast', badge: openSosCount || undefined },
   ];
@@ -1564,6 +1594,23 @@ export function AdminPage() {
                           </button>
                           <button
                             type="button"
+                            onClick={() =>
+                              setAttendanceModal({
+                                ticket: t,
+                                d1: Boolean(t.day1CheckedIn),
+                                d2: Boolean(t.day2CheckedIn),
+                                d3: Boolean(t.day3CheckedIn),
+                                password: '',
+                                busy: false,
+                                error: '',
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-950/20 px-2.5 py-1 text-[10px] font-semibold text-amber-300 hover:bg-amber-950/40"
+                          >
+                            Attendance
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => {
                               setDeleteAuthTarget({
                                 kind: 'team',
@@ -1606,6 +1653,537 @@ export function AdminPage() {
             isReadOnlyAdmin={currentUser.role === 'admin'}
           />
         </section>
+      )}
+
+      {/* SECTION: CERTIFICATES APPROVAL (SUPERADMIN + MANDATORY BULK PASSWORD) */}
+      {activeTab === 'certificates' && (
+        <section className="space-y-6 rounded-2xl border border-[#2A2229] bg-[#101015] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2A2229] pb-4">
+            <div>
+              <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
+                Certificate Templates &amp; Issuance Approvals
+              </h2>
+              <p className="mt-1 text-xs text-[#B89AA2]">
+                Review templates and issuance batches submitted by Certificate Issuers. Superadmin + Bulk Password is required for every approval or rejection.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMailAuthAction('certificates');
+                setMailAuthPassword('');
+                setMailAuthError('');
+                setMailAuthSuccess('');
+              }}
+              className="inline-flex items-center gap-1.5 rounded border border-[#E8C4B0]/50 bg-[#07070A] px-3 py-2 text-xs font-semibold text-[#E8C4B0] hover:border-[#F2D9A6]"
+            >
+              <Award className="h-3.5 w-3.5" /> Email Approved E-Certificates
+            </button>
+          </div>
+
+          {currentUser?.role === 'superadmin' && mainEvent && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!saTplName.trim() || !saTplUrl.trim()) return;
+                setSaTplUploading(true);
+                try {
+                  const token =
+                    sessionStorage.getItem('biet_auth_token') ||
+                    localStorage.getItem('biet_auth_token');
+                  const res = await fetch(`/api/events/${mainEvent.id}/certificates/templates`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                    },
+                    body: JSON.stringify({
+                      name: saTplName.trim(),
+                      category: saTplCategory,
+                      templateUrl: saTplUrl.trim(),
+                    }),
+                  });
+                  const data = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    alert(data.error || 'Failed to upload template');
+                  } else {
+                    setSaTplName('');
+                    setSaTplUrl('');
+                    window.location.reload();
+                  }
+                } finally {
+                  setSaTplUploading(false);
+                }
+              }}
+              className="rounded-xl border border-[#2A2229] bg-[#07070A] p-4 space-y-3"
+            >
+              <div className="font-mono text-xs uppercase tracking-wider text-[#E8C4B0]">
+                Upload Certificate Template (Superadmin)
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <input
+                  required
+                  value={saTplName}
+                  onChange={(e) => setSaTplName(e.target.value)}
+                  placeholder="Template Name"
+                  className="rounded-xl border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                />
+                <select
+                  value={saTplCategory}
+                  onChange={(e) => setSaTplCategory(e.target.value)}
+                  className="rounded-xl border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                >
+                  <option value="participation">Participation</option>
+                  <option value="winner_1">Winner — 1st Prize</option>
+                  <option value="winner_2">Winner — 2nd Prize</option>
+                  <option value="winner_3">Winner — 3rd Prize</option>
+                  <option value="volunteer">Volunteer</option>
+                  <option value="organizer">Organizer</option>
+                  <option value="special">Special Mention</option>
+                </select>
+                <input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (file.size > 450 * 1024) {
+                      alert('Template file must be under 450 KB (or paste an HTTPS URL).');
+                      return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') setSaTplUrl(reader.result);
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                  className="text-xs text-[#B89AA2]"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  required
+                  value={saTplUrl}
+                  onChange={(e) => setSaTplUrl(e.target.value)}
+                  placeholder="Or paste template HTTPS URL..."
+                  className="flex-1 rounded-xl border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                />
+                <button
+                  type="submit"
+                  disabled={saTplUploading || !saTplName.trim() || !saTplUrl.trim()}
+                  className="rounded-xl bg-[#E8C4B0] px-4 py-2 text-xs font-bold text-[#07070A] disabled:opacity-50"
+                >
+                  {saTplUploading ? 'Uploading...' : 'Upload Template'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="space-y-3">
+              <h3 className="font-mono text-xs uppercase tracking-wider text-[#E8C4B0]">
+                Uploaded Templates ({certTemplates.length})
+              </h3>
+              {certTemplates.length === 0 && (
+                <p className="rounded-xl border border-[#2A2229] bg-[#07070A] p-4 text-xs text-[#B89AA2]">
+                  No certificate templates uploaded yet.
+                </p>
+              )}
+              {certTemplates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  className="rounded-xl border border-[#2A2229] bg-[#07070A] p-4 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-bold text-[#F4E9E4]">{tpl.name}</div>
+                      <div className="font-mono text-[11px] text-[#B89AA2]">
+                        {tpl.category} • by {tpl.uploadedBy}
+                      </div>
+                    </div>
+                    <span className="rounded-full border border-[#2A2229] px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#E8C4B0]">
+                      {tpl.status.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {tpl.templateUrl && (
+                      <a
+                        href={tpl.templateUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded border border-[#2A2229] px-2.5 py-1 font-mono text-[11px] text-[#E8C4B0] hover:border-[#E8C4B0]"
+                      >
+                        Preview Template
+                      </a>
+                    )}
+                    {currentUser?.role === 'superadmin' && tpl.status === 'pending_approval' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCertReviewPassword('');
+                            setCertReviewReason('');
+                            setCertReviewModal({
+                              targetType: 'template',
+                              targetId: tpl.id,
+                              action: 'approve',
+                              label: tpl.name,
+                            });
+                          }}
+                          className="rounded bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCertReviewPassword('');
+                            setCertReviewReason('');
+                            setCertReviewModal({
+                              targetType: 'template',
+                              targetId: tpl.id,
+                              action: 'reject',
+                              label: tpl.name,
+                            });
+                          }}
+                          className="rounded border border-rose-500/40 px-3 py-1 text-xs font-semibold text-rose-300 hover:bg-rose-500/10"
+                        >
+                          Reject
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="font-mono text-xs uppercase tracking-wider text-[#E8C4B0]">
+                Issuance Batches ({certRequests.length})
+              </h3>
+              {certRequests.length === 0 && (
+                <p className="rounded-xl border border-[#2A2229] bg-[#07070A] p-4 text-xs text-[#B89AA2]">
+                  No certificate issuance batches submitted yet.
+                </p>
+              )}
+              {certRequests.map((reqItem) => (
+                <div
+                  key={reqItem.id}
+                  className="rounded-xl border border-[#2A2229] bg-[#07070A] p-4 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-bold text-[#F4E9E4]">{reqItem.templateName}</div>
+                      <div className="font-mono text-[11px] text-[#B89AA2]">
+                        {reqItem.teamCodes.length} team(s) • {reqItem.category} • by {reqItem.requestedBy}
+                      </div>
+                      {reqItem.note && (
+                        <div className="mt-1 text-xs text-[#D0BCC2]">Note: {reqItem.note}</div>
+                      )}
+                    </div>
+                    <span className="rounded-full border border-[#2A2229] px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#E8C4B0]">
+                      {reqItem.status.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <div className="font-mono text-[10px] text-[#B89AA2]">
+                    Teams: {reqItem.teamCodes.join(', ')}
+                  </div>
+                  {Array.isArray(reqItem.recipientUpdates) && reqItem.recipientUpdates.length > 0 && (
+                    <div className="rounded border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 font-mono text-[10px] text-amber-200">
+                      {reqItem.recipientUpdates.map((u, i) => (
+                        <div key={i}>
+                          Name/Email Edit ({u.teamCode} P{u.memberIndex + 1}): {u.newName || '—'} • {u.newEmail || '—'}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {currentUser?.role === 'superadmin' && reqItem.status === 'pending_approval' && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCertReviewPassword('');
+                          setCertReviewReason('');
+                          setCertReviewModal({
+                            targetType: 'request',
+                            targetId: reqItem.id,
+                            action: 'approve',
+                            label: `${reqItem.templateName} (${reqItem.teamCodes.length} teams)`,
+                          });
+                        }}
+                        className="rounded bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
+                      >
+                        Approve Batch
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCertReviewPassword('');
+                          setCertReviewReason('');
+                          setCertReviewModal({
+                            targetType: 'request',
+                            targetId: reqItem.id,
+                            action: 'reject',
+                            label: `${reqItem.templateName} (${reqItem.teamCodes.length} teams)`,
+                          });
+                        }}
+                        className="rounded border border-rose-500/40 px-3 py-1 text-xs font-semibold text-rose-300 hover:bg-rose-500/10"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {certReviewModal && mainEvent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!certReviewPassword.trim()) return;
+              setCertReviewBusy(true);
+              try {
+                const token =
+                  sessionStorage.getItem('biet_auth_token') ||
+                  localStorage.getItem('biet_auth_token');
+                const res = await fetch(`/api/events/${mainEvent.id}/certificates/approve`, {
+                  method: 'PATCH',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                  },
+                  body: JSON.stringify({
+                    targetType: certReviewModal.targetType,
+                    targetId: certReviewModal.targetId,
+                    action: certReviewModal.action,
+                    password: certReviewPassword,
+                    reason: certReviewReason.trim() || undefined,
+                  }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  alert(data.error || 'Certificate review failed');
+                } else {
+                  setCertReviewModal(null);
+                  window.location.reload();
+                }
+              } finally {
+                setCertReviewBusy(false);
+              }
+            }}
+            className="w-full max-w-md rounded-2xl border border-[#2A2229] bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl space-y-4"
+          >
+            <div className="flex items-center gap-2 text-[#E8C4B0]">
+              <Lock className="h-4 w-4" />
+              <h3 className="font-serif text-xl font-bold">
+                {certReviewModal.action === 'approve' ? 'Approve' : 'Reject'} Certificate
+              </h3>
+            </div>
+            <p className="text-xs text-[#B89AA2]">{certReviewModal.label}</p>
+            {certReviewModal.action === 'reject' && (
+              <input
+                type="text"
+                value={certReviewReason}
+                onChange={(e) => setCertReviewReason(e.target.value)}
+                placeholder="Rejection reason (optional)"
+                className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+              />
+            )}
+            <input
+              type="password"
+              required
+              autoFocus
+              value={certReviewPassword}
+              onChange={(e) => setCertReviewPassword(e.target.value)}
+              placeholder="Enter mandatory bulk password"
+              className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCertReviewModal(null)}
+                className="rounded-lg border border-[#2A2229] px-4 py-2 text-xs text-[#B89AA2]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={certReviewBusy || !certReviewPassword.trim()}
+                className="rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold text-[#07070A] disabled:opacity-50"
+              >
+                {certReviewBusy ? 'Processing...' : 'Confirm'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {attendanceModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!attendanceModal.password.trim()) return;
+              setAttendanceModal((m) => (m ? { ...m, busy: true, error: '' } : null));
+              try {
+                const token =
+                  sessionStorage.getItem('biet_auth_token') ||
+                  localStorage.getItem('biet_auth_token');
+                const res = await fetch(
+                  `/api/tickets/${attendanceModal.ticket.id}/attendance`,
+                  {
+                    method: 'PATCH',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                    },
+                    body: JSON.stringify({
+                      action: 'alter',
+                      day1CheckedIn: attendanceModal.d1,
+                      day2CheckedIn: attendanceModal.d2,
+                      day3CheckedIn: attendanceModal.d3,
+                      password: attendanceModal.password,
+                    }),
+                  }
+                );
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setAttendanceModal((m) =>
+                    m ? { ...m, busy: false, error: data.error || 'Failed to update attendance' } : null
+                  );
+                } else {
+                  setAttendanceModal(null);
+                  window.location.reload();
+                }
+              } catch {
+                setAttendanceModal((m) =>
+                  m ? { ...m, busy: false, error: 'Network error' } : null
+                );
+              }
+            }}
+            className="w-full max-w-md rounded-2xl border border-[#2A2229] bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl space-y-4"
+          >
+            <div className="flex items-center gap-2 text-[#E8C4B0]">
+              <Lock className="h-4 w-4" />
+              <h3 className="font-serif text-xl font-bold">
+                Alter / Reverse Attendance
+              </h3>
+            </div>
+            <p className="text-xs text-[#B89AA2]">
+              {attendanceModal.ticket.teamName} ({attendanceModal.ticket.code}) — Superadmin + bulk password required.
+            </p>
+            <div className="flex items-center gap-4 text-xs">
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={attendanceModal.d1}
+                  onChange={(e) =>
+                    setAttendanceModal((m) => (m ? { ...m, d1: e.target.checked } : null))
+                  }
+                  className="accent-[#E8C4B0]"
+                />
+                Day 1
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={attendanceModal.d2}
+                  onChange={(e) =>
+                    setAttendanceModal((m) => (m ? { ...m, d2: e.target.checked } : null))
+                  }
+                  className="accent-[#E8C4B0]"
+                />
+                Day 2
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={attendanceModal.d3}
+                  onChange={(e) =>
+                    setAttendanceModal((m) => (m ? { ...m, d3: e.target.checked } : null))
+                  }
+                  className="accent-[#E8C4B0]"
+                />
+                Day 3
+              </label>
+            </div>
+            <input
+              type="password"
+              required
+              autoFocus
+              value={attendanceModal.password}
+              onChange={(e) =>
+                setAttendanceModal((m) => (m ? { ...m, password: e.target.value } : null))
+              }
+              placeholder="Enter Superadmin bulk password"
+              className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+            />
+            {attendanceModal.error && (
+              <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                {attendanceModal.error}
+              </div>
+            )}
+            <div className="flex flex-wrap justify-between gap-2">
+              <button
+                type="button"
+                disabled={attendanceModal.busy || !attendanceModal.password.trim()}
+                onClick={async () => {
+                  setAttendanceModal((m) => (m ? { ...m, busy: true, error: '' } : null));
+                  const token =
+                    sessionStorage.getItem('biet_auth_token') ||
+                    localStorage.getItem('biet_auth_token');
+                  const res = await fetch(
+                    `/api/tickets/${attendanceModal.ticket.id}/attendance`,
+                    {
+                      method: 'PATCH',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                      },
+                      body: JSON.stringify({
+                        action: 'reverse',
+                        password: attendanceModal.password,
+                      }),
+                    }
+                  );
+                  const data = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    setAttendanceModal((m) =>
+                      m ? { ...m, busy: false, error: data.error || 'Failed to reverse' } : null
+                    );
+                  } else {
+                    setAttendanceModal(null);
+                    window.location.reload();
+                  }
+                }}
+                className="rounded-lg border border-rose-500/40 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/10 disabled:opacity-50"
+              >
+                Reverse / Delete All
+              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAttendanceModal(null)}
+                  className="rounded-lg border border-[#2A2229] px-4 py-2 text-xs text-[#B89AA2]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={attendanceModal.busy || !attendanceModal.password.trim()}
+                  className="rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold text-[#07070A] disabled:opacity-50"
+                >
+                  {attendanceModal.busy ? 'Saving...' : 'Save Attendance'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* SECTION 3: NOTIFICATIONS (TECHNICAL SOS) & CAMPUS EMERGENCY BROADCAST DISPATCHER */}

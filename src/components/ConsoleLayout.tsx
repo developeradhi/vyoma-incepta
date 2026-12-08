@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
+  Award,
   ClipboardList,
   CreditCard,
   Gavel,
@@ -24,6 +25,7 @@ const CONSOLE_NAV: { to: string; label: string; icon: typeof LayoutDashboard; ro
   { to: '/admin', label: 'Admin', icon: LayoutDashboard, roles: ['admin', 'superadmin'] },
   { to: '/organizer', label: 'Organizer', icon: ClipboardList, roles: ['organizer', 'admin', 'superadmin'] },
   { to: '/payments', label: 'Payments', icon: CreditCard, roles: ['treasurer', 'admin', 'superadmin'] },
+  { to: '/certificates', label: 'Certificates', icon: Award, roles: ['certificate_issuer', 'superadmin'] },
   { to: '/judge', label: 'Jury', icon: Gavel, roles: ['judge', 'admin', 'superadmin'] },
   { to: '/supervisor', label: 'Supervisor', icon: ShieldAlert, roles: ['supervisor', 'admin', 'superadmin'] },
   { to: '/scanner', label: 'Scanner', icon: QrCode, roles: ['volunteer', 'admin', 'superadmin'] },
@@ -33,6 +35,7 @@ const ROUTE_ROLES: Record<string, UserRole[]> = {
   '/admin': ['admin', 'superadmin'],
   '/organizer': ['organizer', 'admin', 'superadmin'],
   '/payments': ['treasurer', 'admin', 'superadmin'],
+  '/certificates': ['certificate_issuer', 'superadmin'],
   '/judge': ['judge', 'admin', 'superadmin'],
   '/supervisor': ['supervisor', 'admin', 'superadmin'],
   '/volunteer': ['volunteer', 'admin', 'superadmin'],

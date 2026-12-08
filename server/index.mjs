@@ -1041,8 +1041,10 @@ const server = http.createServer(async (req, res) => {
     authUser && ['organizer', 'admin', 'superadmin'].includes(authUser.role);
   const isJudgePlus =
     authUser && ['judge', 'admin', 'superadmin'].includes(authUser.role);
+  const isCertificateIssuerPlus =
+    authUser && ['certificate_issuer', 'superadmin'].includes(authUser.role);
   const isStaffPlus =
-    authUser && ['volunteer', 'supervisor', 'judge', 'organizer', 'admin', 'superadmin'].includes(authUser.role);
+    authUser && ['volunteer', 'supervisor', 'judge', 'certificate_issuer', 'organizer', 'admin', 'superadmin'].includes(authUser.role);
   const isAdminPlus =
     authUser && ['admin', 'superadmin'].includes(authUser.role);
   const isSuperAdmin = authUser?.role === 'superadmin';
@@ -2749,6 +2751,54 @@ function isRegistrationClosedByDeadline(ev) {
       });
     }
 
+    // SUPERADMIN ATTENDANCE ALTER / REVERSAL / DELETE (BULK PASSWORD REQUIRED)
+    if (req.method === 'PATCH' && p.match(/^\/api\/tickets\/[^/]+\/attendance$/)) {
+      if (!isSuperAdmin) {
+        return send(res, 403, { error: 'Superadmin access required to alter or reverse attendance' });
+      }
+      if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many password attempts. Please wait a minute.' });
+      }
+      const id = p.split('/')[3];
+      const body = await readJson(req);
+      const password = String(body?.password || '');
+      if (!password || !verifyPassword(password, BULK_MAIL_PASSWORD_HASH)) {
+        return send(res, 403, { error: 'Invalid bulk password. Attendance change blocked.' });
+      }
+      const ticket = db.tickets.find((t) => t.id === id || t.code === id);
+      if (!ticket) return send(res, 404, { error: 'Ticket not found' });
+
+      const action = String(body?.action || 'alter').trim().toLowerCase();
+      if (action === 'reverse' || action === 'delete') {
+        const day = body?.day ? Number(body.day) : null;
+        if (day === 1) ticket.day1CheckedIn = false;
+        else if (day === 2) ticket.day2CheckedIn = false;
+        else if (day === 3) ticket.day3CheckedIn = false;
+        else {
+          ticket.day1CheckedIn = false;
+          ticket.day2CheckedIn = false;
+          ticket.day3CheckedIn = false;
+        }
+      } else {
+        if (body?.day1CheckedIn !== undefined) ticket.day1CheckedIn = Boolean(body.day1CheckedIn);
+        if (body?.day2CheckedIn !== undefined) ticket.day2CheckedIn = Boolean(body.day2CheckedIn);
+        if (body?.day3CheckedIn !== undefined) ticket.day3CheckedIn = Boolean(body.day3CheckedIn);
+      }
+
+      ticket.checkedIn = Boolean(ticket.day1CheckedIn || ticket.day2CheckedIn || ticket.day3CheckedIn);
+      if (!ticket.checkedIn) {
+        ticket.checkedInAt = null;
+        ticket.checkedInBy = null;
+        ticket.presentMembers = [];
+      }
+
+      saveDb(db);
+      persistToSupabase('tickets', 'upsert', ticket);
+      const ev = db.events.find((e) => e.id === ticket.eventId);
+      if (ev) forwardToGoogleSheets(ev, buildTicketSheetPayload(ticket, db));
+      return send(res, 200, { ok: true, ticket });
+    }
+
     // TICKET SEAT / ROOM ALLOCATION (SUPERVISOR / ORGANIZER)
     if (req.method === 'PATCH' && p.match(/^\/api\/tickets\/[^/]+\/seat$/)) {
       if (!isStaffPlus) return send(res, 403, { error: 'Staff access required' });
@@ -3729,6 +3779,154 @@ function isRegistrationClosedByDeadline(ev) {
       }
       if (emailsSent > 0) saveDb(db);
       return send(res, 200, { ok: true, ticketsCount: targets.length, emailsSent });
+    }
+
+    // CERTIFICATE TEMPLATES & ISSUANCE APPROVAL WORKFLOW
+    if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/certificates\/templates$/)) {
+      if (!isCertificateIssuerPlus) {
+        return send(res, 403, { error: 'Certificate Issuer or Superadmin access required' });
+      }
+      const eventId = p.split('/')[3];
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+
+      const body = await readJson(req);
+      const name = String(body?.name || '').trim();
+      const category = String(body?.category || 'participation').trim();
+      const description = String(body?.description || '').trim();
+      const templateUrl = String(body?.templateUrl || '').trim();
+      if (!name || name.length > 100) {
+        return send(res, 400, { error: 'Template name is required (max 100 chars).' });
+      }
+      if (!templateUrl || templateUrl.length > 700_000) {
+        return send(res, 400, { error: 'Template file/URL is required (max 500KB).' });
+      }
+      if (!Array.isArray(ev.certificateTemplates)) ev.certificateTemplates = [];
+      const tpl = {
+        id: `tpl-${Date.now()}`,
+        name,
+        category,
+        description,
+        templateUrl,
+        uploadedBy: authUser.name,
+        uploadedByEmail: authUser.email,
+        uploadedAt: new Date().toISOString(),
+        status: 'pending_approval',
+      };
+      ev.certificateTemplates.unshift(tpl);
+      saveDb(db);
+      persistToSupabase('events', 'upsert', ev);
+      return send(res, 201, { ok: true, template: tpl, event: ev });
+    }
+
+    if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/certificates\/requests$/)) {
+      if (!isCertificateIssuerPlus) {
+        return send(res, 403, { error: 'Certificate Issuer or Superadmin access required' });
+      }
+      const eventId = p.split('/')[3];
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+
+      const body = await readJson(req);
+      const templateId = String(body?.templateId || '').trim();
+      const tpl = (ev.certificateTemplates || []).find((t) => t.id === templateId);
+      if (!tpl) {
+        return send(res, 400, { error: 'Valid certificate template is required.' });
+      }
+      const teamCodes = Array.isArray(body?.teamCodes)
+        ? body.teamCodes.map((c) => String(c || '').trim()).filter(Boolean)
+        : [];
+      if (teamCodes.length === 0) {
+        return send(res, 400, { error: 'Select at least one team to issue certificates to.' });
+      }
+      const note = String(body?.note || '').trim().slice(0, 300);
+      const rawUpdates = Array.isArray(body?.recipientUpdates) ? body.recipientUpdates : [];
+      const recipientUpdates = rawUpdates
+        .map((u) => ({
+          ticketId: String(u?.ticketId || '').trim(),
+          teamCode: String(u?.teamCode || '').trim(),
+          memberIndex: Number(u?.memberIndex ?? 0),
+          newName: String(u?.newName || '').trim().slice(0, 120),
+          newEmail: String(u?.newEmail || '').trim().toLowerCase(),
+        }))
+        .filter((u) => (u.ticketId || u.teamCode) && (u.newName || (u.newEmail && EMAIL_FORMAT_RE.test(u.newEmail))));
+
+      if (!Array.isArray(ev.certificateRequests)) ev.certificateRequests = [];
+      const reqItem = {
+        id: `certreq-${Date.now()}`,
+        templateId: tpl.id,
+        templateName: tpl.name,
+        category: tpl.category,
+        teamCodes,
+        recipientUpdates,
+        note,
+        requestedBy: authUser.name,
+        requestedByEmail: authUser.email,
+        requestedAt: new Date().toISOString(),
+        status: 'pending_approval',
+      };
+      ev.certificateRequests.unshift(reqItem);
+      saveDb(db);
+      persistToSupabase('events', 'upsert', ev);
+      return send(res, 201, { ok: true, request: reqItem, event: ev });
+    }
+
+    if (req.method === 'PATCH' && p.match(/^\/api\/events\/[^/]+\/certificates\/approve$/)) {
+      if (!isSuperAdmin) {
+        return send(res, 403, { error: 'Superadmin access required to approve or reject certificates' });
+      }
+      if (isRateLimited(`passkey:${authUser.id}`, 10, 60_000)) {
+        return send(res, 429, { error: 'Too many password attempts. Please wait a minute.' });
+      }
+      const body = await readJson(req);
+      const password = String(body?.password || '');
+      if (!password || !verifyPassword(password, BULK_MAIL_PASSWORD_HASH)) {
+        return send(res, 403, { error: 'Invalid bulk password. Certificate approval blocked.' });
+      }
+      const eventId = p.split('/')[3];
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+
+      const targetType = String(body?.targetType || '').trim(); // 'template' | 'request'
+      const targetId = String(body?.targetId || '').trim();
+      const action = String(body?.action || '').trim(); // 'approve' | 'reject'
+      const reason = String(body?.reason || '').trim().slice(0, 300);
+      if (!['template', 'request'].includes(targetType) || !['approve', 'reject'].includes(action)) {
+        return send(res, 400, { error: 'Invalid targetType or action.' });
+      }
+      const list = targetType === 'template' ? (ev.certificateTemplates || []) : (ev.certificateRequests || []);
+      const item = list.find((x) => x.id === targetId);
+      if (!item) return send(res, 404, { error: 'Certificate item not found.' });
+
+      item.status = action === 'approve' ? 'approved' : 'rejected';
+      item.reviewedBy = authUser.name;
+      item.reviewedAt = new Date().toISOString();
+      if (action === 'reject' && reason) item.rejectionReason = reason;
+
+      if (targetType === 'request' && action === 'approve' && Array.isArray(item.recipientUpdates)) {
+        for (const upd of item.recipientUpdates) {
+          const tkt = db.tickets.find(
+            (t) => (upd.ticketId && t.id === upd.ticketId) || (upd.teamCode && t.code === upd.teamCode)
+          );
+          if (!tkt) continue;
+          const idx = Math.max(0, Number(upd.memberIndex || 0));
+          if (upd.newName) {
+            if (idx === 0) tkt.userName = upd.newName;
+            if (!Array.isArray(tkt.members)) tkt.members = [];
+            tkt.members[idx] = upd.newName;
+          }
+          if (upd.newEmail && EMAIL_FORMAT_RE.test(upd.newEmail)) {
+            if (idx === 0) tkt.userEmail = upd.newEmail;
+            if (!Array.isArray(tkt.memberEmails)) tkt.memberEmails = [];
+            tkt.memberEmails[idx] = upd.newEmail;
+          }
+          persistToSupabase('tickets', 'upsert', tkt);
+        }
+      }
+
+      saveDb(db);
+      persistToSupabase('events', 'upsert', ev);
+      return send(res, 200, { ok: true, item, event: ev });
     }
 
     if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/broadcast-mail$/)) {

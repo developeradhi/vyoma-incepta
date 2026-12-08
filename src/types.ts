@@ -4,6 +4,7 @@ export type UserRole =
   | 'supervisor'
   | 'judge'
   | 'treasurer'
+  | 'certificate_issuer'
   | 'organizer'
   | 'admin'
   | 'superadmin';

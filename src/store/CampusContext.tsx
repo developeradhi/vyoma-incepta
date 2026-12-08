@@ -188,6 +188,7 @@ const STAFF_ROLES: UserRole[] = [
   'admin',
   'organizer',
   'treasurer',
+  'certificate_issuer',
   'judge',
   'supervisor',
   'volunteer',
@@ -1122,7 +1123,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteRound = async (eventId: string, roundId: string) => {
-    const password = promptAdminLockPassword('delete round');
+    const password = await promptAdminLockPassword('delete round');
     if (!password) return;
     try {
       await api(`/api/events/${eventId}/rounds/${roundId}`, {
