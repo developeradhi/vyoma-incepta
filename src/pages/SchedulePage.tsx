@@ -18,6 +18,11 @@ interface LiveScheduleEntry {
   mealType?: string;
   roundStatus?: 'upcoming' | 'live' | 'paused' | 'ended';
   isMainEvent?: boolean;
+  requiredPlatform?: string;
+  instructions?: string;
+  judgingCriteria?: string;
+  rules?: string;
+  bannerUrl?: string;
 }
 
 function formatTimeIst(d: Date): string {
