@@ -361,43 +361,54 @@ export function LandingContentEditor({
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <input
-                  value={r.title}
-                  onChange={(e) =>
-                    setRoundsList((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, title: e.target.value } : row))
-                    )
-                  }
-                  placeholder="Round Title"
-                  className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
-                />
-                <input
-                  value={r.type}
-                  onChange={(e) =>
-                    setRoundsList((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, type: e.target.value } : row))
-                    )
-                  }
-                  placeholder="Platform / Type (e.g. Canva, HackerRank)"
-                  className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
-                />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={r.durationMinutes}
-                  onChange={(e) =>
-                    setRoundsList((prev) =>
-                      prev.map((row, i) =>
-                        i === idx ? { ...row, durationMinutes: Number(e.target.value.replace(/\D/g, '')) || 0 } : row
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Round Title</label>
+                  <input
+                    value={r.title}
+                    onChange={(e) =>
+                      setRoundsList((prev) =>
+                        prev.map((row, i) => (i === idx ? { ...row, title: e.target.value } : row))
                       )
-                    )
-                  }
-                  placeholder="Duration (mins)"
-                  className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
-                />
-                <div className="grid grid-cols-2 gap-2">
+                    }
+                    placeholder="Round Title"
+                    className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Platform / Type</label>
+                  <input
+                    value={r.type}
+                    onChange={(e) =>
+                      setRoundsList((prev) =>
+                        prev.map((row, i) => (i === idx ? { ...row, type: e.target.value } : row))
+                      )
+                    }
+                    placeholder="Platform / Type (e.g. Canva, HackerRank)"
+                    className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Duration (mins)</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={r.durationMinutes}
+                    onChange={(e) =>
+                      setRoundsList((prev) =>
+                        prev.map((row, i) =>
+                          i === idx ? { ...row, durationMinutes: Number(e.target.value.replace(/\D/g, '')) || 0 } : row
+                        )
+                      )
+                    }
+                    placeholder="Duration (mins)"
+                    className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs text-[#F4E9E4]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">Max Score &amp; Status</label>
+                  <div className="grid grid-cols-2 gap-2">
                   <input
                     type="text"
                     inputMode="numeric"
