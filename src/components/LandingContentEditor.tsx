@@ -158,8 +158,9 @@ export function LandingContentEditor({
       ...patch,
       heroBadge: heroBadge.trim() || undefined,
     });
-    await onSave(event.id, patch);
+    const ok = await onSave(event.id, patch);
     setBusy(false);
+    if (ok === false) return;
     setSavedFlash(true);
     setTimeout(() => setSavedFlash(false), 3000);
     notify('Landing content updated!');
