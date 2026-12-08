@@ -441,6 +441,7 @@ export function LandingContentEditor({
                     <option value="ended">ended</option>
                   </select>
                 </div>
+                </div>
               </div>
               <textarea
                 rows={2}
