@@ -1040,8 +1040,10 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       notify('Event details updated!');
+      return true;
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Update failed');
+      return false;
     }
   };
 

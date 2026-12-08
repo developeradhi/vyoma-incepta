@@ -471,12 +471,25 @@ export function LandingContentEditor({
                         if (!file) return;
                         const reader = new FileReader();
                         reader.onload = () => {
-                          const result = typeof reader.result === 'string' ? reader.result : '';
-                          if (result) {
-                            setRoundsList((prev) =>
-                              prev.map((row, i) => (i === idx ? { ...row, bannerUrl: result } : row))
-                            );
-                          }
+                          const raw = typeof reader.result === 'string' ? reader.result : '';
+                          if (!raw) return;
+                          const img = new Image();
+                          img.onload = () => {
+                            const maxW = 1200;
+                            const scale = img.width > maxW ? maxW / img.width : 1;
+                            const canvas = document.createElement('canvas');
+                            canvas.width = Math.round(img.width * scale);
+                            canvas.height = Math.round(img.height * scale);
+                            const ctx = canvas.getContext('2d');
+                            if (ctx) {
+                              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                              const compressed = canvas.toDataURL('image/jpeg', 0.82);
+                              setRoundsList((prev) =>
+                                prev.map((row, i) => (i === idx ? { ...row, bannerUrl: compressed } : row))
+                              );
+                            }
+                          };
+                          img.src = raw;
                         };
                         reader.readAsDataURL(file);
                       }}
