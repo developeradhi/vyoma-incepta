@@ -144,10 +144,10 @@ export function EventDetailPage() {
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <ConfettiBurst trigger={confettiTrigger} />
       <Link
-        to="/"
+        to="/schedule"
         className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-[#E8C4B0] hover:text-[#F2D9A6]"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> All Events
+        <ArrowLeft className="h-3.5 w-3.5" /> Back to Schedule
       </Link>
 
       {/* Festival Program Masthead */}

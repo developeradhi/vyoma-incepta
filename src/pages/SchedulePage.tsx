@@ -153,13 +153,13 @@ export function SchedulePage() {
           </div>
         ) : (
           filteredItems.map((item) => (
-            <div key={item.id} className="relative group">
+            <div key={item.id} className={`relative group ${item.isMainEvent ? '' : 'ml-5 sm:ml-9 pl-4 sm:pl-6 border-l-2 border-[#2A2229]'}`}>
               {/* Dot */}
               <div
-                className={`absolute -left-[31px] md:-left-[39px] top-1.5 w-4 h-4 rounded-full border-2 transition-colors ${
+                className={`absolute top-1.5 rounded-full border-2 transition-colors ${
                   item.isMainEvent
-                    ? 'border-[#E8C4B0] bg-[#E8C4B0]'
-                    : 'border-[#2A2229] bg-[#07070A] group-hover:bg-[#E8C4B0] group-hover:border-[#E8C4B0]'
+                    ? '-left-[31px] md:-left-[39px] w-4 h-4 border-[#E8C4B0] bg-[#E8C4B0]'
+                    : '-left-[7px] w-3 h-3 border-[#E8C4B0]/60 bg-[#07070A] group-hover:bg-[#E8C4B0] group-hover:border-[#E8C4B0]'
                 }`}
               />
 
