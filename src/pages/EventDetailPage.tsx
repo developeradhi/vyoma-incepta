@@ -335,28 +335,28 @@ export function EventDetailPage() {
                     )}
                     <p className="mt-0.5 text-xs text-[#4A4843]">{r.description}</p>
                     {(r.requiredPlatform || r.instructions || r.judgingCriteria || r.rules) && (
-                      <div className="mt-3 space-y-2 border-t border-[#E4E0D8] pt-3 text-xs text-[#4A4843]">
+                      <div className="mt-3 space-y-2 border-t border-[#2A2229] pt-3 text-xs text-[#B89AA2]">
                         {r.requiredPlatform && (
                           <div>
-                            <div className="font-mono text-[10px] font-bold uppercase text-[#141413]">Required Platform &amp; Formats</div>
+                            <div className="font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">Required Platform &amp; Formats</div>
                             <p className="mt-0.5 whitespace-pre-line">{r.requiredPlatform}</p>
                           </div>
                         )}
                         {r.instructions && (
                           <div>
-                            <div className="font-mono text-[10px] font-bold uppercase text-[#141413]">Step-by-Step Instructions</div>
+                            <div className="font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">Step-by-Step Instructions</div>
                             <p className="mt-0.5 whitespace-pre-line">{r.instructions}</p>
                           </div>
                         )}
                         {r.judgingCriteria && (
                           <div>
-                            <div className="font-mono text-[10px] font-bold uppercase text-[#141413]">Judging Criteria</div>
+                            <div className="font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">Judging Criteria</div>
                             <p className="mt-0.5 whitespace-pre-line">{r.judgingCriteria}</p>
                           </div>
                         )}
                         {r.rules && (
                           <div>
-                            <div className="font-mono text-[10px] font-bold uppercase text-[#141413]">Rules &amp; Regulations</div>
+                            <div className="font-mono text-[10px] font-bold uppercase text-[#E8C4B0]">Rules &amp; Regulations</div>
                             <p className="mt-0.5 whitespace-pre-line">{r.rules}</p>
                           </div>
                         )}
