@@ -330,7 +330,7 @@ export function EventDetailPage() {
                       <img
                         src={r.bannerUrl}
                         alt={r.title}
-                        className="mt-2 max-h-48 w-full rounded-sm object-cover border border-[#E4E0D8]"
+                        className="mt-2 w-full h-auto rounded-sm object-contain border border-[#E4E0D8]"
                       />
                     )}
                     <p className="mt-0.5 text-xs text-[#4A4843]">{r.description}</p>

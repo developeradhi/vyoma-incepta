@@ -236,7 +236,7 @@ export function SchedulePage() {
                       <img
                         src={item.bannerUrl}
                         alt={item.title}
-                        className="max-h-48 w-full rounded-xl object-cover border border-[#2A2229]"
+                        className="w-full h-auto rounded-xl object-contain border border-[#2A2229]"
                       />
                     )}
                     {item.requiredPlatform && (
