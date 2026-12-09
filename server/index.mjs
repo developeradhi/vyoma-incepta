@@ -3838,8 +3838,17 @@ function isRegistrationClosedByDeadline(ev) {
       const teamCodes = Array.isArray(body?.teamCodes)
         ? body.teamCodes.map((c) => String(c || '').trim()).filter(Boolean)
         : [];
-      if (teamCodes.length === 0) {
-        return send(res, 400, { error: 'Select at least one team to issue certificates to.' });
+      const rawCustom = Array.isArray(body?.customRecipients) ? body.customRecipients : [];
+      const customRecipients = rawCustom
+        .map((c) => ({
+          name: String(c?.name || '').trim().slice(0, 120),
+          email: String(c?.email || '').trim().toLowerCase(),
+          role: String(c?.role || 'volunteer').trim().slice(0, 40),
+        }))
+        .filter((c) => c.name && EMAIL_FORMAT_RE.test(c.email));
+
+      if (teamCodes.length === 0 && customRecipients.length === 0) {
+        return send(res, 400, { error: 'Select at least one team or add an Organizer/Volunteer recipient.' });
       }
       const note = String(body?.note || '').trim().slice(0, 300);
       const rawUpdates = Array.isArray(body?.recipientUpdates) ? body.recipientUpdates : [];
@@ -3860,6 +3869,7 @@ function isRegistrationClosedByDeadline(ev) {
         templateName: tpl.name,
         category: tpl.category,
         teamCodes,
+        customRecipients,
         recipientUpdates,
         note,
         requestedBy: authUser.name,
@@ -3871,6 +3881,45 @@ function isRegistrationClosedByDeadline(ev) {
       saveDb(db);
       persistToSupabase('events', 'upsert', ev);
       return send(res, 201, { ok: true, request: reqItem, event: ev });
+    }
+
+    if (req.method === 'PATCH' && p.match(/^\/api\/events\/[^/]+\/certificates\/requests\/[^/]+$/)) {
+      if (!isCertificateIssuerPlus) {
+        return send(res, 403, { error: 'Certificate Issuer or Superadmin access required' });
+      }
+      const parts = p.split('/');
+      const eventId = parts[3];
+      const reqId = parts[6];
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+      const reqItem = (ev.certificateRequests || []).find((r) => r.id === reqId);
+      if (!reqItem) return send(res, 404, { error: 'Certificate request not found' });
+
+      const body = await readJson(req);
+      if (isSuperAdmin) {
+        const password = String(body?.password || '');
+        if (!password || !verifyPassword(password, BULK_MAIL_PASSWORD_HASH)) {
+          return send(res, 403, { error: 'Invalid bulk password. Edit blocked.' });
+        }
+      } else if (reqItem.status !== 'pending_approval') {
+        return send(res, 403, { error: 'Only pending requests can be edited by Certificate Issuer.' });
+      }
+
+      if (Array.isArray(body?.customRecipients)) {
+        reqItem.customRecipients = body.customRecipients
+          .map((c) => ({
+            name: String(c?.name || '').trim().slice(0, 120),
+            email: String(c?.email || '').trim().toLowerCase(),
+            role: String(c?.role || 'volunteer').trim().slice(0, 40),
+          }))
+          .filter((c) => c.name && EMAIL_FORMAT_RE.test(c.email));
+      }
+      if (body?.note !== undefined) {
+        reqItem.note = String(body.note || '').trim().slice(0, 300);
+      }
+      saveDb(db);
+      persistToSupabase('events', 'upsert', ev);
+      return send(res, 200, { ok: true, request: reqItem, event: ev });
     }
 
     if (req.method === 'PATCH' && p.match(/^\/api\/events\/[^/]+\/certificates\/approve$/)) {

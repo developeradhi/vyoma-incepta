@@ -502,7 +502,7 @@ export function AdminPage() {
   });
 
   const certTemplates = ((mainEvent as unknown as { certificateTemplates?: Array<{ id: string; name: string; category: string; templateUrl: string; uploadedBy: string; uploadedAt: string; status: string; rejectionReason?: string }> })?.certificateTemplates ?? []);
-  const certRequests = ((mainEvent as unknown as { certificateRequests?: Array<{ id: string; templateName: string; category: string; teamCodes: string[]; recipientUpdates?: Array<{ teamCode: string; memberIndex: number; newName?: string; newEmail?: string }>; note?: string; requestedBy: string; requestedAt: string; status: string; rejectionReason?: string }> })?.certificateRequests ?? []);
+  const certRequests = ((mainEvent as unknown as { certificateRequests?: Array<{ id: string; templateName: string; category: string; teamCodes: string[]; customRecipients?: Array<{ name: string; email: string; role: string }>; recipientUpdates?: Array<{ teamCode: string; memberIndex: number; newName?: string; newEmail?: string }>; note?: string; requestedBy: string; requestedAt: string; status: string; rejectionReason?: string }> })?.certificateRequests ?? []);
   const pendingCertCount =
     certTemplates.filter((t) => t.status === 'pending_approval').length +
     certRequests.filter((r) => r.status === 'pending_approval').length;
@@ -1894,8 +1894,19 @@ export function AdminPage() {
                     </span>
                   </div>
                   <div className="font-mono text-[10px] text-[#B89AA2]">
-                    Teams: {reqItem.teamCodes.join(', ')}
+                    {reqItem.teamCodes.length > 0
+                      ? `Teams: ${reqItem.teamCodes.join(', ')}`
+                      : `Organizer / Volunteer Recipients: ${(reqItem.customRecipients || []).length}`}
                   </div>
+                  {Array.isArray(reqItem.customRecipients) && reqItem.customRecipients.length > 0 && (
+                    <div className="rounded border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 font-mono text-[10px] text-sky-200 space-y-0.5">
+                      {reqItem.customRecipients.map((cr, i) => (
+                        <div key={i}>
+                          {cr.role.toUpperCase()}: {cr.name} ({cr.email})
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {Array.isArray(reqItem.recipientUpdates) && reqItem.recipientUpdates.length > 0 && (
                     <div className="rounded border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 font-mono text-[10px] text-amber-200">
                       {reqItem.recipientUpdates.map((u, i) => (

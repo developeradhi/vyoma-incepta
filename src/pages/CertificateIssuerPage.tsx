@@ -46,6 +46,13 @@ export function CertificateIssuerPage() {
   const [editNewName, setEditNewName] = useState('');
   const [editNewEmail, setEditNewEmail] = useState('');
   const [submittingReq, setSubmittingReq] = useState(false);
+  const [staffCertModal, setStaffCertModal] = useState(false);
+  const [staffTemplateId, setStaffTemplateId] = useState('');
+  const [staffName, setStaffName] = useState('');
+  const [staffEmail, setStaffEmail] = useState('');
+  const [staffRole, setStaffRole] = useState<'organizer' | 'volunteer'>('organizer');
+  const [staffRecipients, setStaffRecipients] = useState<Array<{ name: string; email: string; role: string }>>([]);
+  const [submittingStaff, setSubmittingStaff] = useState(false);
 
   const templates = ((mainEvent as unknown as { certificateTemplates?: CertificateTemplate[] })?.certificateTemplates ?? []);
   const requests = ((mainEvent as unknown as { certificateRequests?: CertificateRequest[] })?.certificateRequests ?? []);
@@ -159,16 +166,25 @@ export function CertificateIssuerPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 text-[#F4E9E4]">
-      <div className="border-b border-[#2A2229] pb-4">
-        <span className="font-mono text-xs uppercase tracking-widest text-[#E8C4B0]">
-          Certificate Issuer Console
-        </span>
-        <h1 className="mt-1 font-serif text-3xl font-bold">
-          Certificate Templates &amp; Issuance
-        </h1>
-        <p className="mt-1 text-xs text-[#B89AA2]">
-          Upload certificate templates and assign which certificate each team should receive. All uploads and batches require Superadmin approval.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2A2229] pb-4">
+        <div>
+          <span className="font-mono text-xs uppercase tracking-widest text-[#E8C4B0]">
+            Certificate Issuer Console
+          </span>
+          <h1 className="mt-1 font-serif text-3xl font-bold">
+            Certificate Templates &amp; Issuance
+          </h1>
+          <p className="mt-1 text-xs text-[#B89AA2]">
+            Upload certificate templates and assign which certificate each team, organizer, or volunteer should receive. All uploads and batches require Superadmin approval.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setStaffCertModal(true)}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#E8C4B0] px-4 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
+        >
+          <Award className="h-4 w-4" /> Issue Organizer / Volunteer Certificate
+        </button>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -458,6 +474,129 @@ export function CertificateIssuerPage() {
           ))}
         </div>
       </div>
+
+      {staffCertModal && mainEvent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl border border-[#2A2229] bg-[#101015] p-6 text-[#F4E9E4] shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto">
+            <h3 className="font-serif text-xl font-bold text-[#E8C4B0]">
+              Issue Organizer / Volunteer Certificates
+            </h3>
+            <p className="text-xs text-[#B89AA2]">
+              Enter Organizer or Volunteer details below and submit to Superadmin for approval (proceeds with Superadmin bulk password).
+            </p>
+            <select
+              value={staffTemplateId}
+              onChange={(e) => setStaffTemplateId(e.target.value)}
+              className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] outline-none"
+            >
+              <option value="">Select Organizer / Volunteer Template...</option>
+              {templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.category})
+                </option>
+              ))}
+            </select>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <input
+                value={staffName}
+                onChange={(e) => setStaffName(e.target.value)}
+                placeholder="Full Name"
+                className="rounded-xl border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] outline-none"
+              />
+              <input
+                type="email"
+                value={staffEmail}
+                onChange={(e) => setStaffEmail(e.target.value)}
+                placeholder="Email"
+                className="rounded-xl border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] outline-none"
+              />
+              <select
+                value={staffRole}
+                onChange={(e) => setStaffRole(e.target.value as 'organizer' | 'volunteer')}
+                className="rounded-xl border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] outline-none"
+              >
+                <option value="organizer">Organizer</option>
+                <option value="volunteer">Volunteer</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!staffName.trim() || !staffEmail.trim()) return;
+                setStaffRecipients((prev) => [
+                  ...prev,
+                  { name: staffName.trim(), email: staffEmail.trim().toLowerCase(), role: staffRole },
+                ]);
+                setStaffName('');
+                setStaffEmail('');
+              }}
+              className="rounded-lg border border-[#E8C4B0]/40 px-3 py-1.5 text-xs font-semibold text-[#E8C4B0]"
+            >
+              + Add to Batch ({staffRecipients.length})
+            </button>
+            {staffRecipients.length > 0 && (
+              <div className="space-y-1 rounded-xl border border-[#2A2229] bg-[#07070A] p-3 text-xs">
+                {staffRecipients.map((sr, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-2">
+                    <span>
+                      <strong>{sr.name}</strong> ({sr.email}) • {sr.role}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setStaffRecipients((prev) => prev.filter((_, i) => i !== idx))}
+                      className="text-rose-300"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setStaffCertModal(false)}
+                className="rounded-lg border border-[#2A2229] px-4 py-2 text-xs text-[#B89AA2]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submittingStaff || !staffTemplateId || staffRecipients.length === 0}
+                onClick={async () => {
+                  setSubmittingStaff(true);
+                  try {
+                    const res = await fetch(`/api/events/${mainEvent.id}/certificates/requests`, {
+                      method: 'POST',
+                      headers: authHeaders(),
+                      body: JSON.stringify({
+                        templateId: staffTemplateId,
+                        teamCodes: [],
+                        customRecipients: staffRecipients,
+                        note: 'Organizer / Volunteer Certificate Batch',
+                      }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                      notify(data.error || 'Failed to submit batch');
+                    } else {
+                      notify('Submitted Organizer/Volunteer batch for Superadmin approval.');
+                      setStaffRecipients([]);
+                      setStaffCertModal(false);
+                      window.location.reload();
+                    }
+                  } finally {
+                    setSubmittingStaff(false);
+                  }
+                }}
+                className="rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold text-[#07070A] disabled:opacity-50"
+              >
+                {submittingStaff ? 'Submitting...' : 'Submit for Superadmin Approval'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

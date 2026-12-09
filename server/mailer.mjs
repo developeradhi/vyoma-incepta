@@ -3,6 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import nodemailer from 'nodemailer';
 import QRCode from 'qrcode';
+import sharp from 'sharp';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BIET_LOGO_PATH = path.resolve(__dirname, '../public/brand/biet-emblem.jpg');
@@ -762,6 +764,100 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
 /**
  * 4. Send personalized E-Certificates to all participants on a ticket.
  */
+async function buildPersonalizedCertificate(templateUrl, participantName) {
+  if (!templateUrl || !participantName) return null;
+  try {
+    let mime = '';
+    let bytes = null;
+    if (templateUrl.startsWith('data:')) {
+      const m = templateUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (!m) return null;
+      mime = m[1].toLowerCase();
+      bytes = Buffer.from(m[2], 'base64');
+    } else if (templateUrl.startsWith('https://')) {
+      const r = await fetch(templateUrl, { signal: AbortSignal.timeout(10_000) });
+      if (!r.ok) return null;
+      mime = (r.headers.get('content-type') || '').toLowerCase();
+      bytes = Buffer.from(await r.arrayBuffer());
+    } else {
+      return null;
+    }
+
+    if (mime.includes('pdf') || templateUrl.toLowerCase().endsWith('.pdf')) {
+      try {
+        const pdfImg = sharp(bytes, { density: 300 });
+        const meta = await pdfImg.metadata();
+        const width = meta.width || 1600;
+        const height = meta.height || 1131;
+        const fontSize = Math.max(28, Math.min(72, Math.round(width * 0.042)));
+        const safeText = escapeHtml(participantName);
+        const svgOverlay = Buffer.from(
+          `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">` +
+            `<text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" ` +
+            `font-family="Georgia, 'Times New Roman', serif" font-weight="700" ` +
+            `font-size="${fontSize}" fill="#111827">${safeText}</text>` +
+          `</svg>`
+        );
+        const pngBuffer = await pdfImg
+          .composite([{ input: svgOverlay, top: 0, left: 0 }])
+          .png({ compressionLevel: 9 })
+          .toBuffer();
+        return {
+          buffer: pngBuffer,
+          ext: 'png',
+          contentType: 'image/png',
+        };
+      } catch {
+        const pdfDoc = await PDFDocument.load(bytes);
+        const page = pdfDoc.getPages()[0];
+        if (!page) return null;
+        const font = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+        const { width, height } = page.getSize();
+        const fontSize = Math.max(20, Math.min(38, Math.round(width * 0.042)));
+        const textWidth = font.widthOfTextAtSize(participantName, fontSize);
+        page.drawText(participantName, {
+          x: Math.max(24, (width - textWidth) / 2),
+          y: height * 0.5,
+          size: fontSize,
+          font,
+          color: rgb(0.07, 0.09, 0.15),
+        });
+        return {
+          buffer: Buffer.from(await pdfDoc.save()),
+          ext: 'pdf',
+          contentType: 'application/pdf',
+        };
+      }
+    }
+
+    // Lossless full-resolution PNG output for PNG/JPG templates
+    const meta = await sharp(bytes).metadata();
+    const width = meta.width || 1600;
+    const height = meta.height || 1131;
+    const fontSize = Math.max(28, Math.min(72, Math.round(width * 0.042)));
+    const safeText = escapeHtml(participantName);
+    const svgOverlay = Buffer.from(
+      `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">` +
+        `<text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" ` +
+        `font-family="Georgia, 'Times New Roman', serif" font-weight="700" ` +
+        `font-size="${fontSize}" fill="#111827">${safeText}</text>` +
+      `</svg>`
+    );
+    const pngBuffer = await sharp(bytes)
+      .composite([{ input: svgOverlay, top: 0, left: 0 }])
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    return {
+      buffer: pngBuffer,
+      ext: 'png',
+      contentType: 'image/png',
+    };
+  } catch (err) {
+    console.warn('[mailer] Certificate personalization failed:', err?.message || err);
+    return null;
+  }
+}
+
 export async function sendCertificatesForTicket(ev, ticket) {
   const recipients = getTicketRecipients(ticket);
   if (!recipients.length) return { sent: 0, total: 0 };
@@ -770,11 +866,23 @@ export async function sendCertificatesForTicket(ev, ticket) {
   const teamName = escapeHtml(ticket.teamName);
   const eventDate = escapeHtml(EVENT_SCHEDULE_LABEL);
 
+  const approvedReqs = (ev?.certificateRequests || []).filter(
+    (req) => req.status === 'approved' && Array.isArray(req.teamCodes) && req.teamCodes.includes(ticket.code)
+  );
+  const matchedTplId = approvedReqs[0]?.templateId;
+  const approvedTpl =
+    (matchedTplId && (ev?.certificateTemplates || []).find((t) => t.id === matchedTplId && t.status === 'approved')) ||
+    (ev?.certificateTemplates || []).find((t) => t.status === 'approved') ||
+    null;
+
   let sent = 0;
   for (let i = 0; i < recipients.length; i++) {
     const r = recipients[i];
     const safeName = escapeHtml(r.name);
     const certId = `CERT-${ticket.code}-${i + 1}`;
+    const certFile = approvedTpl
+      ? await buildPersonalizedCertificate(approvedTpl.templateUrl, r.name)
+      : null;
 
     const html = wrapOfficialLayout({
       preheader: `Your official INCEPTA E-Certificate (${certId}) is ready.`,
@@ -811,12 +919,22 @@ export async function sendCertificatesForTicket(ev, ticket) {
       `,
     });
 
+    const attachments = [...getLogoAttachments()];
+    if (certFile) {
+      const safeFile = r.name.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'Participant';
+      attachments.push({
+        filename: `${safeFile}_INCEPTA_Certificate.${certFile.ext}`,
+        content: certFile.buffer,
+        contentType: certFile.contentType,
+      });
+    }
+
     const res = await sendMail({
       to: r.email,
       subject: `INCEPTA E-Certificate — ${r.name} (${certId})`,
       text: `Congratulations ${r.name}!\n\nYou have been awarded an official E-Certificate for participating in ${ev?.title || 'INCEPTA'} (Team: ${ticket.teamName}), organized by VYOMA & UniCS Forum at BIET Davangere.\n\nCertificate ID: ${certId}\nDownload anytime: ${PORTAL_URL}/tickets\nSupport: incepta@bietdvg.edu`,
       html,
-      attachments: getLogoAttachments(),
+      attachments,
     });
     if (res.ok) sent++;
   }
