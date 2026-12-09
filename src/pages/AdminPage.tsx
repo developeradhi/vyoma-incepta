@@ -98,6 +98,45 @@ export function AdminPage() {
   const [saTplCategory, setSaTplCategory] = useState('participation');
   const [saTplUrl, setSaTplUrl] = useState('');
   const [saTplUploading, setSaTplUploading] = useState(false);
+  const [volunteerDataOpen, setVolunteerDataOpen] = useState(false);
+  const [volunteerDataPassword, setVolunteerDataPassword] = useState('');
+  const [volunteerDataError, setVolunteerDataError] = useState('');
+  const [volunteerDataLoading, setVolunteerDataLoading] = useState(false);
+  const [volunteerDataEntries, setVolunteerDataEntries] = useState<Array<{
+    id: string;
+    name: string;
+    email: string;
+    phone: string;
+    usn?: string;
+    department?: string;
+    role: string;
+    submittedAt: string;
+  }> | null>(null);
+
+  const handleLoadVolunteerData = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setVolunteerDataError('');
+    setVolunteerDataLoading(true);
+    try {
+      const res = await fetch('/api/volunteer-certificate-intake/list', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ bulkPassword: volunteerDataPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setVolunteerDataError(data.error || 'Invalid Superadmin bulk password');
+        return;
+      }
+      setVolunteerDataEntries(Array.isArray(data.entries) ? data.entries : []);
+    } catch {
+      setVolunteerDataError('Network error while loading volunteer data');
+    } finally {
+      setVolunteerDataLoading(false);
+    }
+  };
+
   const [attendanceDownloadOpen, setAttendanceDownloadOpen] = useState(false);
   const [attendanceDownloadDay, setAttendanceDownloadDay] = useState<'all' | '1' | '2' | '3'>('all');
   const [attendanceDownloadPassword, setAttendanceDownloadPassword] = useState('');
@@ -717,6 +756,19 @@ export function AdminPage() {
           >
             <Download className="h-3.5 w-3.5 text-emerald-400" /> Export Attendees CSV
           </button>
+          {isSuperAdmin && (
+            <button
+              onClick={() => {
+                setVolunteerDataError('');
+                setVolunteerDataPassword('');
+                setVolunteerDataEntries(null);
+                setVolunteerDataOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] transition-colors"
+            >
+              <UserPlus className="h-3.5 w-3.5 text-amber-400" /> Volunteer Data
+            </button>
+          )}
           {isSuperAdmin && (
             <button
               onClick={() => {
@@ -2928,6 +2980,117 @@ export function AdminPage() {
           </form>
         </div>
       )}
+      {volunteerDataOpen && isSuperAdmin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-3xl rounded-2xl border border-[#2A2229] bg-[#141115] p-6 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[#F4E9E4]">Volunteer Data</h3>
+              <button
+                type="button"
+                onClick={() => setVolunteerDataOpen(false)}
+                className="text-xs text-[#9C8D8B] hover:text-[#F4E9E4]"
+              >
+                Close
+              </button>
+            </div>
+
+            {volunteerDataEntries === null ? (
+              <form onSubmit={handleLoadVolunteerData} className="space-y-4">
+                <p className="text-xs text-[#9C8D8B]">
+                  Enter the Superadmin bulk password to view and export submitted volunteer details.
+                </p>
+                <input
+                  type="password"
+                  required
+                  value={volunteerDataPassword}
+                  onChange={(e) => setVolunteerDataPassword(e.target.value)}
+                  placeholder="Enter Superadmin bulk password"
+                  className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                />
+                {volunteerDataError && <p className="text-xs text-rose-400">{volunteerDataError}</p>}
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setVolunteerDataOpen(false)}
+                    className="rounded-lg border border-[#2A2229] px-4 py-2 text-xs font-semibold text-[#9C8D8B] hover:text-[#F4E9E4]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={volunteerDataLoading || !volunteerDataPassword}
+                    className="rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold uppercase text-[#141115] hover:opacity-90 disabled:opacity-50"
+                  >
+                    {volunteerDataLoading ? 'Verifying...' : 'Unlock Data'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-[#9C8D8B]">
+                    Total submissions: <strong className="text-[#E8C4B0]">{volunteerDataEntries.length}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const headers = ['Name', 'Email', 'Phone', 'USN', 'Department', 'Role', 'Submitted At'];
+                      const rows = volunteerDataEntries.map((v) => [
+                        v.name,
+                        v.email,
+                        v.phone,
+                        v.usn || '',
+                        v.department || '',
+                        v.role,
+                        formatDmyDateTime(v.submittedAt),
+                      ]);
+                      exportToCsv('BIET_Volunteer_Data', headers, rows);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 text-xs font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Export CSV
+                  </button>
+                </div>
+                <div className="overflow-auto rounded-xl border border-[#2A2229] bg-[#0B0A0D]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#2A2229] bg-[#101015] text-[#B89AA2]">
+                      <tr>
+                        <th className="px-3 py-2">Name</th>
+                        <th className="px-3 py-2">Email</th>
+                        <th className="px-3 py-2">Phone</th>
+                        <th className="px-3 py-2">USN</th>
+                        <th className="px-3 py-2">Department</th>
+                        <th className="px-3 py-2">Submitted</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#2A2229]/60 text-[#F4E9E4]">
+                      {volunteerDataEntries.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="px-3 py-6 text-center text-[#9C8D8B]">
+                            No volunteer submissions yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        volunteerDataEntries.map((v) => (
+                          <tr key={v.id}>
+                            <td className="px-3 py-2 font-medium">{v.name}</td>
+                            <td className="px-3 py-2 font-mono text-[11px] text-[#B89AA2]">{v.email}</td>
+                            <td className="px-3 py-2 font-mono text-[11px]">{v.phone}</td>
+                            <td className="px-3 py-2 font-mono text-[11px]">{v.usn || '-'}</td>
+                            <td className="px-3 py-2">{v.department || '-'}</td>
+                            <td className="px-3 py-2 text-[11px] text-[#9C8D8B]">{formatDmyDateTime(v.submittedAt)}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {attendanceDownloadOpen && isSuperAdmin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <form

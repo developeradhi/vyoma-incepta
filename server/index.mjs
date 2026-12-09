@@ -1645,6 +1645,57 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (req.method === 'POST' && p === '/api/volunteer-certificate-intake') {
+      const body = await readJson(req);
+      const name = String(body?.name || '').trim();
+      const email = String(body?.email || '').trim().toLowerCase();
+      const phone = String(body?.phone || '').trim();
+      const usn = String(body?.usn || '').trim().toUpperCase();
+      const department = String(body?.department || '').trim();
+      const role = 'volunteer';
+
+      if (!name || name.length < 2 || name.length > 100) {
+        return send(res, 400, { error: 'Valid full name (2–100 chars) is required' });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return send(res, 400, { error: 'Valid email address is required' });
+      }
+      if (!phone || phone.length < 7 || phone.length > 20) {
+        return send(res, 400, { error: 'Valid phone number is required' });
+      }
+
+      if (!Array.isArray(db.volunteerCertificateIntake)) {
+        db.volunteerCertificateIntake = [];
+      }
+      const existingIdx = db.volunteerCertificateIntake.findIndex(
+        (item) => String(item.email || '').toLowerCase() === email
+      );
+      const entry = {
+        id: existingIdx >= 0 ? db.volunteerCertificateIntake[existingIdx].id : `vci-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name,
+        email,
+        phone,
+        usn,
+        department,
+        role,
+        submittedAt: new Date().toISOString(),
+      };
+      if (existingIdx >= 0) {
+        db.volunteerCertificateIntake[existingIdx] = entry;
+      } else {
+        db.volunteerCertificateIntake.push(entry);
+      }
+      await saveDb();
+      return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'POST' && p === '/api/volunteer-certificate-intake/list') {
+      const body = await readJson(req);
+      const lockCheck = isAdminLockAuthorized(authUser, body?.bulkPassword);
+      if (lockCheck.error) return send(res, lockCheck.status, { error: lockCheck.error });
+      return send(res, 200, { entries: db.volunteerCertificateIntake || [] });
+    }
+
     if (req.method === 'POST' && p === '/api/admin/verify-bulk-password') {
       const body = await readJson(req);
       const lockCheck = isAdminLockAuthorized(authUser, body?.bulkPassword);
