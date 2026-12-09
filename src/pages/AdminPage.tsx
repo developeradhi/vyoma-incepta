@@ -452,8 +452,11 @@ export function AdminPage() {
     'participant',
   ];
 
+  const [userFormMsg, setUserFormMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    setUserFormMsg(null);
     const cleanEmail = email.trim().toLowerCase();
     const cleanName = name.trim();
     if (!cleanName || !cleanEmail) return;
@@ -468,6 +471,9 @@ export function AdminPage() {
       setName('');
       setEmail('');
       setPassword('');
+      setUserFormMsg({ type: 'success', text: `User ${cleanName} (${role}) created successfully.` });
+    } else {
+      setUserFormMsg({ type: 'error', text: 'Failed to create user (email may already exist or server rejected the role).' });
     }
   };
 
@@ -1299,6 +1305,11 @@ export function AdminPage() {
             <UserPlus className="h-3.5 w-3.5" /> Create User
           </button>
         </form>
+        {userFormMsg && (
+          <p className={`text-xs font-medium ${userFormMsg.type === 'success' ? 'text-emerald-400' : 'text-rose-400'}`}>
+            {userFormMsg.text}
+          </p>
+        )}
 
         {/* Search Bar for Assigned Roles */}
         <div className="flex flex-wrap items-center justify-between gap-3">

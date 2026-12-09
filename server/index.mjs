@@ -756,7 +756,7 @@ async function postToSheetsWebhook(sheetsHook, payload) {
 }
 
 const DEFAULT_GOOGLE_SHEETS_WEBHOOK_URL =
-  'https://script.google.com/macros/s/AKfycbxkIrVbqhcpfkyz9j1ZSoD6sJGb5UBx30E7-8CQLfMVtAIPzLrwDz2kTx3rImCnsaU__g/exec';
+  'https://script.google.com/macros/s/AKfycbzvYX95ZPpaZ_3Nc-C__OleOQZjkF1KawbypLL66tU6sIfXsAAyCsk-U4csNHBWw51ajQ/exec';
 
 function toIstDayNumber(isoOrDate) {
   const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
@@ -790,7 +790,7 @@ function getGoogleSheetsHooks(ev) {
   const secondary = clean(
     ev?.secondaryGoogleSheetsWebhook ||
       process.env.SECONDARY_GOOGLE_SHEETS_WEBHOOK_URL ||
-      ''
+      'https://script.google.com/macros/s/AKfycbxoYFZW2zsVLxDfZWZHvmKrgVVmj5s3YhjRJEhAO2IbU_s1EIhLibF3Yp8KTd4HM3qm/exec'
   );
   const hooks = [];
   if (isAllowedWebhookUrl(primary)) hooks.push(primary);
