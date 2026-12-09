@@ -1652,7 +1652,6 @@ export function AdminPage() {
       {/* SECTION 2D: SUPERADMIN ROUND 2 C QUIZ CONTROL PANEL */}
       {activeTab === 'attendance' && (() => {
         const rows = tickets
-          .filter((t) => t.status !== 'cancelled')
           .flatMap((t) => {
             const members = Array.isArray(t.members) && t.members.length > 0 ? t.members : [t.userName || 'Leader'];
             const emails = Array.isArray(t.memberEmails) ? t.memberEmails : [];
