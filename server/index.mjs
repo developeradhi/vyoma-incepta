@@ -449,6 +449,7 @@ function buildTicketSheetPayload(t, db) {
     bookedAt: formatIstTimestamp(t.bookedAt),
     createdAt: formatIstTimestamp(t.bookedAt),
     checkedInAt: t.checkedInAt ? formatIstTimestamp(t.checkedInAt) : '',
+    checkedInBy: t.checkedInBy || '',
   };
 }
 
@@ -1644,6 +1645,13 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (req.method === 'POST' && p === '/api/admin/verify-bulk-password') {
+      const body = await readJson(req);
+      const lockCheck = isAdminLockAuthorized(authUser, body?.bulkPassword);
+      if (lockCheck.error) return send(res, lockCheck.status, { error: lockCheck.error });
+      return send(res, 200, { ok: true });
+    }
+
     // USER MANAGEMENT & VOLUNTEER APPOINTMENTS
     if (req.method === 'GET' && p === '/api/users') {
       if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer or Admin access required' });
@@ -1659,7 +1667,7 @@ const server = http.createServer(async (req, res) => {
       if (String(password).length < 6) {
         return send(res, 400, { error: 'Password must be at least 6 characters' });
       }
-      const allowedRoles = ['participant', 'volunteer', 'supervisor', 'judge', 'treasurer', 'organizer', 'admin', 'superadmin'];
+      const allowedRoles = ['participant', 'volunteer', 'supervisor', 'judge', 'treasurer', 'certificate_issuer', 'organizer', 'admin', 'superadmin'];
       if (!allowedRoles.includes(role)) {
         return send(res, 400, { error: `Invalid role. Allowed roles: ${allowedRoles.join(', ')}` });
       }
@@ -1715,7 +1723,7 @@ const server = http.createServer(async (req, res) => {
       const target = db.users.find((u) => u.id === targetId);
       if (!target) return send(res, 404, { error: 'User not found' });
 
-      const allowedRoles = ['participant', 'volunteer', 'supervisor', 'judge', 'treasurer', 'organizer', 'admin', 'superadmin'];
+      const allowedRoles = ['participant', 'volunteer', 'supervisor', 'judge', 'treasurer', 'certificate_issuer', 'organizer', 'admin', 'superadmin'];
 
       if (body.role !== undefined) {
         if (!allowedRoles.includes(body.role)) {
