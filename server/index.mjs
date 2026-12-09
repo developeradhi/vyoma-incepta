@@ -2056,32 +2056,34 @@ const server = http.createServer(async (req, res) => {
       }
 
       const incomingEmails = new Set([cleanLeaderEmail, ...cleanMembers].filter(Boolean));
-      for (const existing of db.tickets) {
-        if (existing.eventId !== eventId || existing.status === 'cancelled') continue;
-        if (
-          (authUser && existing.userId === authUser.id) ||
-          (cleanLeaderEmail && existing.userEmail && existing.userEmail.toLowerCase() === cleanLeaderEmail)
-        ) {
-          return send(res, 409, {
-            step: 0,
-            field: 'leaderEmail',
-            error: 'This leader email is already registered for this event.',
-          });
-        }
-        const existingEmails = [
-          existing.userEmail ? existing.userEmail.toLowerCase() : '',
-          ...(Array.isArray(existing.memberEmails)
-            ? existing.memberEmails.map((em) => String(em || '').trim().toLowerCase())
-            : []),
-        ].filter(Boolean);
-        const dupEmail = existingEmails.find((em) => incomingEmails.has(em));
-        if (dupEmail) {
-          return send(res, 409, {
-            step: 1,
-            field: 'memberEmail',
-            email: dupEmail,
-            error: `${dupEmail} is already registered in team "${existing.teamName}" for this event.`,
-          });
+      if (authUser?.role !== 'superadmin') {
+        for (const existing of db.tickets) {
+          if (existing.eventId !== eventId || existing.status === 'cancelled') continue;
+          if (
+            (authUser && existing.userId === authUser.id) ||
+            (cleanLeaderEmail && existing.userEmail && existing.userEmail.toLowerCase() === cleanLeaderEmail)
+          ) {
+            return send(res, 409, {
+              step: 0,
+              field: 'leaderEmail',
+              error: 'This leader email is already registered for this event.',
+            });
+          }
+          const existingEmails = [
+            existing.userEmail ? existing.userEmail.toLowerCase() : '',
+            ...(Array.isArray(existing.memberEmails)
+              ? existing.memberEmails.map((em) => String(em || '').trim().toLowerCase())
+              : []),
+          ].filter(Boolean);
+          const dupEmail = existingEmails.find((em) => incomingEmails.has(em));
+          if (dupEmail) {
+            return send(res, 409, {
+              step: 1,
+              field: 'memberEmail',
+              email: dupEmail,
+              error: `${dupEmail} is already registered in team "${existing.teamName}" for this event.`,
+            });
+          }
         }
       }
 
@@ -2162,40 +2164,42 @@ function isRegistrationClosedByDeadline(ev) {
       if (new Set(cleanMemberEmails).size !== cleanMemberEmails.length) {
         return send(res, 400, { error: 'Each team member must have a unique email address.' });
       }
-      if (
-        db.tickets.some(
-          (t) =>
-            t.eventId === eventId &&
-            t.status !== 'cancelled' &&
-            t.teamName &&
-            t.teamName.trim().toLowerCase() === cleanTeamName.toLowerCase()
-        )
-      ) {
-        return send(res, 409, { error: `Team name "${cleanTeamName}" is already registered for this event.` });
-      }
-
-      const leaderEmailLower = authUser.email.toLowerCase();
-      const incomingEmails = new Set([leaderEmailLower, ...cleanMemberEmails]);
-
-      for (const existing of db.tickets) {
-        if (existing.eventId !== eventId || existing.status === 'cancelled') continue;
+      if (authUser.role !== 'superadmin') {
         if (
-          existing.userId === authUser.id ||
-          (existing.userEmail && existing.userEmail.toLowerCase() === leaderEmailLower)
+          db.tickets.some(
+            (t) =>
+              t.eventId === eventId &&
+              t.status !== 'cancelled' &&
+              t.teamName &&
+              t.teamName.trim().toLowerCase() === cleanTeamName.toLowerCase()
+          )
         ) {
-          return send(res, 409, { error: 'You are already registered for this event.' });
+          return send(res, 409, { error: `Team name "${cleanTeamName}" is already registered for this event.` });
         }
-        const existingEmails = [
-          existing.userEmail ? existing.userEmail.toLowerCase() : '',
-          ...(Array.isArray(existing.memberEmails)
-            ? existing.memberEmails.map((em) => String(em || '').trim().toLowerCase())
-            : []),
-        ].filter(Boolean);
-        const dupEmail = existingEmails.find((em) => incomingEmails.has(em));
-        if (dupEmail) {
-          return send(res, 409, {
-            error: `${dupEmail} is already registered in team "${existing.teamName}" for this event.`,
-          });
+
+        const leaderEmailLower = authUser.email.toLowerCase();
+        const incomingEmails = new Set([leaderEmailLower, ...cleanMemberEmails]);
+
+        for (const existing of db.tickets) {
+          if (existing.eventId !== eventId || existing.status === 'cancelled') continue;
+          if (
+            existing.userId === authUser.id ||
+            (existing.userEmail && existing.userEmail.toLowerCase() === leaderEmailLower)
+          ) {
+            return send(res, 409, { error: 'You are already registered for this event.' });
+          }
+          const existingEmails = [
+            existing.userEmail ? existing.userEmail.toLowerCase() : '',
+            ...(Array.isArray(existing.memberEmails)
+              ? existing.memberEmails.map((em) => String(em || '').trim().toLowerCase())
+              : []),
+          ].filter(Boolean);
+          const dupEmail = existingEmails.find((em) => incomingEmails.has(em));
+          if (dupEmail) {
+            return send(res, 409, {
+              error: `${dupEmail} is already registered in team "${existing.teamName}" for this event.`,
+            });
+          }
         }
       }
       const activeCount = db.tickets.filter(
