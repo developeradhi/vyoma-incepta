@@ -1235,9 +1235,37 @@ export function AdminPage() {
             <span className="font-mono text-xs font-semibold uppercase text-[#E8C4B0]">
               Admin &amp; Superadmin Assigned Roles ({assignedRoleUsers.length})
             </span>
-            <span className="text-[11px] text-[#B89AA2]">
-              Superadmin, Admin, Organizer, Treasurer, Judge, Supervisor &amp; Volunteer
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] text-[#B89AA2]">
+                Superadmin, Admin, Organizer, Treasurer, Judge, Supervisor &amp; Volunteer
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const headers = ['Name', 'Email', 'Role', 'College', 'Assigned Event', 'Assigned Room', 'Created At'];
+                  const esc = (v: unknown) => {
+                    const s = String(v ?? '');
+                    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+                  };
+                  const rows = assignedRoleUsers.map((u) =>
+                    [u.name, u.email, u.role, u.college || '', u.assignedEventId || '', u.assignedRoom || '', u.createdAt || '']
+                      .map(esc)
+                      .join(',')
+                  );
+                  const csv = [headers.join(','), ...rows].join('\n');
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `volunteers-and-staff-${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-300 hover:bg-emerald-900/40"
+              >
+                Download CSV
+              </button>
+            </div>
           </div>
           <div className="divide-y divide-[#2A2229]">
             {assignedRoleUsers.length === 0 ? (
