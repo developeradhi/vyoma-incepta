@@ -86,6 +86,19 @@ export function AdminPage() {
 
   const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'self_volunteers' | 'participants' | 'teams' | 'attendance' | 'quiz' | 'certificates' | 'content' | 'broadcast'>('payments');
   const [selfVolunteers, setSelfVolunteers] = useState<Array<{ id: string; name: string; usn: string; email: string; mobile: string; className?: string; section?: string; department?: string; createdAt: string }>>([]);
+
+  useEffect(() => {
+    if (activeTab !== 'self_volunteers') return;
+    const token = localStorage.getItem('vyoma_auth_token') || '';
+    fetch('/api/volunteers/registrations', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.registrations)) setSelfVolunteers(data.registrations);
+      })
+      .catch(() => {});
+  }, [activeTab]);
   const [attDay, setAttDay] = useState<'all' | 'day1' | 'day2' | 'day3'>('day1');
   const [attStatus, setAttStatus] = useState<'all' | 'present' | 'absent'>('all');
   const [attSearch, setAttSearch] = useState('');
@@ -1349,13 +1362,14 @@ export function AdminPage() {
                   <th className="px-4 py-2.5">Email</th>
                   <th className="px-4 py-2.5">Mobile</th>
                   <th className="px-4 py-2.5">Class / Sec / Dept</th>
+                  <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#2A2229]/60">
                 {selfVolunteers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-[#B89AA2]">
-                      Click Refresh to load self-registered volunteers (or share /volunteer-register).
+                    <td colSpan={6} className="px-4 py-8 text-center text-[#B89AA2]">
+                      No self-registered volunteers yet (share /volunteer-register).
                     </td>
                   </tr>
                 ) : (
@@ -1367,6 +1381,50 @@ export function AdminPage() {
                       <td className="px-4 py-2.5 text-[#F4E9E4]">{v.mobile}</td>
                       <td className="px-4 py-2.5 text-[#B89AA2]">
                         {[v.className, v.section, v.department].filter(Boolean).join(' • ') || '—'}
+                      </td>
+                      <td className="px-4 py-2.5 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const name = window.prompt('Edit Name:', v.name);
+                            if (name === null) return;
+                            const usn = window.prompt('Edit USN:', v.usn) ?? v.usn;
+                            const mobile = window.prompt('Edit Mobile:', v.mobile) ?? v.mobile;
+                            const token = localStorage.getItem('vyoma_auth_token') || '';
+                            const res = await fetch(`/api/volunteers/registrations/${v.id}`, {
+                              method: 'PATCH',
+                              headers: {
+                                'Content-Type': 'application/json',
+                                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                              },
+                              body: JSON.stringify({ name, usn, mobile }),
+                            });
+                            if (res.ok) {
+                              const data = await res.json();
+                              setSelfVolunteers((prev) => prev.map((row) => (row.id === v.id ? data.registration : row)));
+                            }
+                          }}
+                          className="rounded border border-[#2A2229] bg-[#101015] px-2 py-1 text-[10px] font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Delete volunteer "${v.name}"?`)) return;
+                            const token = localStorage.getItem('vyoma_auth_token') || '';
+                            const res = await fetch(`/api/volunteers/registrations/${v.id}`, {
+                              method: 'DELETE',
+                              headers: token ? { Authorization: `Bearer ${token}` } : {},
+                            });
+                            if (res.ok) {
+                              setSelfVolunteers((prev) => prev.filter((row) => row.id !== v.id));
+                            }
+                          }}
+                          className="rounded border border-rose-500/40 bg-rose-950/30 px-2 py-1 text-[10px] font-semibold text-rose-300 hover:bg-rose-900/40"
+                        >
+                          Delete
+                        </button>
                       </td>
                     </tr>
                   ))

@@ -3361,6 +3361,41 @@ function isRegistrationClosedByDeadline(ev) {
       });
     }
 
+    if (req.method === 'PATCH' && p.startsWith('/api/volunteers/registrations/')) {
+      if (!isAdminPlus) return send(res, 403, { error: 'Admin access required' });
+      const id = p.split('/').pop();
+      if (!Array.isArray(db.volunteerRegistrations)) db.volunteerRegistrations = [];
+      const idx = db.volunteerRegistrations.findIndex((v) => v.id === id);
+      if (idx === -1) return send(res, 404, { error: 'Volunteer registration not found' });
+      const body = await readJson(req);
+      const cur = db.volunteerRegistrations[idx];
+      db.volunteerRegistrations[idx] = {
+        ...cur,
+        ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
+        ...(body.usn !== undefined ? { usn: String(body.usn).trim().toUpperCase() } : {}),
+        ...(body.email !== undefined ? { email: String(body.email).trim().toLowerCase() } : {}),
+        ...(body.mobile !== undefined ? { mobile: String(body.mobile).replace(/\D/g, '') } : {}),
+        ...(body.className !== undefined ? { className: String(body.className).trim() } : {}),
+        ...(body.section !== undefined ? { section: String(body.section).trim() } : {}),
+        ...(body.department !== undefined ? { department: String(body.department).trim() } : {}),
+      };
+      saveDb(db);
+      return send(res, 200, { ok: true, registration: db.volunteerRegistrations[idx] });
+    }
+
+    if (req.method === 'DELETE' && p.startsWith('/api/volunteers/registrations/')) {
+      if (!isAdminPlus) return send(res, 403, { error: 'Admin access required' });
+      const id = p.split('/').pop();
+      if (!Array.isArray(db.volunteerRegistrations)) db.volunteerRegistrations = [];
+      const before = db.volunteerRegistrations.length;
+      db.volunteerRegistrations = db.volunteerRegistrations.filter((v) => v.id !== id);
+      if (db.volunteerRegistrations.length === before) {
+        return send(res, 404, { error: 'Volunteer registration not found' });
+      }
+      saveDb(db);
+      return send(res, 200, { ok: true });
+    }
+
     if (req.method === 'GET' && p === '/api/verify') {
       const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
       if (!code) return send(res, 400, { verified: false, error: 'Team code is required.' });
