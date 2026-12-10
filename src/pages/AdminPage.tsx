@@ -1244,13 +1244,13 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={() => {
-                  const headers = ['Name', 'Email', 'Role', 'College', 'Assigned Event', 'Assigned Room', 'Created At'];
+                  const headers = ['Name', 'Email', 'Role', 'College', 'Assigned Event', 'Assigned Room'];
                   const esc = (v: unknown) => {
                     const s = String(v ?? '');
                     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
                   };
                   const rows = assignedRoleUsers.map((u) =>
-                    [u.name, u.email, u.role, u.college || '', u.assignedEventId || '', u.assignedRoom || '', u.createdAt || '']
+                    [u.name, u.email, u.role, u.college || '', u.assignedEventId || '', u.assignedRoom || '']
                       .map(esc)
                       .join(',')
                   );
