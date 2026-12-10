@@ -918,6 +918,10 @@ export async function sendCertificatesForTicket(ev, ticket) {
             <td class="btn-col" style="background-color:#111827;border-radius:8px;">
               <a href="${PORTAL_URL}/tickets" class="btn-link" style="display:inline-block;padding:11px 20px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">Download High-Res Certificate &rarr;</a>
             </td>
+            <td style="width:10px;"></td>
+            <td class="btn-col" style="background-color:#9A3412;border-radius:8px;">
+              <a href="${PORTAL_URL}/verify?code=${encodeURIComponent(ticket.code)}" class="btn-link" style="display:inline-block;padding:11px 20px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">Verify Team &rarr;</a>
+            </td>
           </tr>
         </table>
       `,
