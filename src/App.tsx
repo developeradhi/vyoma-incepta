@@ -12,6 +12,7 @@ import { HomePage } from './pages/HomePage';
 const CodeRain = lazy(() => import('./components/CodeRain').then((m) => ({ default: m.CodeRain })));
 
 const SchedulePage = lazy(() => import('./pages/SchedulePage').then((m) => ({ default: m.SchedulePage })));
+const VerifyPage = lazy(() => import('./pages/VerifyPage').then((m) => ({ default: m.VerifyPage })));
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then((m) => ({ default: m.EventDetailPage })));
 const TicketsAndSubmissionsPage = lazy(() => import('./pages/TicketsAndSubmissionsPage').then((m) => ({ default: m.TicketsAndSubmissionsPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -234,6 +235,7 @@ function AppShell({
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/schedule" element={<SchedulePage />} />
+            <Route path="/verify" element={<VerifyPage />} />
             <Route path="/live" element={<LiveLeaderboardPage />} />
             <Route path="/event/:id" element={<EventDetailPage />} />
             <Route path="/tickets" element={<TicketsAndSubmissionsPage />} />

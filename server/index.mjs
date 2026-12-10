@@ -3327,6 +3327,24 @@ function isRegistrationClosedByDeadline(ev) {
       }, 5000);
       quizFlushTimers.set(ev.id, { timer, db: targetDb, ev });
     };
+    if (req.method === 'GET' && p === '/api/verify') {
+      const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
+      if (!code) return send(res, 400, { verified: false, error: 'Team code is required.' });
+      const ticket = db.tickets.find(
+        (t) => t.code?.toUpperCase() === code || t.id?.toUpperCase() === code
+      );
+      if (!ticket) {
+        return send(res, 404, { verified: false, error: 'No matching team found.' });
+      }
+      return send(res, 200, {
+        verified: true,
+        code: ticket.code,
+        teamName: ticket.teamName,
+        eventTitle: ticket.eventTitle,
+        status: ticket.status,
+      });
+    }
+
     if (req.method === 'GET' && p === '/api/quiz/state') {
       if (!authUser) return send(res, 401, { error: 'Please sign in to access the quiz.' });
       const eventId = url.searchParams.get('eventId') || 'evt-hackbiet';
