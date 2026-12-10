@@ -3327,6 +3327,40 @@ function isRegistrationClosedByDeadline(ev) {
       }, 5000);
       quizFlushTimers.set(ev.id, { timer, db: targetDb, ev });
     };
+    if (req.method === 'POST' && p === '/api/volunteers/register') {
+      const body = await readJson(req);
+      const name = String(body.name || '').trim();
+      const usn = String(body.usn || '').trim().toUpperCase();
+      const email = String(body.email || '').trim().toLowerCase();
+      const mobile = String(body.mobile || '').replace(/\D/g, '');
+      if (name.length < 2) return send(res, 400, { error: 'Name is required.' });
+      if (usn.length < 3) return send(res, 400, { error: 'USN is required.' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: 'Valid email is required.' });
+      if (mobile.length !== 10) return send(res, 400, { error: 'Valid 10-digit mobile number is required.' });
+      if (!Array.isArray(db.volunteerRegistrations)) db.volunteerRegistrations = [];
+      const entry = {
+        id: makeUniqueId('vr'),
+        name,
+        usn,
+        email,
+        mobile,
+        className: String(body.className || '').trim(),
+        section: String(body.section || '').trim(),
+        department: String(body.department || '').trim(),
+        createdAt: new Date().toISOString(),
+      };
+      db.volunteerRegistrations.push(entry);
+      saveDb(db);
+      return send(res, 201, { ok: true, registration: entry });
+    }
+
+    if (req.method === 'GET' && p === '/api/volunteers/registrations') {
+      if (!isAdminPlus) return send(res, 403, { error: 'Admin access required' });
+      return send(res, 200, {
+        registrations: Array.isArray(db.volunteerRegistrations) ? db.volunteerRegistrations : [],
+      });
+    }
+
     if (req.method === 'GET' && p === '/api/verify') {
       const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
       if (!code) return send(res, 400, { verified: false, error: 'Team code is required.' });

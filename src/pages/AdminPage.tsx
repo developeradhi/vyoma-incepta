@@ -84,7 +84,8 @@ export function AdminPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('organizer');
 
-  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'participants' | 'teams' | 'attendance' | 'quiz' | 'certificates' | 'content' | 'broadcast'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'self_volunteers' | 'participants' | 'teams' | 'attendance' | 'quiz' | 'certificates' | 'content' | 'broadcast'>('payments');
+  const [selfVolunteers, setSelfVolunteers] = useState<Array<{ id: string; name: string; usn: string; email: string; mobile: string; className?: string; section?: string; department?: string; createdAt: string }>>([]);
   const [attDay, setAttDay] = useState<'all' | 'day1' | 'day2' | 'day3'>('day1');
   const [attStatus, setAttStatus] = useState<'all' | 'present' | 'absent'>('all');
   const [attSearch, setAttSearch] = useState('');
@@ -514,6 +515,7 @@ export function AdminPage() {
   const adminTabs: { id: typeof activeTab; label: string; badge?: number }[] = [
     { id: 'payments', label: 'UPI Payments', badge: pendingPayments.length || undefined },
     { id: 'users', label: 'Assigned Roles', badge: assignedRoleUsers.length || undefined },
+    { id: 'self_volunteers', label: 'Self-Registered Volunteers', badge: selfVolunteers.length || undefined },
     { id: 'participants', label: 'Signed-Up Accounts', badge: selfRegisteredUsers.length || undefined },
     { id: 'teams', label: 'Registered Teams', badge: tickets.length || undefined },
     { id: 'attendance', label: 'Attendance' },
@@ -1281,6 +1283,100 @@ export function AdminPage() {
       )}
 
       {/* SECTION 2B: SEPARATE SIGNED-UP PARTICIPANT ACCOUNTS & TEAM REGISTRATIONS */}
+      {activeTab === 'self_volunteers' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2A2229] bg-[#101015] p-4">
+            <div>
+              <div className="font-mono text-xs font-bold uppercase text-[#E8C4B0]">
+                Self-Registered Volunteers ({selfVolunteers.length})
+              </div>
+              <p className="mt-0.5 text-[11px] text-[#B89AA2]">
+                Public registration link: <code className="text-[#E8C4B0]">/volunteer-register</code>
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const token = localStorage.getItem('vyoma_auth_token') || '';
+                  const res = await fetch('/api/volunteers/registrations', {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                  });
+                  if (res.ok) {
+                    const data = await res.json();
+                    setSelfVolunteers(Array.isArray(data.registrations) ? data.registrations : []);
+                  }
+                }}
+                className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 font-mono text-[11px] font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
+              >
+                Refresh
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const headers = ['Name', 'USN', 'Email', 'Mobile', 'Class', 'Section', 'Department', 'Submitted At'];
+                  const esc = (v: unknown) => {
+                    const s = String(v ?? '');
+                    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+                  };
+                  const rows = selfVolunteers.map((v) =>
+                    [v.name, v.usn, v.email, v.mobile, v.className || '', v.section || '', v.department || '', v.createdAt || '']
+                      .map(esc)
+                      .join(',')
+                  );
+                  const csv = [headers.join(','), ...rows].join('\n');
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `self-registered-volunteers-${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-3 py-1.5 font-mono text-[11px] font-semibold text-emerald-300 hover:bg-emerald-900/40"
+              >
+                Download CSV
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-[#2A2229] bg-[#0B0A0F]">
+            <table className="w-full text-left font-mono text-xs text-[#F4E9E4]">
+              <thead className="border-b border-[#2A2229] bg-[#101015] text-[10px] uppercase text-[#B89AA2]">
+                <tr>
+                  <th className="px-4 py-2.5">Name</th>
+                  <th className="px-4 py-2.5">USN</th>
+                  <th className="px-4 py-2.5">Email</th>
+                  <th className="px-4 py-2.5">Mobile</th>
+                  <th className="px-4 py-2.5">Class / Sec / Dept</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#2A2229]/60">
+                {selfVolunteers.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-[#B89AA2]">
+                      Click Refresh to load self-registered volunteers (or share /volunteer-register).
+                    </td>
+                  </tr>
+                ) : (
+                  selfVolunteers.map((v) => (
+                    <tr key={v.id} className="hover:bg-[#101015]/60">
+                      <td className="px-4 py-2.5 font-sans font-semibold text-[#F4E9E4]">{v.name}</td>
+                      <td className="px-4 py-2.5 text-[#E8C4B0]">{v.usn}</td>
+                      <td className="px-4 py-2.5 text-[#B89AA2]">{v.email}</td>
+                      <td className="px-4 py-2.5 text-[#F4E9E4]">{v.mobile}</td>
+                      <td className="px-4 py-2.5 text-[#B89AA2]">
+                        {[v.className, v.section, v.department].filter(Boolean).join(' • ') || '—'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {activeTab === 'participants' && (
       <section className="space-y-6">
         <div className="space-y-3">
