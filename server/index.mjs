@@ -3337,6 +3337,8 @@ function isRegistrationClosedByDeadline(ev) {
       if (usn.length < 3) return send(res, 400, { error: 'USN is required.' });
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: 'Valid email is required.' });
       if (mobile.length !== 10) return send(res, 400, { error: 'Valid 10-digit mobile number is required.' });
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      if (mainEv && !Array.isArray(mainEv.volunteerRegistrations)) mainEv.volunteerRegistrations = [];
       if (!Array.isArray(db.volunteerRegistrations)) db.volunteerRegistrations = [];
       const entry = {
         id: makeUniqueId('vr'),
@@ -3349,16 +3351,25 @@ function isRegistrationClosedByDeadline(ev) {
         department: String(body.department || '').trim(),
         createdAt: new Date().toISOString(),
       };
-      db.volunteerRegistrations.push(entry);
+      if (mainEv) {
+        mainEv.volunteerRegistrations.push(entry);
+        persistToSupabase('events', 'upsert', mainEv);
+      } else {
+        db.volunteerRegistrations.push(entry);
+      }
       saveDb(db);
       return send(res, 201, { ok: true, registration: entry });
     }
 
     if (req.method === 'GET' && p === '/api/volunteers/registrations') {
       if (!isAdminPlus) return send(res, 403, { error: 'Admin access required' });
-      return send(res, 200, {
-        registrations: Array.isArray(db.volunteerRegistrations) ? db.volunteerRegistrations : [],
-      });
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      const list = Array.isArray(mainEv?.volunteerRegistrations)
+        ? mainEv.volunteerRegistrations
+        : Array.isArray(db.volunteerRegistrations)
+          ? db.volunteerRegistrations
+          : [];
+      return send(res, 200, { registrations: list });
     }
 
     if (req.method === 'PATCH' && p.startsWith('/api/volunteers/registrations/')) {
@@ -3367,11 +3378,14 @@ function isRegistrationClosedByDeadline(ev) {
       const lockFail = checkAdminLockPassword(body.password);
       if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const id = p.split('/').pop();
-      if (!Array.isArray(db.volunteerRegistrations)) db.volunteerRegistrations = [];
-      const idx = db.volunteerRegistrations.findIndex((v) => v.id === id);
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      const list = Array.isArray(mainEv?.volunteerRegistrations)
+        ? mainEv.volunteerRegistrations
+        : (db.volunteerRegistrations = Array.isArray(db.volunteerRegistrations) ? db.volunteerRegistrations : []);
+      const idx = list.findIndex((v) => v.id === id);
       if (idx === -1) return send(res, 404, { error: 'Volunteer registration not found' });
-      const cur = db.volunteerRegistrations[idx];
-      db.volunteerRegistrations[idx] = {
+      const cur = list[idx];
+      list[idx] = {
         ...cur,
         ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
         ...(body.usn !== undefined ? { usn: String(body.usn).trim().toUpperCase() } : {}),
@@ -3382,7 +3396,8 @@ function isRegistrationClosedByDeadline(ev) {
         ...(body.department !== undefined ? { department: String(body.department).trim() } : {}),
       };
       saveDb(db);
-      return send(res, 200, { ok: true, registration: db.volunteerRegistrations[idx] });
+      if (mainEv) persistToSupabase('events', 'upsert', mainEv);
+      return send(res, 200, { ok: true, registration: list[idx] });
     }
 
     if (req.method === 'DELETE' && p.startsWith('/api/volunteers/registrations/')) {
@@ -3391,6 +3406,17 @@ function isRegistrationClosedByDeadline(ev) {
       const lockFail = checkAdminLockPassword(body.password);
       if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const id = p.split('/').pop();
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      if (mainEv && Array.isArray(mainEv.volunteerRegistrations)) {
+        const before = mainEv.volunteerRegistrations.length;
+        mainEv.volunteerRegistrations = mainEv.volunteerRegistrations.filter((v) => v.id !== id);
+        if (mainEv.volunteerRegistrations.length === before) {
+          return send(res, 404, { error: 'Volunteer registration not found' });
+        }
+        saveDb(db);
+        persistToSupabase('events', 'upsert', mainEv);
+        return send(res, 200, { ok: true });
+      }
       if (!Array.isArray(db.volunteerRegistrations)) db.volunteerRegistrations = [];
       const before = db.volunteerRegistrations.length;
       db.volunteerRegistrations = db.volunteerRegistrations.filter((v) => v.id !== id);
