@@ -1390,6 +1390,8 @@ export function AdminPage() {
                             if (name === null) return;
                             const usn = window.prompt('Edit USN:', v.usn) ?? v.usn;
                             const mobile = window.prompt('Edit Mobile:', v.mobile) ?? v.mobile;
+                            const password = window.prompt('Enter Superadmin / DB Reset password to save changes:');
+                            if (!password || !password.trim()) return;
                             const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
                             const res = await fetch(`/api/volunteers/registrations/${v.id}`, {
                               method: 'PATCH',
@@ -1397,7 +1399,7 @@ export function AdminPage() {
                                 'Content-Type': 'application/json',
                                 ...(token ? { Authorization: `Bearer ${token}` } : {}),
                               },
-                              body: JSON.stringify({ name, usn, mobile }),
+                              body: JSON.stringify({ name, usn, mobile, password: password.trim() }),
                             });
                             if (res.ok) {
                               const data = await res.json();
@@ -1411,11 +1413,16 @@ export function AdminPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            if (!window.confirm(`Delete volunteer "${v.name}"?`)) return;
+                            const password = window.prompt(`Enter Superadmin / DB Reset password to delete "${v.name}":`);
+                            if (!password || !password.trim()) return;
                             const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
                             const res = await fetch(`/api/volunteers/registrations/${v.id}`, {
                               method: 'DELETE',
-                              headers: token ? { Authorization: `Bearer ${token}` } : {},
+                              headers: {
+                                'Content-Type': 'application/json',
+                                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                              },
+                              body: JSON.stringify({ password: password.trim() }),
                             });
                             if (res.ok) {
                               setSelfVolunteers((prev) => prev.filter((row) => row.id !== v.id));

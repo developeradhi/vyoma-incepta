@@ -3363,11 +3363,13 @@ function isRegistrationClosedByDeadline(ev) {
 
     if (req.method === 'PATCH' && p.startsWith('/api/volunteers/registrations/')) {
       if (!isAdminPlus) return send(res, 403, { error: 'Admin access required' });
+      const body = await readJson(req);
+      const lockFail = checkAdminLockPassword(body.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const id = p.split('/').pop();
       if (!Array.isArray(db.volunteerRegistrations)) db.volunteerRegistrations = [];
       const idx = db.volunteerRegistrations.findIndex((v) => v.id === id);
       if (idx === -1) return send(res, 404, { error: 'Volunteer registration not found' });
-      const body = await readJson(req);
       const cur = db.volunteerRegistrations[idx];
       db.volunteerRegistrations[idx] = {
         ...cur,
@@ -3385,6 +3387,9 @@ function isRegistrationClosedByDeadline(ev) {
 
     if (req.method === 'DELETE' && p.startsWith('/api/volunteers/registrations/')) {
       if (!isAdminPlus) return send(res, 403, { error: 'Admin access required' });
+      const body = await readJson(req);
+      const lockFail = checkAdminLockPassword(body.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const id = p.split('/').pop();
       if (!Array.isArray(db.volunteerRegistrations)) db.volunteerRegistrations = [];
       const before = db.volunteerRegistrations.length;
