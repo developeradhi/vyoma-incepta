@@ -89,7 +89,7 @@ export function AdminPage() {
 
   useEffect(() => {
     if (activeTab !== 'self_volunteers') return;
-    const token = localStorage.getItem('vyoma_auth_token') || '';
+    const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
     fetch('/api/volunteers/registrations', {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
@@ -1311,7 +1311,7 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  const token = localStorage.getItem('vyoma_auth_token') || '';
+                  const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
                   const res = await fetch('/api/volunteers/registrations', {
                     headers: token ? { Authorization: `Bearer ${token}` } : {},
                   });
@@ -1390,7 +1390,7 @@ export function AdminPage() {
                             if (name === null) return;
                             const usn = window.prompt('Edit USN:', v.usn) ?? v.usn;
                             const mobile = window.prompt('Edit Mobile:', v.mobile) ?? v.mobile;
-                            const token = localStorage.getItem('vyoma_auth_token') || '';
+                            const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
                             const res = await fetch(`/api/volunteers/registrations/${v.id}`, {
                               method: 'PATCH',
                               headers: {
@@ -1412,7 +1412,7 @@ export function AdminPage() {
                           type="button"
                           onClick={async () => {
                             if (!window.confirm(`Delete volunteer "${v.name}"?`)) return;
-                            const token = localStorage.getItem('vyoma_auth_token') || '';
+                            const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
                             const res = await fetch(`/api/volunteers/registrations/${v.id}`, {
                               method: 'DELETE',
                               headers: token ? { Authorization: `Bearer ${token}` } : {},
