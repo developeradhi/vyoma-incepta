@@ -423,9 +423,13 @@ export async function sendTeamRegistrationEmail(ev, ticket) {
     const subtitle = leaderPending
       ? 'Your team registration is recorded. Please wait for payment confirmation.'
       : `Your registration in team ${ticket.teamName} (${ticket.code}) is confirmed.`;
-    const footerNote = leaderPending
+    const verifyUrl = `${process.env.APP_BASE_URL || 'https://incepta.vyoma.cc.cd'}/verify?code=${encodeURIComponent(ticket.code)}`;
+    const memberVerifyNote = isLeader
+      ? ` Team Verification Link (Backup for all members): ${verifyUrl}`
+      : ` Verify your registration anytime: ${verifyUrl}`;
+    const footerNote = (leaderPending
       ? `Please wait for payment confirmation. Once our Treasurer verifies your UPI payment (note: ${teamName} / ${code}), each team member will receive their individual 3-Day QR Pass by email.`
-      : 'Welcome to INCEPTA! Your registration is confirmed and your individual 3-Day QR Pass will arrive shortly.';
+      : 'Welcome to INCEPTA! Your registration is confirmed and your individual 3-Day QR Pass will arrive shortly.') + memberVerifyNote;
 
     const html = wrapOfficialLayout({
       preheader: leaderPending
