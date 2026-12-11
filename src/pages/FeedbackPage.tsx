@@ -2,11 +2,17 @@ import { useState } from 'react';
 import { ArrowLeft, CheckCircle2, MessageSquare, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-const ROUNDS = [
-  'Round 1: Creative Design Challenge (Canva)',
-  'Round 2: C Programming Quiz',
-  'Round 3: Website Building Challenge (Google AI Studio)',
-  'Overall INCEPTA 2026 Experience',
+interface SectionFeedback {
+  rating: number;
+  comments: string;
+}
+
+const SECTIONS: Array<{ key: 'round1' | 'round2' | 'round3' | 'volunteering' | 'organizing'; label: string; placeholder: string }> = [
+  { key: 'round1', label: 'Round 1: Creative Design Challenge (Canva)', placeholder: 'Your personalized feedback for Round 1...' },
+  { key: 'round2', label: 'Round 2: C Programming Quiz', placeholder: 'Your personalized feedback for Round 2...' },
+  { key: 'round3', label: 'Round 3: Website Building Challenge (Google AI Studio)', placeholder: 'Your personalized feedback for Round 3...' },
+  { key: 'volunteering', label: 'Volunteering Feedback', placeholder: 'Feedback about volunteers, check-in & support...' },
+  { key: 'organizing', label: 'Organizing & Overall Event Feedback', placeholder: 'Feedback about event organization, schedule & venue...' },
 ];
 
 export default function FeedbackPage() {
@@ -14,9 +20,13 @@ export default function FeedbackPage() {
   const [teamName, setTeamName] = useState('');
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupError, setLookupError] = useState('');
-  const [round, setRound] = useState(ROUNDS[0]);
-  const [rating, setRating] = useState(5);
-  const [comments, setComments] = useState('');
+  const [sections, setSections] = useState<Record<string, SectionFeedback>>({
+    round1: { rating: 5, comments: '' },
+    round2: { rating: 5, comments: '' },
+    round3: { rating: 5, comments: '' },
+    volunteering: { rating: 5, comments: '' },
+    organizing: { rating: 5, comments: '' },
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -42,6 +52,13 @@ export default function FeedbackPage() {
     }
   };
 
+  const updateSection = (key: string, patch: Partial<SectionFeedback>) => {
+    setSections((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], ...patch },
+    }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -53,9 +70,7 @@ export default function FeedbackPage() {
         body: JSON.stringify({
           teamCode: teamCode.trim().toUpperCase(),
           teamName: teamName.trim(),
-          round,
-          rating,
-          comments: comments.trim(),
+          sections,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -73,7 +88,7 @@ export default function FeedbackPage() {
 
   return (
     <div className="min-h-screen bg-[#07070A] px-4 py-12 text-[#F4E9E4]">
-      <div className="mx-auto max-w-lg">
+      <div className="mx-auto max-w-2xl">
         <Link
           to="/"
           className="mb-6 inline-flex items-center gap-1.5 text-xs font-medium text-[#B89AA2] hover:text-[#E8C4B0]"
@@ -88,10 +103,10 @@ export default function FeedbackPage() {
             </div>
             <div>
               <h1 className="font-serif text-xl font-bold text-[#F4E9E4]">
-                Round-Wise Feedback
+                INCEPTA 2026 — Complete Feedback
               </h1>
               <p className="text-xs text-[#B89AA2]">
-                INCEPTA 2026 — BIET Davangere
+                Round-wise, Volunteering &amp; Organizing Feedback — BIET Davangere
               </p>
             </div>
           </div>
@@ -101,23 +116,11 @@ export default function FeedbackPage() {
               <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-400" />
               <h2 className="text-sm font-bold text-emerald-300">Feedback Submitted</h2>
               <p className="text-xs text-[#C8B2B9]">
-                Thank you, <span className="font-semibold text-white">{teamName}</span> ({teamCode}). Your feedback for{' '}
-                <span className="text-[#E8C4B0]">{round}</span> has been recorded.
+                Thank you, <span className="font-semibold text-white">{teamName}</span> ({teamCode}). All your round-wise, volunteering, and organizing feedback has been recorded.
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setComments('');
-                  setRating(5);
-                  setSubmitted(false);
-                }}
-                className="rounded-lg border border-[#2A2229] bg-[#141115] px-4 py-2 text-xs font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
-              >
-                Submit Feedback for Another Round
-              </button>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <form onSubmit={handleSubmit} className="mt-6 space-y-6">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#E8C4B0]">
@@ -157,69 +160,51 @@ export default function FeedbackPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#E8C4B0]">
-                  Round *
-                </label>
-                <select
-                  value={round}
-                  onChange={(e) => setRound(e.target.value)}
-                  className="w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
-                >
-                  {ROUNDS.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#E8C4B0]">
-                  Rating *
-                </label>
-                <div className="flex items-center gap-2">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setRating(star)}
-                      aria-label={`Rate ${star} stars`}
-                      className="rounded-lg border border-[#2A2229] bg-[#07070A] p-2 hover:border-[#E8C4B0]"
-                    >
-                      <Star
-                        className={`h-5 w-5 ${
-                          star <= rating ? 'fill-[#E8C4B0] text-[#E8C4B0]' : 'text-[#5A4B50]'
-                        }`}
-                      />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#E8C4B0]">
-                  Feedback / Suggestions *
-                </label>
-                <textarea
-                  required
-                  rows={4}
-                  maxLength={2000}
-                  value={comments}
-                  onChange={(e) => setComments(e.target.value)}
-                  placeholder="Share your experience, suggestions, or issues faced in this round..."
-                  className="w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
-                />
-              </div>
+              {SECTIONS.map((sec) => {
+                const state = sections[sec.key];
+                return (
+                  <div key={sec.key} className="rounded-xl border border-[#2A2229] bg-[#0B0A0F] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#E8C4B0]">{sec.label} *</span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => updateSection(sec.key, { rating: star })}
+                            aria-label={`${sec.label} ${star} stars`}
+                            className="rounded p-1 hover:bg-[#1A161D]"
+                          >
+                            <Star
+                              className={`h-4 w-4 ${
+                                star <= state.rating ? 'fill-[#E8C4B0] text-[#E8C4B0]' : 'text-[#5A4B50]'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <textarea
+                      required
+                      rows={2}
+                      maxLength={1500}
+                      value={state.comments}
+                      onChange={(e) => updateSection(sec.key, { comments: e.target.value })}
+                      placeholder={sec.placeholder}
+                      className="w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                    />
+                  </div>
+                );
+              })}
 
               {error && <p className="text-xs text-rose-400">{error}</p>}
 
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || !teamName}
                 className="w-full rounded-lg bg-[#E8C4B0] py-2.5 text-xs font-bold uppercase tracking-wider text-[#07070A] hover:bg-[#F2D9A6] disabled:opacity-50 transition-colors"
               >
-                {busy ? 'Submitting...' : 'Submit Feedback'}
+                {busy ? 'Submitting...' : 'Submit All Feedback'}
               </button>
             </form>
           )}

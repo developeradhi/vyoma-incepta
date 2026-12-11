@@ -1721,18 +1721,28 @@ const server = http.createServer(async (req, res) => {
         return send(res, 404, { error: 'Invalid Team ID / Pass Code' });
       }
       const teamName = String(ticket.teamName || body?.teamName || '').trim();
-      const round = String(body?.round || '').trim();
-      const rating = Math.min(5, Math.max(1, Number(body?.rating) || 5));
-      const comments = String(body?.comments || '').trim().slice(0, 2000);
+      const rawSections = body?.sections && typeof body.sections === 'object' ? body.sections : null;
 
-      if (!teamCode || teamCode.length < 3 || teamCode.length > 30) {
-        return send(res, 400, { error: 'Valid Team ID / Pass Code is required' });
+      if (!teamCode || !teamName) {
+        return send(res, 400, { error: 'Valid Team ID and Team Name are required' });
       }
-      if (!teamName || teamName.length < 2 || teamName.length > 120) {
-        return send(res, 400, { error: 'Valid Team Name is required' });
+      if (!rawSections) {
+        return send(res, 400, { error: 'All feedback sections are required' });
       }
-      if (!round || !comments) {
-        return send(res, 400, { error: 'Round and feedback comments are required' });
+
+      const cleanSection = (s) => ({
+        rating: Math.min(5, Math.max(1, Number(s?.rating) || 5)),
+        comments: String(s?.comments || '').trim().slice(0, 1500),
+      });
+      const sections = {
+        round1: cleanSection(rawSections.round1),
+        round2: cleanSection(rawSections.round2),
+        round3: cleanSection(rawSections.round3),
+        volunteering: cleanSection(rawSections.volunteering),
+        organizing: cleanSection(rawSections.organizing),
+      };
+      if (Object.values(sections).some((s) => !s.comments)) {
+        return send(res, 400, { error: 'Please fill in written feedback for every section' });
       }
 
       if (!Array.isArray(db.feedbacks)) db.feedbacks = [];
@@ -1740,9 +1750,7 @@ const server = http.createServer(async (req, res) => {
         id: `fb-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         teamCode,
         teamName,
-        round,
-        rating,
-        comments,
+        sections,
         submittedAt: new Date().toISOString(),
       };
       db.feedbacks.push(entry);
