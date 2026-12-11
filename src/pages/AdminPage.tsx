@@ -136,9 +136,13 @@ export function AdminPage() {
     setVolunteerDataError('');
     setVolunteerDataLoading(true);
     try {
+      const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token');
       const res = await fetch('/api/volunteer-certificate-intake/list', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         credentials: 'include',
         body: JSON.stringify({ bulkPassword: volunteerDataPassword }),
       });
@@ -166,9 +170,13 @@ export function AdminPage() {
     setAttendanceDownloadError('');
     setAttendanceDownloadLoading(true);
     try {
+      const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token');
       const res = await fetch('/api/admin/verify-bulk-password', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         credentials: 'include',
         body: JSON.stringify({ bulkPassword: attendanceDownloadPassword }),
       });
