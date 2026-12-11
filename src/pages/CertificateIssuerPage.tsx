@@ -234,12 +234,20 @@ export function CertificateIssuerPage() {
             <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">
               Template File (PNG/JPG/PDF ≤ 450KB) or HTTPS Link
             </label>
-            <input
-              type="file"
-              accept="image/*,application/pdf"
-              onChange={handleFileSelect}
-              className="mb-2 block w-full text-xs text-[#B89AA2]"
-            />
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <label className="cursor-pointer rounded-xl border border-[#E8C4B0]/60 bg-[#101015] px-4 py-2 font-mono text-xs font-semibold text-[#E8C4B0] transition hover:bg-[#1A161C]">
+                Choose File
+                <input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={handleFileSelect}
+                  className="hidden"
+                />
+              </label>
+              {tplUrl.startsWith('data:') && (
+                <span className="font-mono text-[11px] text-emerald-400">✓ File loaded</span>
+              )}
+            </div>
             <input
               required
               value={tplUrl}

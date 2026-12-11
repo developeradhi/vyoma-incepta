@@ -344,10 +344,12 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         payments?: Payment[];
       }>('/api/bootstrap');
       if (!data.user) {
-        clearStoredToken();
-        setCurrentUser(null);
-        setAdminUnlocked(false);
-        return null;
+        if (!currentUser) {
+          clearStoredToken();
+          setCurrentUser(null);
+          setAdminUnlocked(false);
+        }
+        return currentUser;
       }
       setStoredToken(token, data.user.role);
       setCurrentUser(data.user);

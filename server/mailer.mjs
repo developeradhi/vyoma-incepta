@@ -423,9 +423,13 @@ export async function sendTeamRegistrationEmail(ev, ticket) {
     const subtitle = leaderPending
       ? 'Your team registration is recorded. Please wait for payment confirmation.'
       : `Your registration in team ${ticket.teamName} (${ticket.code}) is confirmed.`;
-    const footerNote = leaderPending
+    const verifyUrl = `${process.env.APP_BASE_URL || 'https://incepta.vyoma.cc.cd'}/verify?code=${encodeURIComponent(ticket.code)}`;
+    const memberVerifyNote = isLeader
+      ? ` Team Verification Link (Backup for all members): ${verifyUrl}`
+      : ` Verify your registration anytime: ${verifyUrl}`;
+    const footerNote = (leaderPending
       ? `Please wait for payment confirmation. Once our Treasurer verifies your UPI payment (note: ${teamName} / ${code}), each team member will receive their individual 3-Day QR Pass by email.`
-      : 'Welcome to INCEPTA! Your registration is confirmed and your individual 3-Day QR Pass will arrive shortly.';
+      : 'Welcome to INCEPTA! Your registration is confirmed and your individual 3-Day QR Pass will arrive shortly.') + memberVerifyNote;
 
     const html = wrapOfficialLayout({
       preheader: leaderPending
@@ -913,6 +917,10 @@ export async function sendCertificatesForTicket(ev, ticket) {
           <tr>
             <td class="btn-col" style="background-color:#111827;border-radius:8px;">
               <a href="${PORTAL_URL}/tickets" class="btn-link" style="display:inline-block;padding:11px 20px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">Download High-Res Certificate &rarr;</a>
+            </td>
+            <td style="width:10px;"></td>
+            <td class="btn-col" style="background-color:#9A3412;border-radius:8px;">
+              <a href="${PORTAL_URL}/verify?code=${encodeURIComponent(ticket.code)}" class="btn-link" style="display:inline-block;padding:11px 20px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">Verify Team &rarr;</a>
             </td>
           </tr>
         </table>

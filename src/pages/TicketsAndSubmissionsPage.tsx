@@ -205,6 +205,18 @@ function LanyardPassCard({
           {ticket.status === 'confirmed' ? (
             <div className="space-y-3">
               <TeamQrTicket ticket={ticket} event={event} compact />
+              <div className="mt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${window.location.origin}/verify?code=${encodeURIComponent(ticket.code)}`;
+                    void navigator.clipboard?.writeText(url);
+                  }}
+                  className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1 font-mono text-[11px] font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
+                >
+                  Copy Verify Link
+                </button>
+              </div>
               <Link
                 to={`/quiz?event=${encodeURIComponent(ticket.eventId)}&code=${encodeURIComponent(ticket.code)}`}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E8C4B0]/50 bg-[#E8C4B0] py-2.5 text-xs font-bold uppercase tracking-wider text-[#07070A] hover:bg-[#F2D9A6] transition-colors"

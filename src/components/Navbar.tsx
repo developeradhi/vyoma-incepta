@@ -20,6 +20,7 @@ export function Navbar({
   const publicLinks = [
     { to: '/', label: 'INCEPTA' },
     { to: '/schedule', label: 'Schedule' },
+    { to: '/verify', label: 'Verify' },
     { to: '/live', label: 'Leaderboard' },
   ];
 

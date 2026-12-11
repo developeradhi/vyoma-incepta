@@ -84,7 +84,25 @@ export function AdminPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('organizer');
 
-  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'participants' | 'teams' | 'quiz' | 'certificates' | 'content' | 'broadcast'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'self_volunteers' | 'participants' | 'teams' | 'attendance' | 'quiz' | 'certificates' | 'content' | 'broadcast'>('payments');
+  const [selfVolunteers, setSelfVolunteers] = useState<Array<{ id: string; name: string; usn: string; email: string; mobile: string; className?: string; section?: string; department?: string; createdAt: string }>>([]);
+
+  useEffect(() => {
+    if (activeTab !== 'self_volunteers') return;
+    const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
+    fetch('/api/volunteers/registrations', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.registrations)) setSelfVolunteers(data.registrations);
+      })
+      .catch(() => {});
+  }, [activeTab]);
+  const [attDay, setAttDay] = useState<'all' | 'day1' | 'day2' | 'day3'>('day1');
+  const [attStatus, setAttStatus] = useState<'all' | 'present' | 'absent'>('all');
+  const [attSearch, setAttSearch] = useState('');
+  const [attSort, setAttSort] = useState<'team' | 'name' | 'status'>('team');
   const [certReviewModal, setCertReviewModal] = useState<{
     targetType: 'template' | 'request';
     targetId: string;
@@ -692,8 +710,10 @@ export function AdminPage() {
   const adminTabs: { id: typeof activeTab; label: string; badge?: number }[] = [
     { id: 'payments', label: 'UPI Payments', badge: pendingPayments.length || undefined },
     { id: 'users', label: 'Assigned Roles', badge: assignedRoleUsers.length || undefined },
+    { id: 'self_volunteers', label: 'Self-Registered Volunteers', badge: selfVolunteers.length || undefined },
     { id: 'participants', label: 'Signed-Up Accounts', badge: selfRegisteredUsers.length || undefined },
     { id: 'teams', label: 'Registered Teams', badge: tickets.length || undefined },
+    { id: 'attendance', label: 'Attendance' },
     { id: 'quiz', label: 'Round 2 C Quiz' },
     { id: 'certificates', label: 'Certificates', badge: pendingCertCount || undefined },
     { id: 'content', label: 'Landing Editor' },
@@ -1459,9 +1479,37 @@ export function AdminPage() {
             <span className="font-mono text-xs font-semibold uppercase text-[#E8C4B0]">
               Admin &amp; Superadmin Assigned Roles ({assignedRoleUsers.length})
             </span>
-            <span className="text-[11px] text-[#B89AA2]">
-              Superadmin, Admin, Organizer, Treasurer, Judge, Supervisor &amp; Volunteer
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] text-[#B89AA2]">
+                Superadmin, Admin, Organizer, Treasurer, Judge, Supervisor &amp; Volunteer
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const headers = ['Name', 'Email', 'Role', 'College', 'Assigned Event', 'Assigned Room'];
+                  const esc = (v: unknown) => {
+                    const s = String(v ?? '');
+                    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+                  };
+                  const rows = assignedRoleUsers.map((u) =>
+                    [u.name, u.email, u.role, u.college || '', u.assignedEventId || '', u.assignedRoom || '']
+                      .map(esc)
+                      .join(',')
+                  );
+                  const csv = [headers.join(','), ...rows].join('\n');
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `volunteers-and-staff-${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-300 hover:bg-emerald-900/40"
+              >
+                Download CSV
+              </button>
+            </div>
           </div>
           <div className="divide-y divide-[#2A2229]">
             {assignedRoleUsers.length === 0 ? (
@@ -1477,6 +1525,152 @@ export function AdminPage() {
       )}
 
       {/* SECTION 2B: SEPARATE SIGNED-UP PARTICIPANT ACCOUNTS & TEAM REGISTRATIONS */}
+      {activeTab === 'self_volunteers' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2A2229] bg-[#101015] p-4">
+            <div>
+              <div className="font-mono text-xs font-bold uppercase text-[#E8C4B0]">
+                Self-Registered Volunteers ({selfVolunteers.length})
+              </div>
+              <p className="mt-0.5 text-[11px] text-[#B89AA2]">
+                Public registration link: <code className="text-[#E8C4B0]">/volunteer-register</code>
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
+                  const res = await fetch('/api/volunteers/registrations', {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                  });
+                  if (res.ok) {
+                    const data = await res.json();
+                    setSelfVolunteers(Array.isArray(data.registrations) ? data.registrations : []);
+                  }
+                }}
+                className="rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-1.5 font-mono text-[11px] font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
+              >
+                Refresh
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const headers = ['Name', 'USN', 'Email', 'Mobile', 'Class', 'Section', 'Department', 'Submitted At'];
+                  const esc = (v: unknown) => {
+                    const s = String(v ?? '');
+                    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+                  };
+                  const rows = selfVolunteers.map((v) =>
+                    [v.name, v.usn, v.email, v.mobile, v.className || '', v.section || '', v.department || '', v.createdAt || '']
+                      .map(esc)
+                      .join(',')
+                  );
+                  const csv = [headers.join(','), ...rows].join('\n');
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `self-registered-volunteers-${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-3 py-1.5 font-mono text-[11px] font-semibold text-emerald-300 hover:bg-emerald-900/40"
+              >
+                Download CSV
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-[#2A2229] bg-[#0B0A0F]">
+            <table className="w-full text-left font-mono text-xs text-[#F4E9E4]">
+              <thead className="border-b border-[#2A2229] bg-[#101015] text-[10px] uppercase text-[#B89AA2]">
+                <tr>
+                  <th className="px-4 py-2.5">Name</th>
+                  <th className="px-4 py-2.5">USN</th>
+                  <th className="px-4 py-2.5">Email</th>
+                  <th className="px-4 py-2.5">Mobile</th>
+                  <th className="px-4 py-2.5">Class / Sec / Dept</th>
+                  <th className="px-4 py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#2A2229]/60">
+                {selfVolunteers.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-[#B89AA2]">
+                      No self-registered volunteers yet (share /volunteer-register).
+                    </td>
+                  </tr>
+                ) : (
+                  selfVolunteers.map((v) => (
+                    <tr key={v.id} className="hover:bg-[#101015]/60">
+                      <td className="px-4 py-2.5 font-sans font-semibold text-[#F4E9E4]">{v.name}</td>
+                      <td className="px-4 py-2.5 text-[#E8C4B0]">{v.usn}</td>
+                      <td className="px-4 py-2.5 text-[#B89AA2]">{v.email}</td>
+                      <td className="px-4 py-2.5 text-[#F4E9E4]">{v.mobile}</td>
+                      <td className="px-4 py-2.5 text-[#B89AA2]">
+                        {[v.className, v.section, v.department].filter(Boolean).join(' • ') || '—'}
+                      </td>
+                      <td className="px-4 py-2.5 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const name = window.prompt('Edit Name:', v.name);
+                            if (name === null) return;
+                            const usn = window.prompt('Edit USN:', v.usn) ?? v.usn;
+                            const mobile = window.prompt('Edit Mobile:', v.mobile) ?? v.mobile;
+                            const password = window.prompt('Enter Superadmin / DB Reset password to save changes:');
+                            if (!password || !password.trim()) return;
+                            const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
+                            const res = await fetch(`/api/volunteers/registrations/${v.id}`, {
+                              method: 'PATCH',
+                              headers: {
+                                'Content-Type': 'application/json',
+                                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                              },
+                              body: JSON.stringify({ name, usn, mobile, password: password.trim() }),
+                            });
+                            if (res.ok) {
+                              const data = await res.json();
+                              setSelfVolunteers((prev) => prev.map((row) => (row.id === v.id ? data.registration : row)));
+                            }
+                          }}
+                          className="rounded border border-[#2A2229] bg-[#101015] px-2 py-1 text-[10px] font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const password = window.prompt(`Enter Superadmin / DB Reset password to delete "${v.name}":`);
+                            if (!password || !password.trim()) return;
+                            const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
+                            const res = await fetch(`/api/volunteers/registrations/${v.id}`, {
+                              method: 'DELETE',
+                              headers: {
+                                'Content-Type': 'application/json',
+                                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                              },
+                              body: JSON.stringify({ password: password.trim() }),
+                            });
+                            if (res.ok) {
+                              setSelfVolunteers((prev) => prev.filter((row) => row.id !== v.id));
+                            }
+                          }}
+                          className="rounded border border-rose-500/40 bg-rose-950/30 px-2 py-1 text-[10px] font-semibold text-rose-300 hover:bg-rose-900/40"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {activeTab === 'participants' && (
       <section className="space-y-6">
         <div className="space-y-3">
@@ -1874,6 +2068,171 @@ export function AdminPage() {
       )}
 
       {/* SECTION 2D: SUPERADMIN ROUND 2 C QUIZ CONTROL PANEL */}
+      {activeTab === 'attendance' && (() => {
+        const rows = tickets
+          .flatMap((t) => {
+            const members = Array.isArray(t.members) && t.members.length > 0 ? t.members : [t.userName || 'Leader'];
+            const emails = Array.isArray(t.memberEmails) ? t.memberEmails : [];
+            const d1 = Boolean(t.day1CheckedIn || t.checkedIn);
+            const d2 = Boolean(t.day2CheckedIn);
+            const d3 = Boolean(t.day3CheckedIn);
+            return members.map((m, idx) => ({
+              key: `${t.id}-${idx}`,
+              memberLabel: `P${idx + 1}`,
+              memberName: m,
+              memberEmail: emails[idx] || (idx === 0 ? t.userEmail : '') || '—',
+              teamCode: t.code,
+              teamName: t.teamName,
+              assignedRoom: t.assignedRoom || 'Unassigned',
+              d1,
+              d2,
+              d3,
+            }));
+          });
+
+        const isPresentForSelectedDay = (r: (typeof rows)[number]) =>
+          attDay === 'day1' ? r.d1 : attDay === 'day2' ? r.d2 : attDay === 'day3' ? r.d3 : (r.d1 || r.d2 || r.d3);
+
+        const q = attSearch.trim().toLowerCase();
+        const filtered = rows
+          .filter((r) => {
+            if (q && !`${r.memberName} ${r.memberEmail} ${r.teamName} ${r.teamCode} ${r.assignedRoom}`.toLowerCase().includes(q)) {
+              return false;
+            }
+            const present = isPresentForSelectedDay(r);
+            if (attStatus === 'present' && !present) return false;
+            if (attStatus === 'absent' && present) return false;
+            return true;
+          })
+          .sort((a, b) => {
+            if (attSort === 'name') return a.memberName.localeCompare(b.memberName);
+            if (attSort === 'status') return Number(isPresentForSelectedDay(b)) - Number(isPresentForSelectedDay(a));
+            return a.teamCode.localeCompare(b.teamCode);
+          });
+
+        const presentCount = rows.filter(isPresentForSelectedDay).length;
+
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2A2229] bg-[#101015] p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {(['day1', 'day2', 'day3', 'all'] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setAttDay(d)}
+                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-semibold uppercase transition ${
+                      attDay === d
+                        ? 'bg-[#E8C4B0] text-[#07070A]'
+                        : 'border border-[#2A2229] bg-[#07070A] text-[#B89AA2] hover:text-[#F4E9E4]'
+                    }`}
+                  >
+                    {d === 'all' ? 'All Days' : d.replace('day', 'Day ')}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                <span className="rounded-lg border border-[#2A2229] bg-[#07070A] px-2.5 py-1 text-[#F4E9E4]">
+                  Total: {rows.length}
+                </span>
+                <span className="rounded-lg border border-emerald-500/30 bg-emerald-950/30 px-2.5 py-1 text-emerald-300">
+                  Present: {presentCount}
+                </span>
+                <span className="rounded-lg border border-rose-500/30 bg-rose-950/30 px-2.5 py-1 text-rose-300">
+                  Absent: {rows.length - presentCount}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={attSearch}
+                onChange={(e) => setAttSearch(e.target.value)}
+                placeholder="Search participant, email, team, code, room..."
+                className="flex-1 min-w-[220px] rounded-lg border border-[#2A2229] bg-[#0B0A0F] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+              />
+              <select
+                value={attStatus}
+                onChange={(e) => setAttStatus(e.target.value as typeof attStatus)}
+                className="rounded-lg border border-[#2A2229] bg-[#0B0A0F] px-3 py-2 font-mono text-xs text-[#F4E9E4]"
+              >
+                <option value="all">All Status</option>
+                <option value="present">Present Only</option>
+                <option value="absent">Absent Only</option>
+              </select>
+              <select
+                value={attSort}
+                onChange={(e) => setAttSort(e.target.value as typeof attSort)}
+                className="rounded-lg border border-[#2A2229] bg-[#0B0A0F] px-3 py-2 font-mono text-xs text-[#F4E9E4]"
+              >
+                <option value="team">Sort: Team Code</option>
+                <option value="name">Sort: Participant Name</option>
+                <option value="status">Sort: Present First</option>
+              </select>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-[#2A2229] bg-[#0B0A0F]">
+              <table className="w-full text-left font-mono text-xs text-[#F4E9E4]">
+                <thead className="border-b border-[#2A2229] bg-[#101015] text-[10px] uppercase text-[#B89AA2]">
+                  <tr>
+                    <th className="px-4 py-2.5">Participant</th>
+                    <th className="px-4 py-2.5">Team</th>
+                    <th className="px-4 py-2.5">Place</th>
+                    <th className="px-4 py-2.5">Day 1</th>
+                    <th className="px-4 py-2.5">Day 2</th>
+                    <th className="px-4 py-2.5">Day 3</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#2A2229]/60">
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-[#B89AA2]">
+                        No participants match your filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    filtered.map((r) => (
+                      <tr key={r.key} className="hover:bg-[#101015]/60">
+                        <td className="px-4 py-2.5">
+                          <div className="font-sans font-semibold text-[#F4E9E4]">
+                            <span className="mr-1.5 rounded bg-[#1A161C] px-1.5 py-0.5 font-mono text-[10px] text-[#E8C4B0]">
+                              {r.memberLabel}
+                            </span>
+                            {r.memberName}
+                          </div>
+                          <div className="text-[10px] text-[#B89AA2]">{r.memberEmail}</div>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <div className="font-semibold text-[#E8C4B0]">{r.teamCode}</div>
+                          <div className="text-[10px] text-[#B89AA2]">{r.teamName}</div>
+                        </td>
+                        <td className="px-4 py-2.5 text-[#B89AA2]">{r.assignedRoom}</td>
+                        <td className="px-4 py-2.5">
+                          <span className={r.d1 ? 'text-emerald-400 font-bold' : 'text-[#6B6861]'}>
+                            {r.d1 ? 'YES' : 'NO'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <span className={r.d2 ? 'text-emerald-400 font-bold' : 'text-[#6B6861]'}>
+                            {r.d2 ? 'YES' : 'NO'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <span className={r.d3 ? 'text-emerald-400 font-bold' : 'text-[#6B6861]'}>
+                            {r.d3 ? 'YES' : 'NO'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
+
       {activeTab === 'quiz' && mainEvent && (
         <section className="space-y-4">
           <div>

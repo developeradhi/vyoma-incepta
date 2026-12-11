@@ -2234,32 +2234,34 @@ const server = http.createServer(async (req, res) => {
       }
 
       const incomingEmails = new Set([cleanLeaderEmail, ...cleanMembers].filter(Boolean));
-      for (const existing of db.tickets) {
-        if (existing.eventId !== eventId || existing.status === 'cancelled') continue;
-        if (
-          (authUser && existing.userId === authUser.id) ||
-          (cleanLeaderEmail && existing.userEmail && existing.userEmail.toLowerCase() === cleanLeaderEmail)
-        ) {
-          return send(res, 409, {
-            step: 0,
-            field: 'leaderEmail',
-            error: 'This leader email is already registered for this event.',
-          });
-        }
-        const existingEmails = [
-          existing.userEmail ? existing.userEmail.toLowerCase() : '',
-          ...(Array.isArray(existing.memberEmails)
-            ? existing.memberEmails.map((em) => String(em || '').trim().toLowerCase())
-            : []),
-        ].filter(Boolean);
-        const dupEmail = existingEmails.find((em) => incomingEmails.has(em));
-        if (dupEmail) {
-          return send(res, 409, {
-            step: 1,
-            field: 'memberEmail',
-            email: dupEmail,
-            error: `${dupEmail} is already registered in team "${existing.teamName}" for this event.`,
-          });
+      if (authUser?.role !== 'superadmin') {
+        for (const existing of db.tickets) {
+          if (existing.eventId !== eventId || existing.status === 'cancelled') continue;
+          if (
+            (authUser && existing.userId === authUser.id) ||
+            (cleanLeaderEmail && existing.userEmail && existing.userEmail.toLowerCase() === cleanLeaderEmail)
+          ) {
+            return send(res, 409, {
+              step: 0,
+              field: 'leaderEmail',
+              error: 'This leader email is already registered for this event.',
+            });
+          }
+          const existingEmails = [
+            existing.userEmail ? existing.userEmail.toLowerCase() : '',
+            ...(Array.isArray(existing.memberEmails)
+              ? existing.memberEmails.map((em) => String(em || '').trim().toLowerCase())
+              : []),
+          ].filter(Boolean);
+          const dupEmail = existingEmails.find((em) => incomingEmails.has(em));
+          if (dupEmail) {
+            return send(res, 409, {
+              step: 1,
+              field: 'memberEmail',
+              email: dupEmail,
+              error: `${dupEmail} is already registered in team "${existing.teamName}" for this event.`,
+            });
+          }
         }
       }
 
@@ -2340,40 +2342,42 @@ function isRegistrationClosedByDeadline(ev) {
       if (new Set(cleanMemberEmails).size !== cleanMemberEmails.length) {
         return send(res, 400, { error: 'Each team member must have a unique email address.' });
       }
-      if (
-        db.tickets.some(
-          (t) =>
-            t.eventId === eventId &&
-            t.status !== 'cancelled' &&
-            t.teamName &&
-            t.teamName.trim().toLowerCase() === cleanTeamName.toLowerCase()
-        )
-      ) {
-        return send(res, 409, { error: `Team name "${cleanTeamName}" is already registered for this event.` });
-      }
-
-      const leaderEmailLower = authUser.email.toLowerCase();
-      const incomingEmails = new Set([leaderEmailLower, ...cleanMemberEmails]);
-
-      for (const existing of db.tickets) {
-        if (existing.eventId !== eventId || existing.status === 'cancelled') continue;
+      if (authUser.role !== 'superadmin') {
         if (
-          existing.userId === authUser.id ||
-          (existing.userEmail && existing.userEmail.toLowerCase() === leaderEmailLower)
+          db.tickets.some(
+            (t) =>
+              t.eventId === eventId &&
+              t.status !== 'cancelled' &&
+              t.teamName &&
+              t.teamName.trim().toLowerCase() === cleanTeamName.toLowerCase()
+          )
         ) {
-          return send(res, 409, { error: 'You are already registered for this event.' });
+          return send(res, 409, { error: `Team name "${cleanTeamName}" is already registered for this event.` });
         }
-        const existingEmails = [
-          existing.userEmail ? existing.userEmail.toLowerCase() : '',
-          ...(Array.isArray(existing.memberEmails)
-            ? existing.memberEmails.map((em) => String(em || '').trim().toLowerCase())
-            : []),
-        ].filter(Boolean);
-        const dupEmail = existingEmails.find((em) => incomingEmails.has(em));
-        if (dupEmail) {
-          return send(res, 409, {
-            error: `${dupEmail} is already registered in team "${existing.teamName}" for this event.`,
-          });
+
+        const leaderEmailLower = authUser.email.toLowerCase();
+        const incomingEmails = new Set([leaderEmailLower, ...cleanMemberEmails]);
+
+        for (const existing of db.tickets) {
+          if (existing.eventId !== eventId || existing.status === 'cancelled') continue;
+          if (
+            existing.userId === authUser.id ||
+            (existing.userEmail && existing.userEmail.toLowerCase() === leaderEmailLower)
+          ) {
+            return send(res, 409, { error: 'You are already registered for this event.' });
+          }
+          const existingEmails = [
+            existing.userEmail ? existing.userEmail.toLowerCase() : '',
+            ...(Array.isArray(existing.memberEmails)
+              ? existing.memberEmails.map((em) => String(em || '').trim().toLowerCase())
+              : []),
+          ].filter(Boolean);
+          const dupEmail = existingEmails.find((em) => incomingEmails.has(em));
+          if (dupEmail) {
+            return send(res, 409, {
+              error: `${dupEmail} is already registered in team "${existing.teamName}" for this event.`,
+            });
+          }
         }
       }
       const activeCount = db.tickets.filter(
@@ -3501,6 +3505,135 @@ function isRegistrationClosedByDeadline(ev) {
       }, 5000);
       quizFlushTimers.set(ev.id, { timer, db: targetDb, ev });
     };
+    if (req.method === 'POST' && p === '/api/volunteers/register') {
+      const body = await readJson(req);
+      const name = String(body.name || '').trim();
+      const usn = String(body.usn || '').trim().toUpperCase();
+      const email = String(body.email || '').trim().toLowerCase();
+      const mobile = String(body.mobile || '').replace(/\D/g, '');
+      if (name.length < 2) return send(res, 400, { error: 'Name is required.' });
+      if (usn.length < 3) return send(res, 400, { error: 'USN is required.' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: 'Valid email is required.' });
+      if (mobile.length !== 10) return send(res, 400, { error: 'Valid 10-digit mobile number is required.' });
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      if (mainEv && !Array.isArray(mainEv.rounds)) mainEv.rounds = [];
+      const hostRound = mainEv?.rounds?.[0];
+      if (hostRound && !Array.isArray(hostRound.volunteerRegistrations)) hostRound.volunteerRegistrations = [];
+      if (!Array.isArray(db.volunteerRegistrations)) db.volunteerRegistrations = [];
+      const entry = {
+        id: makeUniqueId('vr'),
+        name,
+        usn,
+        email,
+        mobile,
+        className: String(body.className || '').trim(),
+        section: String(body.section || '').trim(),
+        department: String(body.department || '').trim(),
+        createdAt: new Date().toISOString(),
+      };
+      if (hostRound) {
+        hostRound.volunteerRegistrations.push(entry);
+        persistToSupabase('events', 'upsert', mainEv);
+        forwardToGoogleSheets(mainEv, {
+          type: 'volunteer_registration',
+          ...entry,
+        });
+      } else {
+        db.volunteerRegistrations.push(entry);
+      }
+      saveDb(db);
+      return send(res, 201, { ok: true, registration: entry });
+    }
+
+    if (req.method === 'GET' && p === '/api/volunteers/registrations') {
+      if (!isAdminPlus) return send(res, 403, { error: 'Admin access required' });
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      const hostRound = mainEv?.rounds?.[0];
+      const list = Array.isArray(hostRound?.volunteerRegistrations)
+        ? hostRound.volunteerRegistrations
+        : Array.isArray(mainEv?.volunteerRegistrations)
+          ? mainEv.volunteerRegistrations
+          : Array.isArray(db.volunteerRegistrations)
+            ? db.volunteerRegistrations
+            : [];
+      return send(res, 200, { registrations: list });
+    }
+
+    if (req.method === 'PATCH' && p.startsWith('/api/volunteers/registrations/')) {
+      if (!isAdminPlus) return send(res, 403, { error: 'Admin access required' });
+      const body = await readJson(req);
+      const lockFail = checkAdminLockPassword(body.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
+      const id = p.split('/').pop();
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      const hostRound = mainEv?.rounds?.[0];
+      const list = Array.isArray(hostRound?.volunteerRegistrations)
+        ? hostRound.volunteerRegistrations
+        : (db.volunteerRegistrations = Array.isArray(db.volunteerRegistrations) ? db.volunteerRegistrations : []);
+      const idx = list.findIndex((v) => v.id === id);
+      if (idx === -1) return send(res, 404, { error: 'Volunteer registration not found' });
+      const cur = list[idx];
+      list[idx] = {
+        ...cur,
+        ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
+        ...(body.usn !== undefined ? { usn: String(body.usn).trim().toUpperCase() } : {}),
+        ...(body.email !== undefined ? { email: String(body.email).trim().toLowerCase() } : {}),
+        ...(body.mobile !== undefined ? { mobile: String(body.mobile).replace(/\D/g, '') } : {}),
+        ...(body.className !== undefined ? { className: String(body.className).trim() } : {}),
+        ...(body.section !== undefined ? { section: String(body.section).trim() } : {}),
+        ...(body.department !== undefined ? { department: String(body.department).trim() } : {}),
+      };
+      saveDb(db);
+      if (mainEv) persistToSupabase('events', 'upsert', mainEv);
+      return send(res, 200, { ok: true, registration: list[idx] });
+    }
+
+    if (req.method === 'DELETE' && p.startsWith('/api/volunteers/registrations/')) {
+      if (!isAdminPlus) return send(res, 403, { error: 'Admin access required' });
+      const body = await readJson(req);
+      const lockFail = checkAdminLockPassword(body.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
+      const id = p.split('/').pop();
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      const hostRound = mainEv?.rounds?.[0];
+      if (hostRound && Array.isArray(hostRound.volunteerRegistrations)) {
+        const before = hostRound.volunteerRegistrations.length;
+        hostRound.volunteerRegistrations = hostRound.volunteerRegistrations.filter((v) => v.id !== id);
+        if (hostRound.volunteerRegistrations.length === before) {
+          return send(res, 404, { error: 'Volunteer registration not found' });
+        }
+        saveDb(db);
+        persistToSupabase('events', 'upsert', mainEv);
+        return send(res, 200, { ok: true });
+      }
+      if (!Array.isArray(db.volunteerRegistrations)) db.volunteerRegistrations = [];
+      const before = db.volunteerRegistrations.length;
+      db.volunteerRegistrations = db.volunteerRegistrations.filter((v) => v.id !== id);
+      if (db.volunteerRegistrations.length === before) {
+        return send(res, 404, { error: 'Volunteer registration not found' });
+      }
+      saveDb(db);
+      return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'GET' && p === '/api/verify') {
+      const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
+      if (!code) return send(res, 400, { verified: false, error: 'Team code is required.' });
+      const ticket = db.tickets.find(
+        (t) => t.code?.toUpperCase() === code || t.id?.toUpperCase() === code
+      );
+      if (!ticket) {
+        return send(res, 404, { verified: false, error: 'No matching team found.' });
+      }
+      return send(res, 200, {
+        verified: true,
+        code: ticket.code,
+        teamName: ticket.teamName,
+        eventTitle: ticket.eventTitle,
+        status: ticket.status,
+      });
+    }
+
     if (req.method === 'GET' && p === '/api/quiz/state') {
       if (!authUser) return send(res, 401, { error: 'Please sign in to access the quiz.' });
       const eventId = url.searchParams.get('eventId') || 'evt-hackbiet';
