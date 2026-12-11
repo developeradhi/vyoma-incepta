@@ -3523,6 +3523,23 @@ function isRegistrationClosedByDeadline(ev) {
       if (hostRound) {
         hostRound.volunteerRegistrations.push(entry);
         persistToSupabase('events', 'upsert', mainEv);
+        if (supabase) {
+          void supabase
+            .from('volunteer_certificate_intake')
+            .insert({
+              Name: entry.name,
+              USN: entry.usn,
+              Email: entry.email,
+              Mobile: entry.mobile,
+              Class: entry.className,
+              Section: entry.section,
+              Department: entry.department,
+              'Submitted At': entry.createdAt,
+            })
+            .then(({ error }) => {
+              if (error) console.warn('[supabase] volunteer_certificate_intake insert:', error.message);
+            });
+        }
         forwardToGoogleSheets(mainEv, {
           type: 'volunteer_registration',
           ...entry,
