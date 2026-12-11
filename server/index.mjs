@@ -1696,8 +1696,9 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && p === '/api/volunteer-certificate-intake/list') {
       const body = await readJson(req);
-      const lockCheck = isAdminLockAuthorized(authUser, body?.bulkPassword);
-      if (lockCheck.error) return send(res, lockCheck.status, { error: lockCheck.error });
+      if (!isSuperAdmin) return send(res, 403, { error: 'Superadmin access required' });
+      const lockFail = checkAdminLockPassword(body?.bulkPassword);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       return send(res, 200, { entries: db.volunteerCertificateIntake || [] });
     }
 
@@ -1771,8 +1772,9 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && p === '/api/admin/maintenance') {
       const body = await readJson(req);
-      const lockCheck = isAdminLockAuthorized(authUser, body?.bulkPassword);
-      if (lockCheck.error) return send(res, lockCheck.status, { error: lockCheck.error });
+      if (!isSuperAdmin) return send(res, 403, { error: 'Superadmin access required' });
+      const lockFail = checkAdminLockPassword(body?.bulkPassword);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       db.maintenanceMode = Boolean(body?.enabled);
       await saveDb();
       return send(res, 200, { ok: true, enabled: db.maintenanceMode });
@@ -1817,8 +1819,9 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && p === '/api/admin/verify-bulk-password') {
       const body = await readJson(req);
-      const lockCheck = isAdminLockAuthorized(authUser, body?.bulkPassword);
-      if (lockCheck.error) return send(res, lockCheck.status, { error: lockCheck.error });
+      if (!isSuperAdmin) return send(res, 403, { error: 'Superadmin access required' });
+      const lockFail = checkAdminLockPassword(body?.bulkPassword);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       return send(res, 200, { ok: true });
     }
 
