@@ -344,6 +344,9 @@ export default function App() {
     });
   };
 
+  void effectsEnabled;
+  void toggleEffects;
+
   return (
     <div className="min-h-screen bg-[#07070A] text-[#F4E9E4] flex flex-col items-center justify-center px-6 text-center">
       <div className="max-w-md rounded-2xl border border-[#2A2229] bg-[#0B0A0F] p-8 shadow-2xl space-y-4">
@@ -362,7 +365,7 @@ export default function App() {
 }
 
 export function _DisabledApp() {
-  const [effectsEnabled, setEffectsEnabled] = useState(false);
+  const [effectsEnabled] = useState(false);
   const toggleEffects = () => {};
   return (
     <CampusProvider>
