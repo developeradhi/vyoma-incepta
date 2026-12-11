@@ -3523,9 +3523,10 @@ function isRegistrationClosedByDeadline(ev) {
       if (hostRound) {
         hostRound.volunteerRegistrations.push(entry);
         persistToSupabase('events', 'upsert', mainEv);
-        if (process.env.SUPABASE_URL && (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY)) {
-          const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
-          void fetch(`${process.env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/volunteer_certificate_intake`, {
+        const sbUrl = (process.env.PRIMARY_SUPABASE_URL || process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+        const sbKey = process.env.PRIMARY_SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.PRIMARY_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+        if (sbUrl && sbKey) {
+          void fetch(`${sbUrl}/rest/v1/volunteer_certificate_intake`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -3543,7 +3544,13 @@ function isRegistrationClosedByDeadline(ev) {
               section: entry.section,
               department: entry.department,
             }),
-          }).catch((err) => console.warn('[supabase] volunteer_certificate_intake insert:', err.message));
+          })
+            .then(async (r) => {
+              if (!r.ok) {
+                console.warn('[supabase] volunteer_certificate_intake insert HTTP', r.status, await r.text());
+              }
+            })
+            .catch((err) => console.warn('[supabase] volunteer_certificate_intake insert:', err.message));
         }
         forwardToGoogleSheets(mainEv, {
           type: 'volunteer_registration',
