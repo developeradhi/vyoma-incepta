@@ -3540,9 +3540,6 @@ function isRegistrationClosedByDeadline(ev) {
               email: entry.email,
               phone: entry.mobile,
               usn: entry.usn,
-              class: entry.className,
-              section: entry.section,
-              department: entry.department,
             }),
           })
             .then(async (r) => {
