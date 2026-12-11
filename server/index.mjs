@@ -4090,12 +4090,16 @@ function isRegistrationClosedByDeadline(ev) {
       const eventId = p.split('/')[3];
       const ev = db.events.find((e) => e.id === eventId);
       if (!ev) return send(res, 404, { error: 'Event not found' });
+      const approvedRequests = (ev.certificateRequests || []).filter((r) => r.status === 'approved');
+      const approvedTeamCodes = new Set(
+        approvedRequests.flatMap((r) => (Array.isArray(r.teamCodes) ? r.teamCodes : []))
+      );
       const targets = db.tickets.filter(
         (t) =>
           t.eventId === eventId &&
           t.status === 'confirmed' &&
           !t.certificateEmailSentAt &&
-          (t.checkedIn || t.day1CheckedIn || t.day2CheckedIn || t.day3CheckedIn)
+          approvedTeamCodes.has(t.code)
       );
       let emailsSent = 0;
       for (const t of targets) {
