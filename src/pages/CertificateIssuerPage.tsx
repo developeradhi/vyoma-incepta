@@ -28,7 +28,7 @@ interface CertificateRequest {
 }
 
 export function CertificateIssuerPage() {
-  const { events, tickets, notify } = useCampus();
+  const { events, tickets, notify, refreshBootstrap } = useCampus();
   const mainEvent = events.find((e) => e.id === 'evt-hackbiet') ?? events[0];
 
   const [tplName, setTplName] = useState('');
