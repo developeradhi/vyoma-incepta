@@ -119,7 +119,7 @@ export function CertificateIssuerPage() {
       setTplName('');
       setTplDesc('');
       setTplUrl('');
-      window.location.reload();
+      await refreshBootstrap();
     } finally {
       setUploading(false);
     }
@@ -158,7 +158,7 @@ export function CertificateIssuerPage() {
       notify(`Submitted certificate batch (${selectedCodes.length} teams) for Superadmin approval.`);
       setSelectedCodes([]);
       setReqNote('');
-      window.location.reload();
+      await refreshBootstrap();
     } finally {
       setSubmittingReq(false);
     }
@@ -591,7 +591,7 @@ export function CertificateIssuerPage() {
                       notify('Submitted Organizer/Volunteer batch for Superadmin approval.');
                       setStaffRecipients([]);
                       setStaffCertModal(false);
-                      window.location.reload();
+                      await refreshBootstrap();
                     }
                   } finally {
                     setSubmittingStaff(false);
