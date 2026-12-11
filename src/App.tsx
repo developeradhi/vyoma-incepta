@@ -345,6 +345,26 @@ export default function App() {
   };
 
   return (
+    <div className="min-h-screen bg-[#07070A] text-[#F4E9E4] flex flex-col items-center justify-center px-6 text-center">
+      <div className="max-w-md rounded-2xl border border-[#2A2229] bg-[#0B0A0F] p-8 shadow-2xl space-y-4">
+        <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-950/30 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300">
+          Scheduled Maintenance
+        </div>
+        <h1 className="font-serif text-3xl font-bold text-[#F4E9E4]">
+          Website Under Maintenance
+        </h1>
+        <p className="text-sm text-[#B89AA2]">
+          We are currently performing maintenance. All pages are temporarily unavailable. Please check back shortly.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function _DisabledApp() {
+  const [effectsEnabled, setEffectsEnabled] = useState(false);
+  const toggleEffects = () => {};
+  return (
     <CampusProvider>
       <BrowserRouter>
         <ScrollToTop />
