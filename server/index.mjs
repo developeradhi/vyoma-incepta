@@ -1766,20 +1766,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { feedbacks: db.feedbacks || [] });
     }
 
-    if (req.method === 'GET' && p === '/api/maintenance') {
-      return send(res, 200, { enabled: Boolean(db.maintenanceMode) });
-    }
-
-    if (req.method === 'POST' && p === '/api/admin/maintenance') {
-      const body = await readJson(req);
-      if (!isSuperAdmin) return send(res, 403, { error: 'Superadmin access required' });
-      const lockFail = checkAdminLockPassword(body?.bulkPassword);
-      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
-      db.maintenanceMode = Boolean(body?.enabled);
-      await saveDb();
-      return send(res, 200, { ok: true, enabled: db.maintenanceMode });
-    }
-
     if (req.method === 'GET' && p === '/api/certificates/volunteer-intake') {
       if (!isCertificateIssuerPlus) return send(res, 403, { error: 'Certificate Issuer or Superadmin access required' });
       const entries = (db.volunteerCertificateIntake || []).map((v) => ({
