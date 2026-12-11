@@ -3523,10 +3523,17 @@ function isRegistrationClosedByDeadline(ev) {
       if (hostRound) {
         hostRound.volunteerRegistrations.push(entry);
         persistToSupabase('events', 'upsert', mainEv);
-        if (supabase) {
-          void supabase
-            .from('volunteer_certificate_intake')
-            .insert({
+        if (process.env.SUPABASE_URL && (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY)) {
+          const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+          void fetch(`${process.env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/volunteer_certificate_intake`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: sbKey,
+              Authorization: `Bearer ${sbKey}`,
+              Prefer: 'return=minimal',
+            },
+            body: JSON.stringify({
               Name: entry.name,
               USN: entry.usn,
               Email: entry.email,
@@ -3535,10 +3542,8 @@ function isRegistrationClosedByDeadline(ev) {
               Section: entry.section,
               Department: entry.department,
               'Submitted At': entry.createdAt,
-            })
-            .then(({ error }) => {
-              if (error) console.warn('[supabase] volunteer_certificate_intake insert:', error.message);
-            });
+            }),
+          }).catch((err) => console.warn('[supabase] volunteer_certificate_intake insert:', err.message));
         }
         forwardToGoogleSheets(mainEv, {
           type: 'volunteer_registration',
