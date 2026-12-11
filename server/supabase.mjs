@@ -412,6 +412,8 @@ function mapRecordToDb(table, r) {
       faqs: r.faqs || [],
       prizes_tracks: r.prizesTracks || [],
       organizers_list: r.organizersList || [],
+      certificate_templates: r.certificateTemplates || [],
+      certificate_requests: r.certificateRequests || [],
     };
   }
   if (table === 'payments') {
@@ -565,6 +567,8 @@ function mapEventFromDb(e) {
     faqs: Array.isArray(e.faqs) ? e.faqs : [],
     prizesTracks: Array.isArray(e.prizes_tracks) ? e.prizes_tracks : [],
     organizersList: Array.isArray(e.organizers_list) ? e.organizers_list : [],
+    certificateTemplates: Array.isArray(e.certificate_templates) ? e.certificate_templates : [],
+    certificateRequests: Array.isArray(e.certificate_requests) ? e.certificate_requests : [],
   };
 }
 
