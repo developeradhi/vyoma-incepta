@@ -347,19 +347,76 @@ export default function App() {
   void effectsEnabled;
   void toggleEffects;
 
+  return <MaintenanceScreen />;
+}
+
+function MaintenanceScreen() {
+  const [checking, setChecking] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('All portals are temporarily offline for scheduled upgrades.');
+  const [pos, setPos] = useState({ x: 50, y: 50 });
+
+  const checkStatus = async () => {
+    setChecking(true);
+    setStatusMsg('Checking system status...');
+    setTimeout(() => {
+      setChecking(false);
+      setStatusMsg('Maintenance is still in progress. Please check back shortly.');
+    }, 800);
+  };
+
   return (
-    <div className="min-h-screen bg-[#07070A] text-[#F4E9E4] flex flex-col items-center justify-center px-6 text-center">
-      <div className="max-w-md rounded-2xl border border-[#2A2229] bg-[#0B0A0F] p-8 shadow-2xl space-y-4">
-        <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-950/30 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300">
+    <div
+      onMouseMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        setPos({
+          x: Math.round(((e.clientX - rect.left) / rect.width) * 100),
+          y: Math.round(((e.clientY - rect.top) / rect.height) * 100),
+        });
+      }}
+      style={{
+        background: `radial-gradient(600px circle at ${pos.x}% ${pos.y}%, rgba(232,196,176,0.09), transparent 45%), #07070A`,
+      }}
+      className="min-h-screen text-[#F4E9E4] flex flex-col items-center justify-between px-4 py-8"
+    >
+      {/* Top Brand Strip */}
+      <div className="flex w-full max-w-3xl items-center justify-between gap-3 rounded-2xl border border-[#2A2229] bg-[#0B0A0F]/90 px-5 py-3">
+        <img src="/brand/iqac.jpg" alt="IQAC" className="h-9 w-9 rounded-full object-contain scale-[1.35] select-none" />
+        <BietEmblem className="h-9 w-auto select-none" />
+        <VyomaLogo className="h-10 w-auto select-none" />
+        <UnicsLogo className="h-9 w-auto select-none" />
+        <img src="/brand/iic.jpg" alt="IIC" className="h-8 w-auto rounded-md object-contain select-none" />
+      </div>
+
+      {/* Main Interactive Card */}
+      <div className="my-8 w-full max-w-lg rounded-3xl border border-[#2A2229] bg-[#0B0A0F]/95 p-8 text-center shadow-2xl space-y-5">
+        <div className="flex justify-center">
+          <VyomaLogo className="h-16 w-auto select-none" />
+        </div>
+        <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-950/30 px-3.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300">
+          <span className="h-2 w-2 rounded-full bg-amber-400 animate-ping" />
           Scheduled Maintenance
         </div>
-        <h1 className="font-serif text-3xl font-bold text-[#F4E9E4]">
-          Website Under Maintenance
+        <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#F4E9E4]">
+          INCEPTA is Under Maintenance
         </h1>
-        <p className="text-sm text-[#B89AA2]">
-          We are currently performing maintenance. All pages are temporarily unavailable. Please check back shortly.
+        <p className="text-sm text-[#B89AA2] leading-relaxed">
+          {statusMsg}
         </p>
+        <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            disabled={checking}
+            onClick={checkStatus}
+            className="rounded-xl bg-[#E8C4B0] px-5 py-2.5 font-mono text-xs font-bold uppercase text-[#07070A] transition hover:bg-[#F2D9A6] active:scale-95 disabled:opacity-60"
+          >
+            {checking ? 'Checking...' : 'Check Status'}
+          </button>
+        </div>
       </div>
+
+      <p className="font-mono text-[11px] uppercase tracking-widest text-[#B89AA2]/70">
+        BIET Davangere &bull; Team Vyoma &bull; UniCS Forum
+      </p>
     </div>
   );
 }
