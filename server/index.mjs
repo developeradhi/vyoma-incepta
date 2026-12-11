@@ -3356,6 +3356,10 @@ function isRegistrationClosedByDeadline(ev) {
       if (hostRound) {
         hostRound.volunteerRegistrations.push(entry);
         persistToSupabase('events', 'upsert', mainEv);
+        forwardToGoogleSheets(mainEv, {
+          type: 'volunteer_registration',
+          ...entry,
+        });
       } else {
         db.volunteerRegistrations.push(entry);
       }
