@@ -3338,7 +3338,9 @@ function isRegistrationClosedByDeadline(ev) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: 'Valid email is required.' });
       if (mobile.length !== 10) return send(res, 400, { error: 'Valid 10-digit mobile number is required.' });
       const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
-      if (mainEv && !Array.isArray(mainEv.volunteerRegistrations)) mainEv.volunteerRegistrations = [];
+      if (mainEv && !Array.isArray(mainEv.rounds)) mainEv.rounds = [];
+      const hostRound = mainEv?.rounds?.[0];
+      if (hostRound && !Array.isArray(hostRound.volunteerRegistrations)) hostRound.volunteerRegistrations = [];
       if (!Array.isArray(db.volunteerRegistrations)) db.volunteerRegistrations = [];
       const entry = {
         id: makeUniqueId('vr'),
@@ -3351,8 +3353,8 @@ function isRegistrationClosedByDeadline(ev) {
         department: String(body.department || '').trim(),
         createdAt: new Date().toISOString(),
       };
-      if (mainEv) {
-        mainEv.volunteerRegistrations.push(entry);
+      if (hostRound) {
+        hostRound.volunteerRegistrations.push(entry);
         persistToSupabase('events', 'upsert', mainEv);
       } else {
         db.volunteerRegistrations.push(entry);
@@ -3364,11 +3366,14 @@ function isRegistrationClosedByDeadline(ev) {
     if (req.method === 'GET' && p === '/api/volunteers/registrations') {
       if (!isAdminPlus) return send(res, 403, { error: 'Admin access required' });
       const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
-      const list = Array.isArray(mainEv?.volunteerRegistrations)
-        ? mainEv.volunteerRegistrations
-        : Array.isArray(db.volunteerRegistrations)
-          ? db.volunteerRegistrations
-          : [];
+      const hostRound = mainEv?.rounds?.[0];
+      const list = Array.isArray(hostRound?.volunteerRegistrations)
+        ? hostRound.volunteerRegistrations
+        : Array.isArray(mainEv?.volunteerRegistrations)
+          ? mainEv.volunteerRegistrations
+          : Array.isArray(db.volunteerRegistrations)
+            ? db.volunteerRegistrations
+            : [];
       return send(res, 200, { registrations: list });
     }
 
@@ -3379,8 +3384,9 @@ function isRegistrationClosedByDeadline(ev) {
       if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const id = p.split('/').pop();
       const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
-      const list = Array.isArray(mainEv?.volunteerRegistrations)
-        ? mainEv.volunteerRegistrations
+      const hostRound = mainEv?.rounds?.[0];
+      const list = Array.isArray(hostRound?.volunteerRegistrations)
+        ? hostRound.volunteerRegistrations
         : (db.volunteerRegistrations = Array.isArray(db.volunteerRegistrations) ? db.volunteerRegistrations : []);
       const idx = list.findIndex((v) => v.id === id);
       if (idx === -1) return send(res, 404, { error: 'Volunteer registration not found' });
@@ -3407,10 +3413,11 @@ function isRegistrationClosedByDeadline(ev) {
       if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const id = p.split('/').pop();
       const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
-      if (mainEv && Array.isArray(mainEv.volunteerRegistrations)) {
-        const before = mainEv.volunteerRegistrations.length;
-        mainEv.volunteerRegistrations = mainEv.volunteerRegistrations.filter((v) => v.id !== id);
-        if (mainEv.volunteerRegistrations.length === before) {
+      const hostRound = mainEv?.rounds?.[0];
+      if (hostRound && Array.isArray(hostRound.volunteerRegistrations)) {
+        const before = hostRound.volunteerRegistrations.length;
+        hostRound.volunteerRegistrations = hostRound.volunteerRegistrations.filter((v) => v.id !== id);
+        if (hostRound.volunteerRegistrations.length === before) {
           return send(res, 404, { error: 'Volunteer registration not found' });
         }
         saveDb(db);
