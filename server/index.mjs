@@ -3534,14 +3534,14 @@ function isRegistrationClosedByDeadline(ev) {
               Prefer: 'return=minimal',
             },
             body: JSON.stringify({
-              Name: entry.name,
-              USN: entry.usn,
-              Email: entry.email,
-              Mobile: entry.mobile,
-              Class: entry.className,
-              Section: entry.section,
-              Department: entry.department,
-              'Submitted At': entry.createdAt,
+              id: entry.id,
+              name: entry.name,
+              email: entry.email,
+              phone: entry.mobile,
+              usn: entry.usn,
+              class: entry.className,
+              section: entry.section,
+              department: entry.department,
             }),
           }).catch((err) => console.warn('[supabase] volunteer_certificate_intake insert:', err.message));
         }
