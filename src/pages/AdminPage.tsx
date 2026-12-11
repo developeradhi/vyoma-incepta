@@ -86,6 +86,14 @@ export function AdminPage() {
 
   const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'self_volunteers' | 'participants' | 'teams' | 'attendance' | 'quiz' | 'certificates' | 'content' | 'broadcast'>('payments');
   const [selfVolunteers, setSelfVolunteers] = useState<Array<{ id: string; name: string; usn: string; email: string; mobile: string; className?: string; section?: string; department?: string; createdAt: string }>>([]);
+  const [volActionModal, setVolActionModal] = useState<{
+    mode: 'edit' | 'delete';
+    row: { id: string; name: string; usn: string; email: string; mobile: string };
+    name: string;
+    usn: string;
+    mobile: string;
+    password: string;
+  } | null>(null);
 
   useEffect(() => {
     if (activeTab !== 'self_volunteers') return;
@@ -1566,49 +1574,32 @@ export function AdminPage() {
                       <td className="px-4 py-2.5 text-right space-x-2">
                         <button
                           type="button"
-                          onClick={async () => {
-                            const name = window.prompt('Edit Name:', v.name);
-                            if (name === null) return;
-                            const usn = window.prompt('Edit USN:', v.usn) ?? v.usn;
-                            const mobile = window.prompt('Edit Mobile:', v.mobile) ?? v.mobile;
-                            const password = window.prompt('Enter Superadmin / DB Reset password to save changes:');
-                            if (!password || !password.trim()) return;
-                            const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
-                            const res = await fetch(`/api/volunteers/registrations/${v.id}`, {
-                              method: 'PATCH',
-                              headers: {
-                                'Content-Type': 'application/json',
-                                ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                              },
-                              body: JSON.stringify({ name, usn, mobile, password: password.trim() }),
-                            });
-                            if (res.ok) {
-                              const data = await res.json();
-                              setSelfVolunteers((prev) => prev.map((row) => (row.id === v.id ? data.registration : row)));
-                            }
-                          }}
+                          onClick={() =>
+                            setVolActionModal({
+                              mode: 'edit',
+                              row: v,
+                              name: v.name,
+                              usn: v.usn,
+                              mobile: v.mobile,
+                              password: '',
+                            })
+                          }
                           className="rounded border border-[#2A2229] bg-[#101015] px-2 py-1 text-[10px] font-semibold text-[#E8C4B0] hover:border-[#E8C4B0]"
                         >
                           Edit
                         </button>
                         <button
                           type="button"
-                          onClick={async () => {
-                            const password = window.prompt(`Enter Superadmin / DB Reset password to delete "${v.name}":`);
-                            if (!password || !password.trim()) return;
-                            const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
-                            const res = await fetch(`/api/volunteers/registrations/${v.id}`, {
-                              method: 'DELETE',
-                              headers: {
-                                'Content-Type': 'application/json',
-                                ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                              },
-                              body: JSON.stringify({ password: password.trim() }),
-                            });
-                            if (res.ok) {
-                              setSelfVolunteers((prev) => prev.filter((row) => row.id !== v.id));
-                            }
-                          }}
+                          onClick={() =>
+                            setVolActionModal({
+                              mode: 'delete',
+                              row: v,
+                              name: v.name,
+                              usn: v.usn,
+                              mobile: v.mobile,
+                              password: '',
+                            })
+                          }
                           className="rounded border border-rose-500/40 bg-rose-950/30 px-2 py-1 text-[10px] font-semibold text-rose-300 hover:bg-rose-900/40"
                         >
                           Delete
@@ -1620,6 +1611,119 @@ export function AdminPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {volActionModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setVolActionModal(null);
+          }}
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!volActionModal.password.trim()) return;
+              const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token') || '';
+              if (volActionModal.mode === 'edit') {
+                const res = await fetch(`/api/volunteers/registrations/${volActionModal.row.id}`, {
+                  method: 'PATCH',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                  },
+                  body: JSON.stringify({
+                    name: volActionModal.name,
+                    usn: volActionModal.usn,
+                    mobile: volActionModal.mobile,
+                    password: volActionModal.password.trim(),
+                  }),
+                });
+                if (res.ok) {
+                  const data = await res.json();
+                  setSelfVolunteers((prev) =>
+                    prev.map((row) => (row.id === volActionModal.row.id ? data.registration : row))
+                  );
+                  setVolActionModal(null);
+                }
+              } else {
+                const res = await fetch(`/api/volunteers/registrations/${volActionModal.row.id}`, {
+                  method: 'DELETE',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                  },
+                  body: JSON.stringify({ password: volActionModal.password.trim() }),
+                });
+                if (res.ok) {
+                  setSelfVolunteers((prev) => prev.filter((row) => row.id !== volActionModal.row.id));
+                  setVolActionModal(null);
+                }
+              }
+            }}
+            className="w-full max-w-md rounded-2xl border border-[#2A2229] bg-[#101015] p-6 shadow-2xl space-y-4"
+          >
+            <h3 className="font-serif text-lg font-bold text-[#F4E9E4]">
+              {volActionModal.mode === 'edit' ? 'Edit Volunteer' : `Delete "${volActionModal.row.name}"`}
+            </h3>
+            {volActionModal.mode === 'edit' && (
+              <div className="space-y-2.5">
+                <input
+                  value={volActionModal.name}
+                  onChange={(e) => setVolActionModal({ ...volActionModal, name: e.target.value })}
+                  placeholder="Name"
+                  className="w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                />
+                <input
+                  value={volActionModal.usn}
+                  onChange={(e) => setVolActionModal({ ...volActionModal, usn: e.target.value.toUpperCase() })}
+                  placeholder="USN"
+                  className="w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 font-mono text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                />
+                <input
+                  value={volActionModal.mobile}
+                  onChange={(e) => setVolActionModal({ ...volActionModal, mobile: e.target.value.replace(/\D/g, '') })}
+                  placeholder="Mobile"
+                  maxLength={10}
+                  className="w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 font-mono text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+                />
+              </div>
+            )}
+            <div>
+              <label className="mb-1 block font-mono text-[10px] uppercase text-[#B89AA2]">
+                Superadmin / DB Reset Password
+              </label>
+              <input
+                type="password"
+                autoFocus
+                required
+                value={volActionModal.password}
+                onChange={(e) => setVolActionModal({ ...volActionModal, password: e.target.value })}
+                placeholder="Enter Superadmin / DB Reset password"
+                className="w-full rounded-lg border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setVolActionModal(null)}
+                className="rounded-lg border border-[#2A2229] bg-[#07070A] px-4 py-2 text-xs font-semibold text-[#B89AA2] hover:text-[#F4E9E4]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className={`rounded-lg px-4 py-2 text-xs font-bold ${
+                  volActionModal.mode === 'delete'
+                    ? 'bg-rose-600 text-white hover:bg-rose-500'
+                    : 'bg-[#E8C4B0] text-[#07070A] hover:opacity-90'
+                }`}
+              >
+                {volActionModal.mode === 'edit' ? 'Save Changes' : 'Confirm Delete'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
