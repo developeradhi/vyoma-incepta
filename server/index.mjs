@@ -4098,7 +4098,7 @@ function isRegistrationClosedByDeadline(ev) {
         (t) =>
           t.eventId === eventId &&
           t.status === 'confirmed' &&
-          !t.certificateEmailSentAt &&
+          (isSuperAdmin || !t.certificateEmailSentAt) &&
           approvedTeamCodes.has(t.code)
       );
       let emailsSent = 0;
