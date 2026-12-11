@@ -30,6 +30,7 @@ const QuizPage = lazy(() => import('./pages/QuizPage').then((m) => ({ default: m
 const StaffAppPage = lazy(() => import('./pages/StaffAppPage').then((m) => ({ default: m.StaffAppPage })));
 const VolunteerCertificatePage = lazy(() => import('./pages/VolunteerCertificatePage'));
 const VerifyCertificatePage = lazy(() => import('./pages/VerifyCertificatePage'));
+const FeedbackPage = lazy(() => import('./pages/FeedbackPage'));
 
 function RouteFallback() {
   return (
@@ -256,6 +257,7 @@ function AppShell({
             <Route path="/volunteer-data" element={<VolunteerCertificatePage />} />
             <Route path="/verify-certificate" element={<VerifyCertificatePage />} />
             <Route path="/verify-certificate/:certId" element={<VerifyCertificatePage />} />
+            <Route path="/feedback" element={<FeedbackPage />} />
             <Route path="*" element={<NotFoundRedirectPage />} />
           </Routes>
         </Suspense>

@@ -1701,6 +1701,62 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { entries: db.volunteerCertificateIntake || [] });
     }
 
+    if (req.method === 'GET' && p.startsWith('/api/feedback/lookup/')) {
+      const code = decodeURIComponent(p.slice('/api/feedback/lookup/'.length)).trim().toUpperCase();
+      if (!code || code.length < 3) {
+        return send(res, 400, { error: 'Valid Team ID / Pass Code is required' });
+      }
+      const ticket = (db.tickets || []).find((t) => String(t.code || '').trim().toUpperCase() === code);
+      if (!ticket) {
+        return send(res, 404, { error: 'Team ID not found' });
+      }
+      return send(res, 200, { ok: true, teamCode: ticket.code, teamName: ticket.teamName || '' });
+    }
+
+    if (req.method === 'POST' && p === '/api/feedback') {
+      const body = await readJson(req);
+      const teamCode = String(body?.teamCode || '').trim().toUpperCase();
+      const ticket = (db.tickets || []).find((t) => String(t.code || '').trim().toUpperCase() === teamCode);
+      if (!ticket) {
+        return send(res, 404, { error: 'Invalid Team ID / Pass Code' });
+      }
+      const teamName = String(ticket.teamName || body?.teamName || '').trim();
+      const round = String(body?.round || '').trim();
+      const rating = Math.min(5, Math.max(1, Number(body?.rating) || 5));
+      const comments = String(body?.comments || '').trim().slice(0, 2000);
+
+      if (!teamCode || teamCode.length < 3 || teamCode.length > 30) {
+        return send(res, 400, { error: 'Valid Team ID / Pass Code is required' });
+      }
+      if (!teamName || teamName.length < 2 || teamName.length > 120) {
+        return send(res, 400, { error: 'Valid Team Name is required' });
+      }
+      if (!round || !comments) {
+        return send(res, 400, { error: 'Round and feedback comments are required' });
+      }
+
+      if (!Array.isArray(db.feedbacks)) db.feedbacks = [];
+      const entry = {
+        id: `fb-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        teamCode,
+        teamName,
+        round,
+        rating,
+        comments,
+        submittedAt: new Date().toISOString(),
+      };
+      db.feedbacks.push(entry);
+      await saveDb();
+      const mainEv = db.events?.[0] || {};
+      forwardToGoogleSheets(mainEv, { type: 'feedback', ...entry });
+      return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'GET' && p === '/api/feedback') {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer or Admin access required' });
+      return send(res, 200, { feedbacks: db.feedbacks || [] });
+    }
+
     if (req.method === 'GET' && p === '/api/maintenance') {
       return send(res, 200, { enabled: Boolean(db.maintenanceMode) });
     }
