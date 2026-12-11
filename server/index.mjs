@@ -4307,6 +4307,34 @@ function isRegistrationClosedByDeadline(ev) {
       return send(res, 200, { ok: true, item, event: ev });
     }
 
+    if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/certificates\/delete$/)) {
+      if (!isSuperAdmin) {
+        return send(res, 403, { error: 'Superadmin access required' });
+      }
+      const eventId = p.split('/')[3];
+      const body = await readJson(req);
+      const password = String(body?.password || '');
+      if (!password || !verifyPassword(password, BULK_MAIL_PASSWORD_HASH)) {
+        return send(res, 403, { error: 'Invalid bulk password. Deletion blocked.' });
+      }
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+
+      const targetType = String(body?.targetType || '').trim();
+      const targetId = String(body?.targetId || '').trim();
+      if (!['template', 'request'].includes(targetType) || !targetId) {
+        return send(res, 400, { error: 'Invalid targetType or targetId.' });
+      }
+      const list = targetType === 'template' ? (ev.certificateTemplates || []) : (ev.certificateRequests || []);
+      const idx = list.findIndex((x) => x.id === targetId);
+      if (idx === -1) return send(res, 404, { error: 'Certificate item not found.' });
+
+      list.splice(idx, 1);
+      saveDb(db);
+      persistToSupabase('events', 'upsert', ev);
+      return send(res, 200, { ok: true, event: ev });
+    }
+
     if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/broadcast-mail$/)) {
       if (authUser?.role !== 'superadmin') {
         return send(res, 403, { error: 'Superadmin access required for broadcast mailing' });

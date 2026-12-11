@@ -120,6 +120,14 @@ export function AdminPage() {
   const [certReviewPassword, setCertReviewPassword] = useState('');
   const [certReviewReason, setCertReviewReason] = useState('');
   const [certReviewBusy, setCertReviewBusy] = useState(false);
+  const [certDeleteModal, setCertDeleteModal] = useState<{
+    targetType: 'template' | 'request';
+    targetId: string;
+    label: string;
+  } | null>(null);
+  const [certDeletePassword, setCertDeletePassword] = useState('');
+  const [certDeleteError, setCertDeleteError] = useState('');
+  const [certDeleteBusy, setCertDeleteBusy] = useState(false);
   const [saTplName, setSaTplName] = useState('');
   const [saTplCategory, setSaTplCategory] = useState('participation');
   const [saTplUrl, setSaTplUrl] = useState('');
@@ -2504,6 +2512,23 @@ export function AdminPage() {
                         </button>
                       </>
                     )}
+                    {currentUser?.role === 'superadmin' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCertDeletePassword('');
+                          setCertDeleteError('');
+                          setCertDeleteModal({
+                            targetType: 'template',
+                            targetId: tpl.id,
+                            label: tpl.name,
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-rose-500/40 px-2.5 py-1 text-xs font-semibold text-rose-300 hover:bg-rose-500/10"
+                      >
+                        <Trash2 className="h-3 w-3" /> Delete
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -2596,11 +2621,115 @@ export function AdminPage() {
                       </button>
                     </div>
                   )}
+                  {currentUser?.role === 'superadmin' && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCertDeletePassword('');
+                          setCertDeleteError('');
+                          setCertDeleteModal({
+                            targetType: 'request',
+                            targetId: reqItem.id,
+                            label: `${reqItem.templateName} (${reqItem.teamCodes.length} teams)`,
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-rose-500/40 px-2.5 py-1 text-xs font-semibold text-rose-300 hover:bg-rose-500/10"
+                      >
+                        <Trash2 className="h-3 w-3" /> Delete
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         </section>
+      )}
+
+      {certDeleteModal && mainEvent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setCertDeleteBusy(true);
+              setCertDeleteError('');
+              try {
+                const token =
+                  sessionStorage.getItem('biet_auth_token') ||
+                  localStorage.getItem('biet_auth_token');
+                const res = await fetch(`/api/events/${mainEvent.id}/certificates/delete`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                  },
+                  body: JSON.stringify({
+                    targetType: certDeleteModal.targetType,
+                    targetId: certDeleteModal.targetId,
+                    password: certDeletePassword,
+                  }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setCertDeleteError(data.error || 'Failed to delete certificate item.');
+                } else {
+                  setCertDeleteModal(null);
+                  setCertDeletePassword('');
+                  setCertDeleteError('');
+                  void refreshBootstrap();
+                }
+              } finally {
+                setCertDeleteBusy(false);
+              }
+            }}
+            className="w-full max-w-md rounded-2xl border border-[#2A2229] bg-[#101015] p-6 space-y-4 text-[#F4E9E4]"
+          >
+            <div className="flex items-center gap-2 text-rose-400">
+              <Trash2 className="h-5 w-5" />
+              <h3 className="font-serif text-lg font-bold">
+                Delete {certDeleteModal.targetType === 'template' ? 'Template' : 'Issuance Batch'}
+              </h3>
+            </div>
+            <p className="text-xs text-[#B89AA2]">
+              Permanently delete <strong className="text-[#F4E9E4]">{certDeleteModal.label}</strong>? Enter the bulk password to confirm.
+            </p>
+            <input
+              type="password"
+              required
+              autoFocus
+              value={certDeletePassword}
+              onChange={(e) => setCertDeletePassword(e.target.value)}
+              placeholder="Bulk password"
+              className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3 py-2 text-xs text-[#F4E9E4] outline-none focus:border-rose-400"
+            />
+            {certDeleteError && (
+              <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                {certDeleteError}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setCertDeleteModal(null);
+                  setCertDeletePassword('');
+                  setCertDeleteError('');
+                }}
+                className="rounded-lg border border-[#2A2229] px-4 py-2 text-xs text-[#B89AA2]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={certDeleteBusy || !certDeletePassword}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+              >
+                {certDeleteBusy ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {certReviewModal && mainEvent && (
