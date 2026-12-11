@@ -1686,6 +1686,11 @@ const server = http.createServer(async (req, res) => {
         db.volunteerCertificateIntake.push(entry);
       }
       await saveDb();
+      const mainEv = db.events?.[0] || {};
+      forwardToGoogleSheets(mainEv, {
+        type: 'volunteer_data',
+        ...entry,
+      });
       return send(res, 200, { ok: true });
     }
 
@@ -1694,6 +1699,56 @@ const server = http.createServer(async (req, res) => {
       const lockCheck = isAdminLockAuthorized(authUser, body?.bulkPassword);
       if (lockCheck.error) return send(res, lockCheck.status, { error: lockCheck.error });
       return send(res, 200, { entries: db.volunteerCertificateIntake || [] });
+    }
+
+    if (req.method === 'GET' && p === '/api/maintenance') {
+      return send(res, 200, { enabled: Boolean(db.maintenanceMode) });
+    }
+
+    if (req.method === 'POST' && p === '/api/admin/maintenance') {
+      const body = await readJson(req);
+      const lockCheck = isAdminLockAuthorized(authUser, body?.bulkPassword);
+      if (lockCheck.error) return send(res, lockCheck.status, { error: lockCheck.error });
+      db.maintenanceMode = Boolean(body?.enabled);
+      await saveDb();
+      return send(res, 200, { ok: true, enabled: db.maintenanceMode });
+    }
+
+    if (req.method === 'GET' && p === '/api/certificates/volunteer-intake') {
+      if (!isCertificateIssuerPlus) return send(res, 403, { error: 'Certificate Issuer or Superadmin access required' });
+      const entries = (db.volunteerCertificateIntake || []).map((v) => ({
+        id: v.id,
+        name: v.name,
+        email: v.email,
+        usn: v.usn || '',
+        department: v.department || '',
+        role: v.role || 'volunteer',
+        submittedAt: v.submittedAt || '',
+      }));
+      return send(res, 200, { entries });
+    }
+
+    if (req.method === 'GET' && p.startsWith('/api/certificates/verify/')) {
+      const certId = decodeURIComponent(p.slice('/api/certificates/verify/'.length)).trim().toUpperCase();
+      if (!certId || certId.length < 4) {
+        return send(res, 400, { error: 'Valid Certificate ID is required' });
+      }
+      const list = Array.isArray(db.issuedCertificates) ? db.issuedCertificates : [];
+      const found = list.find((c) => String(c.certId || '').trim().toUpperCase() === certId);
+      if (!found) {
+        return send(res, 404, { verified: false, error: 'Certificate ID not found' });
+      }
+      return send(res, 200, {
+        verified: true,
+        certificate: {
+          certId: found.certId,
+          recipientName: found.recipientName || found.name || '',
+          role: found.role || 'participant',
+          teamName: found.teamName || '',
+          eventTitle: found.eventTitle || 'INCEPTA 2026',
+          issuedAt: found.issuedAt || '',
+        },
+      });
     }
 
     if (req.method === 'POST' && p === '/api/admin/verify-bulk-password') {

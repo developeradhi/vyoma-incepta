@@ -112,6 +112,7 @@ async function mirrorAllToClient(client, label, localDb) {
     ['tickets', localDb.tickets || []],
     ['payments', localDb.payments || []],
     ['submissions', localDb.submissions || []],
+    ['volunteer_certificate_intake', localDb.volunteerCertificateIntake || []],
   ];
   await Promise.allSettled(
     tables.map(async ([table, rows]) => {

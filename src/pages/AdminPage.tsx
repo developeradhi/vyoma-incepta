@@ -98,6 +98,45 @@ export function AdminPage() {
   const [saTplCategory, setSaTplCategory] = useState('participation');
   const [saTplUrl, setSaTplUrl] = useState('');
   const [saTplUploading, setSaTplUploading] = useState(false);
+  const [maintenanceOpen, setMaintenanceOpen] = useState(false);
+  const [maintenanceEnabled, setMaintenanceEnabled] = useState(false);
+  const [maintenancePassword, setMaintenancePassword] = useState('');
+  const [maintenanceError, setMaintenanceError] = useState('');
+  const [maintenanceLoading, setMaintenanceLoading] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/maintenance')
+      .then((r) => r.json())
+      .then((d) => setMaintenanceEnabled(Boolean(d?.enabled)))
+      .catch(() => {});
+  }, []);
+
+  const handleToggleMaintenance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMaintenanceError('');
+    setMaintenanceLoading(true);
+    try {
+      const res = await fetch('/api/admin/maintenance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ enabled: !maintenanceEnabled, bulkPassword: maintenancePassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMaintenanceError(data.error || 'Invalid Superadmin bulk password');
+        return;
+      }
+      setMaintenanceEnabled(Boolean(data.enabled));
+      setMaintenanceOpen(false);
+      setMaintenancePassword('');
+    } catch {
+      setMaintenanceError('Network error while updating maintenance mode');
+    } finally {
+      setMaintenanceLoading(false);
+    }
+  };
+
   const [volunteerDataOpen, setVolunteerDataOpen] = useState(false);
   const [volunteerDataPassword, setVolunteerDataPassword] = useState('');
   const [volunteerDataError, setVolunteerDataError] = useState('');
@@ -165,8 +204,9 @@ export function AdminPage() {
         'Pass Code',
         'Event Title',
         'Team Name',
-        'Leader Name',
-        'Leader Email',
+        'Member Slot',
+        'Participant Name',
+        'Participant Email',
         'Status',
         'Assigned Room',
         'Seat Number',
@@ -183,25 +223,44 @@ export function AdminPage() {
         return true;
       });
 
-      const rows = filtered.map((t) => {
+      const rows: string[][] = [];
+      filtered.forEach((t) => {
         const d1 = t.day1CheckedIn || t.checkedIn ? 'YES' : 'NO';
         const d2 = t.day2CheckedIn ? 'YES' : 'NO';
         const d3 = t.day3CheckedIn ? 'YES' : 'NO';
         const daysCount = [d1 === 'YES', d2 === 'YES', d3 === 'YES'].filter(Boolean).length;
-        return [
-          t.code,
-          t.eventTitle,
-          t.teamName,
-          t.userName,
-          t.userEmail,
-          t.status,
-          t.assignedRoom || '',
-          t.seatNumber || '',
-          ...(day === 'all'
-            ? [d1, d2, d3, String(daysCount)]
-            : [day === '1' ? d1 : day === '2' ? d2 : d3]),
-          t.checkedInAt ? formatDmyDateTime(t.checkedInAt) : '',
-        ];
+
+        const memberNames = Array.isArray(t.members)
+          ? t.members.map((m) => String(m || '').trim()).filter(Boolean)
+          : String(t.members || t.userName || '')
+              .split(',')
+              .map((m) => m.trim())
+              .filter(Boolean);
+        if (memberNames.length === 0 && t.userName) memberNames.push(t.userName);
+
+        const memberEmails = Array.isArray(t.memberEmails)
+          ? t.memberEmails.map((m) => String(m || '').trim())
+          : String(t.memberEmails || t.userEmail || '')
+              .split(',')
+              .map((m) => m.trim());
+
+        memberNames.forEach((memberName, idx) => {
+          rows.push([
+            t.code,
+            t.eventTitle,
+            t.teamName,
+            `P${idx + 1}`,
+            memberName,
+            memberEmails[idx] || (idx === 0 ? t.userEmail : ''),
+            t.status,
+            t.assignedRoom || '',
+            t.seatNumber || '',
+            ...(day === 'all'
+              ? [d1, d2, d3, String(daysCount)]
+              : [day === '1' ? d1 : day === '2' ? d2 : d3]),
+            t.checkedInAt ? formatDmyDateTime(t.checkedInAt) : '',
+          ]);
+        });
       });
 
       const fileName = day === 'all' ? 'BIET_Attendance_All_Days' : `BIET_Attendance_Day_${day}`;
@@ -756,6 +815,23 @@ export function AdminPage() {
           >
             <Download className="h-3.5 w-3.5 text-emerald-400" /> Export Attendees CSV
           </button>
+          {isSuperAdmin && (
+            <button
+              onClick={() => {
+                setMaintenanceError('');
+                setMaintenancePassword('');
+                setMaintenanceOpen(true);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded border px-3 py-2 text-xs font-semibold transition-colors ${
+                maintenanceEnabled
+                  ? 'border-rose-500/60 bg-rose-500/15 text-rose-300'
+                  : 'border-[#2A2229] bg-[#101015] text-[#F4E9E4] hover:border-[#E8C4B0]'
+              }`}
+            >
+              <RefreshCw className="h-3.5 w-3.5 text-rose-400" />
+              {maintenanceEnabled ? 'Maintenance: ON' : 'Maintenance: OFF'}
+            </button>
+          )}
           {isSuperAdmin && (
             <button
               onClick={() => {
@@ -2980,6 +3056,56 @@ export function AdminPage() {
           </form>
         </div>
       )}
+      {maintenanceOpen && isSuperAdmin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={handleToggleMaintenance}
+            className="w-full max-w-md rounded-2xl border border-[#2A2229] bg-[#141115] p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[#F4E9E4]">
+                {maintenanceEnabled ? 'Disable Maintenance Mode' : 'Enable Maintenance Mode'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMaintenanceOpen(false)}
+                className="text-xs text-[#9C8D8B] hover:text-[#F4E9E4]"
+              >
+                Close
+              </button>
+            </div>
+            <p className="text-xs text-[#9C8D8B]">
+              Enter the Superadmin bulk password to {maintenanceEnabled ? 'turn OFF' : 'turn ON'} Maintenance Mode.
+            </p>
+            <input
+              type="password"
+              required
+              value={maintenancePassword}
+              onChange={(e) => setMaintenancePassword(e.target.value)}
+              placeholder="Enter Superadmin bulk password"
+              className="w-full rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-2 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
+            />
+            {maintenanceError && <p className="text-xs text-rose-400">{maintenanceError}</p>}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setMaintenanceOpen(false)}
+                className="rounded-lg border border-[#2A2229] px-4 py-2 text-xs font-semibold text-[#9C8D8B] hover:text-[#F4E9E4]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={maintenanceLoading || !maintenancePassword}
+                className="rounded-lg bg-[#E8C4B0] px-4 py-2 text-xs font-bold uppercase text-[#141115] hover:opacity-90 disabled:opacity-50"
+              >
+                {maintenanceLoading ? 'Updating...' : maintenanceEnabled ? 'Turn OFF' : 'Turn ON'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {volunteerDataOpen && isSuperAdmin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <div className="w-full max-w-3xl rounded-2xl border border-[#2A2229] bg-[#141115] p-6 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
