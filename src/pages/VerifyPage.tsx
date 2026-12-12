@@ -14,6 +14,11 @@ interface VerifyResult {
 export function VerifyPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCode = searchParams.get('code') || '';
+  const certParam = searchParams.get('cert') || '';
+  const certMemberIdx = (() => {
+    const m = certParam.match(/-(\d+)$/);
+    return m ? Math.max(0, Number(m[1]) - 1) : -1;
+  })();
   const [codeInput, setCodeInput] = useState(initialCode);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<VerifyResult | null>(null);
@@ -94,6 +99,17 @@ export function VerifyPage() {
                   <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Team Name</div>
                   <div className="mt-0.5 font-semibold text-[#F4E9E4]">{result.teamName}</div>
                 </div>
+                {certParam && (
+                  <div className="sm:col-span-2">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#8C7077]">Certificate ID</span>
+                    <div className="mt-0.5 font-mono text-xs font-semibold text-[#E8C4B0] break-all">{certParam}</div>
+                    {certMemberIdx >= 0 && Array.isArray(result.members) && result.members[certMemberIdx] && (
+                      <div className="mt-1 text-xs text-[#F4E9E4]">
+                        Member: <span className="font-semibold">{result.members[certMemberIdx]}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div>
                   <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Team Code</div>
                   <div className="mt-0.5 font-mono font-bold text-[#E8C4B0]">{result.code}</div>

@@ -800,8 +800,8 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
         const svgOverlay = Buffer.from(
           `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">` +
             `<text x="50%" y="62.2%" text-anchor="middle" dominant-baseline="central" ` +
-            `font-family="Georgia, 'Times New Roman', serif" font-weight="700" ` +
-            `font-size="${fontSize}" fill="#111827">${safeText}</text>` +
+            `font-family="Georgia, 'Times New Roman', serif" font-weight="600" ` +
+            `font-size="${fontSize}" fill="#2B241F">${safeText}</text>` +
             (safeCertId
               ? `<text x="50%" y="77.5%" text-anchor="middle" dominant-baseline="central" ` +
                 `font-family="monospace" font-weight="600" ` +
@@ -816,7 +816,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
           const margin = Math.round(width * 0.065);
           compositeLayers.push({
             input: qrBuffer,
-            top: Math.max(0, Math.round(height * 0.72)),
+            top: Math.max(0, Math.round(height * 0.68)),
             left: Math.max(0, width - qrSize - margin),
           });
         }
@@ -842,7 +842,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
           y: height * 0.378,
           size: fontSize,
           font,
-          color: rgb(0.07, 0.09, 0.15),
+          color: rgb(0.17, 0.14, 0.12),
         });
         if (certId) {
           const idLabel = `Certificate ID: ${certId}`;
@@ -862,7 +862,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
           const qrSize = Math.max(40, Math.min(65, Math.round(width * 0.055)));
           page.drawImage(qrImg, {
             x: width - qrSize - Math.round(width * 0.065),
-            y: Math.round(height * 0.22),
+            y: Math.round(height * 0.26),
             width: qrSize,
             height: qrSize,
           });
@@ -886,8 +886,8 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
     const svgOverlay = Buffer.from(
       `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">` +
         `<text x="50%" y="62.2%" text-anchor="middle" dominant-baseline="central" ` +
-        `font-family="Georgia, 'Times New Roman', serif" font-weight="700" ` +
-        `font-size="${fontSize}" fill="#111827">${safeText}</text>` +
+        `font-family="Georgia, 'Times New Roman', serif" font-weight="600" ` +
+        `font-size="${fontSize}" fill="#2B241F">${safeText}</text>` +
         (safeCertId
           ? `<text x="50%" y="77.5%" text-anchor="middle" dominant-baseline="central" ` +
             `font-family="monospace" font-weight="600" ` +
@@ -902,7 +902,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
       const margin = Math.round(width * 0.065);
       compositeLayers.push({
         input: qrBuffer,
-        top: Math.max(0, Math.round(height * 0.72)),
+        top: Math.max(0, Math.round(height * 0.68)),
         left: Math.max(0, width - qrSize - margin),
       });
     }
