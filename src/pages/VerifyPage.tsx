@@ -6,6 +6,7 @@ interface VerifyResult {
   verified: boolean;
   code?: string;
   teamName?: string;
+  members?: string[];
   eventTitle?: string;
   status?: string;
   error?: string;
