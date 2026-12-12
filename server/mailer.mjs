@@ -800,10 +800,10 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
         const svgOverlay = Buffer.from(
           `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">` +
             `<text x="50%" y="62.2%" text-anchor="middle" dominant-baseline="central" ` +
-            `font-family="Georgia, 'Times New Roman', serif" font-weight="600" ` +
-            `font-size="${fontSize}" fill="#2B241F">${safeText}</text>` +
+            `font-family="'Times New Roman', Georgia, serif" font-weight="500" ` +
+            `font-size="${fontSize}" fill="#332922">${safeText}</text>` +
             (safeCertId
-              ? `<text x="50%" y="77.5%" text-anchor="middle" dominant-baseline="central" ` +
+              ? `<text x="50%" y="93.5%" text-anchor="middle" dominant-baseline="central" ` +
                 `font-family="monospace" font-weight="600" ` +
                 `font-size="${idFontSize}" fill="#4B5563">${safeCertId}</text>`
               : '') +
@@ -850,7 +850,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
           const idWidth = font.widthOfTextAtSize(idLabel, idSize);
           page.drawText(idLabel, {
             x: Math.max(24, (width - idWidth) / 2),
-            y: height * 0.225,
+            y: height * 0.065,
             size: idSize,
             font,
             color: rgb(0.29, 0.33, 0.39),
@@ -886,10 +886,10 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
     const svgOverlay = Buffer.from(
       `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">` +
         `<text x="50%" y="62.2%" text-anchor="middle" dominant-baseline="central" ` +
-        `font-family="Georgia, 'Times New Roman', serif" font-weight="600" ` +
-        `font-size="${fontSize}" fill="#2B241F">${safeText}</text>` +
+        `font-family="'Times New Roman', Georgia, serif" font-weight="500" ` +
+        `font-size="${fontSize}" fill="#332922">${safeText}</text>` +
         (safeCertId
-          ? `<text x="50%" y="77.5%" text-anchor="middle" dominant-baseline="central" ` +
+          ? `<text x="50%" y="93.5%" text-anchor="middle" dominant-baseline="central" ` +
             `font-family="monospace" font-weight="600" ` +
             `font-size="${idFontSize}" fill="#4B5563">${safeCertId}</text>`
           : '') +
@@ -942,9 +942,8 @@ export async function sendCertificatesForTicket(ev, ticket) {
   for (let i = 0; i < recipients.length; i++) {
     const r = recipients[i];
     const safeName = escapeHtml(r.name);
-    const teamSlug = String(ticket.teamName || 'TEAM').replace(/[^a-zA-Z0-9]+/g, '').toUpperCase().slice(0, 12) || 'TEAM';
-    const nameSlug = String(r.name || 'PARTICIPANT').replace(/[^a-zA-Z0-9]+/g, '').toUpperCase().slice(0, 12) || 'USER';
-    const certId = `CERT-${ticket.code}-${teamSlug}-${nameSlug}-${i + 1}`;
+    const idHash = crypto.createHash('sha256').update(`${ticket.code}:${r.name}:${i + 1}`).digest();
+    const certId = String((idHash.readUInt32BE(0) % 90000000) + 10000000);
     const verifyUrl = `${PORTAL_URL}/verify?code=${encodeURIComponent(ticket.code)}&cert=${encodeURIComponent(certId)}`;
     const certFile = approvedTpl
       ? await buildPersonalizedCertificate(approvedTpl.templateUrl, r.name, certId, verifyUrl)
