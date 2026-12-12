@@ -769,7 +769,10 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
 /**
  * 4. Send personalized E-Certificates to all participants on a ticket.
  */
-async function buildPersonalizedCertificate(templateUrl, participantName, certId = '', verifyUrl = '') {
+async function buildPersonalizedCertificate(templateUrl, participantName, certId = '', verifyUrl = '', templateCategory = '') {
+  const isSpecial = templateCategory === 'special';
+  const nameYPct = isSpecial ? '60.5%' : '62.2%';
+  const nameYFactor = isSpecial ? 0.395 : 0.378;
   if (!templateUrl || !participantName) return null;
   try {
     let mime = '';
@@ -800,7 +803,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
         const idFontSize = Math.max(12, Math.min(20, Math.round(width * 0.012)));
         const svgOverlay = Buffer.from(
           `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">` +
-            `<text x="50%" y="62.2%" text-anchor="middle" dominant-baseline="central" ` +
+            `<text x="50%" y="${nameYPct}" text-anchor="middle" dominant-baseline="central" ` +
             `font-family="'Times New Roman', Georgia, serif" font-weight="500" ` +
             `font-size="${fontSize}" fill="#332922">${safeText}</text>` +
             (safeCertId
@@ -840,7 +843,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
         const textWidth = font.widthOfTextAtSize(participantName, fontSize);
         page.drawText(participantName, {
           x: Math.max(24, (width - textWidth) / 2),
-          y: height * 0.378,
+          y: height * nameYFactor,
           size: fontSize,
           font,
           color: rgb(0.17, 0.14, 0.12),
@@ -886,7 +889,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
     const idFontSize = Math.max(12, Math.min(20, Math.round(width * 0.012)));
     const svgOverlay = Buffer.from(
       `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">` +
-        `<text x="50%" y="62.2%" text-anchor="middle" dominant-baseline="central" ` +
+        `<text x="50%" y="${nameYPct}" text-anchor="middle" dominant-baseline="central" ` +
         `font-family="'Times New Roman', Georgia, serif" font-weight="500" ` +
         `font-size="${fontSize}" fill="#332922">${safeText}</text>` +
         (safeCertId
@@ -947,7 +950,7 @@ export async function sendCertificatesForTicket(ev, ticket) {
     const certId = String((idHash.readUInt32BE(0) % 90000000) + 10000000);
     const verifyUrl = `${PORTAL_URL}/verify?code=${encodeURIComponent(ticket.code)}&cert=${encodeURIComponent(certId)}`;
     const certFile = approvedTpl
-      ? await buildPersonalizedCertificate(approvedTpl.templateUrl, r.name, certId, verifyUrl)
+      ? await buildPersonalizedCertificate(approvedTpl.templateUrl, r.name, certId, verifyUrl, approvedTpl.category || '')
       : null;
 
     const html = wrapOfficialLayout({
