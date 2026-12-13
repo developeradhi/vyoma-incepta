@@ -99,40 +99,69 @@ export function VerifyPage() {
                 <CheckCircle2 className="h-4 w-4" />
                 Verified and approved by Incepta Vyoma
               </div>
-              <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
-                <div>
-                  <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Team Name</div>
-                  <div className="mt-0.5 font-semibold text-[#F4E9E4]">{result.teamName}</div>
-                </div>
-                {(certParam || result.certId) && (
+              {result.certificateTitle === 'Volunteer Certificate' ? (
+                <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
                   <div className="sm:col-span-2">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#8C7077]">Certificate ID</span>
-                    <div className="mt-0.5 font-mono text-xs font-semibold text-[#E8C4B0] break-all">{result.certId || certParam}</div>
-                    {(result.certMemberName || (certMemberIdx >= 0 && Array.isArray(result.members) && result.members[certMemberIdx])) && (
-                      <div className="mt-1 text-xs text-[#F4E9E4]">
-                        Participant: <span className="font-semibold">{result.certMemberName || result.members?.[certMemberIdx]}</span>
-                      </div>
-                    )}
-                    {result.certificateTitle && (
-                      <div className="mt-1 text-xs text-[#E8C4B0]">
-                        Certificate: <span className="font-semibold">{result.certificateTitle}</span>
-                      </div>
-                    )}
+                    <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Volunteer</div>
+                    <div className="mt-0.5 font-semibold text-[#F4E9E4]">
+                      {result.certMemberName || result.members?.[0] || '—'}
+                    </div>
                   </div>
-                )}
-                <div>
-                  <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Team Code</div>
-                  <div className="mt-0.5 font-mono font-bold text-[#E8C4B0]">{result.code}</div>
+                  {(certParam || result.certId) && (
+                    <div className="sm:col-span-2">
+                      <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Certificate ID</div>
+                      <div className="mt-0.5 font-mono text-xs font-semibold text-[#E8C4B0] break-all">{result.certId || certParam}</div>
+                    </div>
+                  )}
+                  <div>
+                    <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Certificate</div>
+                    <div className="mt-0.5 font-semibold text-[#E8C4B0]">Volunteer Certificate</div>
+                  </div>
+                  <div>
+                    <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Event</div>
+                    <div className="mt-0.5 font-semibold text-[#F4E9E4]">{result.eventTitle}</div>
+                  </div>
+                  <div>
+                    <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Status</div>
+                    <div className="mt-0.5 font-mono font-bold uppercase text-emerald-300">VERIFIED</div>
+                  </div>
                 </div>
-                <div>
-                  <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Event</div>
-                  <div className="mt-0.5 font-semibold text-[#F4E9E4]">{result.eventTitle}</div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
+                  <div>
+                    <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Team Name</div>
+                    <div className="mt-0.5 font-semibold text-[#F4E9E4]">{result.teamName}</div>
+                  </div>
+                  {(certParam || result.certId) && (
+                    <div className="sm:col-span-2">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-[#8C7077]">Certificate ID</span>
+                      <div className="mt-0.5 font-mono text-xs font-semibold text-[#E8C4B0] break-all">{result.certId || certParam}</div>
+                      {(result.certMemberName || (certMemberIdx >= 0 && Array.isArray(result.members) && result.members[certMemberIdx])) && (
+                        <div className="mt-1 text-xs text-[#F4E9E4]">
+                          Participant: <span className="font-semibold">{result.certMemberName || result.members?.[certMemberIdx]}</span>
+                        </div>
+                      )}
+                      {result.certificateTitle && (
+                        <div className="mt-1 text-xs text-[#E8C4B0]">
+                          Certificate: <span className="font-semibold">{result.certificateTitle}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div>
+                    <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Team Code</div>
+                    <div className="mt-0.5 font-mono font-bold text-[#E8C4B0]">{result.code}</div>
+                  </div>
+                  <div>
+                    <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Event</div>
+                    <div className="mt-0.5 font-semibold text-[#F4E9E4]">{result.eventTitle}</div>
+                  </div>
+                  <div>
+                    <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Status</div>
+                    <div className="mt-0.5 font-mono font-bold uppercase text-emerald-300">{result.status}</div>
+                  </div>
                 </div>
-                <div>
-                  <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Status</div>
-                  <div className="mt-0.5 font-mono font-bold uppercase text-emerald-300">{result.status}</div>
-                </div>
-              </div>
+              )}
             </div>
           ) : (
             <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/40 bg-rose-950/25 p-4 text-xs text-rose-300">
