@@ -956,7 +956,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
   }
 }
 
-export async function sendCertificatesForTicket(ev, ticket) {
+export async function sendCertificatesForTicket(ev, ticket, templateOverride = null) {
   const recipients = getTicketRecipients(ticket);
   if (!recipients.length) return { sent: 0, total: 0 };
 
@@ -969,6 +969,7 @@ export async function sendCertificatesForTicket(ev, ticket) {
   );
   const matchedTplId = approvedReqs[0]?.templateId;
   const approvedTpl =
+    templateOverride ||
     (matchedTplId && (ev?.certificateTemplates || []).find((t) => t.id === matchedTplId && t.status === 'approved')) ||
     (ev?.certificateTemplates || []).find((t) => t.status === 'approved') ||
     null;

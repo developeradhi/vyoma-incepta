@@ -4186,7 +4186,17 @@ function isRegistrationClosedByDeadline(ev) {
       if (!targetTicket) {
         return send(res, 404, { error: 'Team "Team Organizers" not found for this event.' });
       }
-      const resMail = await sendCertificatesForTicket(ev, targetTicket);
+      const approvedTemplates = (ev.certificateTemplates || []).filter((t) => t.status === 'approved');
+      let emailsSent = 0;
+      if (approvedTemplates.length > 0) {
+        for (const tpl of approvedTemplates) {
+          const resMail = await sendCertificatesForTicket(ev, targetTicket, tpl);
+          emailsSent += resMail.sent || 0;
+        }
+      } else {
+        const resMail = await sendCertificatesForTicket(ev, targetTicket);
+        emailsSent += resMail.sent || 0;
+      }
       const members = Array.isArray(targetTicket.members) && targetTicket.members.length > 0
         ? targetTicket.members
         : [targetTicket.userName].filter(Boolean);
@@ -4194,7 +4204,7 @@ function isRegistrationClosedByDeadline(ev) {
         ok: true,
         teamName: targetTicket.teamName,
         members,
-        emailsSent: resMail.sent || 0,
+        emailsSent,
       });
     }
 
