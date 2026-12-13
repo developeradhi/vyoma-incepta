@@ -408,12 +408,6 @@ export async function sendTeamRegistrationEmail(ev, ticket) {
   const isConfirmed = ticket.status === 'confirmed';
   const fee = ticket.visitorType === 'outsider' ? ev?.outsiderFee || 0 : ev?.studentFee || 0;
 
-  const isVolunteerCert = approvedTpl?.category === 'volunteer';
-  const emailTitle = isVolunteerCert ? 'Certificate of Appreciation — Volunteer' : 'Certificate of Participation';
-  const thankYouNote = isVolunteerCert
-    ? `Thank you sincerely for your dedication, time, and tireless support as a volunteer in making <strong>${eventTitle}</strong> (${eventDate}) a grand success.`
-    : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
-
   let sent = 0;
   const issuedCerts = [];
   for (const r of allRecipients) {
@@ -635,12 +629,6 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
     })
     .join('');
 
-  const isVolunteerCert = approvedTpl?.category === 'volunteer';
-  const emailTitle = isVolunteerCert ? 'Certificate of Appreciation — Volunteer' : 'Certificate of Participation';
-  const thankYouNote = isVolunteerCert
-    ? `Thank you sincerely for your dedication, time, and tireless support as a volunteer in making <strong>${eventTitle}</strong> (${eventDate}) a grand success.`
-    : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
-
   let sent = 0;
   const issuedCerts = [];
   for (const r of recipients) {
@@ -782,7 +770,7 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
     issuedCerts.push({
       certId,
       recipientName: r.name,
-      role: approvedTpl?.category || 'participation',
+      role: 'participation',
       teamName: ticket.teamName || '',
       teamCode: ticket.code || '',
       eventTitle: ev?.title || 'INCEPTA 2026',
@@ -1068,7 +1056,7 @@ export async function sendCertificatesForTicket(ev, ticket, templateOverride = n
     issuedCerts.push({
       certId,
       recipientName: r.name,
-      role: approvedTpl?.category || 'participation',
+      role: 'participation',
       teamName: ticket.teamName || '',
       teamCode: ticket.code || '',
       eventTitle: ev?.title || 'INCEPTA 2026',
@@ -1109,12 +1097,6 @@ export async function sendBroadcastEmail({
       </table>
     `,
   });
-
-  const isVolunteerCert = approvedTpl?.category === 'volunteer';
-  const emailTitle = isVolunteerCert ? 'Certificate of Appreciation — Volunteer' : 'Certificate of Participation';
-  const thankYouNote = isVolunteerCert
-    ? `Thank you sincerely for your dedication, time, and tireless support as a volunteer in making <strong>${eventTitle}</strong> (${eventDate}) a grand success.`
-    : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
 
   let sent = 0;
   const issuedCerts = [];

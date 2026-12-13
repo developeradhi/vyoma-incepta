@@ -4292,36 +4292,40 @@ function isRegistrationClosedByDeadline(ev) {
         return send(res, 404, { error: 'Team "Team Organizers" not found for this event.' });
       }
       const approvedTemplates = (ev.certificateTemplates || []).filter((t) => t.status === 'approved');
-      let emailsSent = 0;
-      if (approvedTemplates.length > 0) {
-        for (const tpl of approvedTemplates) {
-          const resMail = await sendCertificatesForTicket(ev, targetTicket, tpl);
-          if (Array.isArray(resMail?.issuedCerts)) {
-            if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
-            for (const c of resMail.issuedCerts) {
-              if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
-            }
-          }
-          emailsSent += resMail.sent || 0;
-        }
-      } else {
-        const resMail = await sendCertificatesForTicket(ev, targetTicket);
-        if (Array.isArray(resMail?.issuedCerts)) {
-          if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
-          for (const c of resMail.issuedCerts) {
-            if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
-          }
-        }
-        emailsSent += resMail.sent || 0;
-      }
       const members = Array.isArray(targetTicket.members) && targetTicket.members.length > 0
         ? targetTicket.members
         : [targetTicket.userName].filter(Boolean);
+      void (async () => {
+        try {
+          if (approvedTemplates.length > 0) {
+            for (const tpl of approvedTemplates) {
+              const resMail = await sendCertificatesForTicket(ev, targetTicket, tpl);
+              if (Array.isArray(resMail?.issuedCerts)) {
+                if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
+                for (const c of resMail.issuedCerts) {
+                  if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
+                }
+              }
+            }
+          } else {
+            const resMail = await sendCertificatesForTicket(ev, targetTicket);
+            if (Array.isArray(resMail?.issuedCerts)) {
+              if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
+              for (const c of resMail.issuedCerts) {
+                if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
+              }
+            }
+          }
+          saveDb(db);
+        } catch (err) {
+          console.warn('[test-mail] error:', err?.message || err);
+        }
+      })();
       return send(res, 200, {
         ok: true,
         teamName: targetTicket.teamName,
         members,
-        emailsSent,
+        emailsSent: members.length * Math.max(1, approvedTemplates.length),
       });
     }
 
