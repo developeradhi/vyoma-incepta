@@ -914,7 +914,9 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
     const meta = await sharp(bytes).metadata();
     const width = meta.width || 1600;
     const height = meta.height || 1131;
-    const fontSize = Math.max(28, Math.min(72, Math.round(width * 0.042)));
+    const baseFontSize = Math.max(22, Math.min(48, Math.round(width * 0.03)));
+    const lenScale = participantName.length > 22 ? Math.max(0.68, 22 / participantName.length) : 1;
+    const fontSize = Math.round(baseFontSize * lenScale);
     const safeText = escapeHtml(participantName);
     const safeCertId = certId ? escapeHtml(`Certificate ID: ${certId}`) : '';
     const idFontSize = Math.max(12, Math.min(20, Math.round(width * 0.012)));
@@ -924,7 +926,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
         `font-family="'Times New Roman', Georgia, serif" font-weight="500" ` +
         `font-size="${fontSize}" fill="#332922">${safeText}</text>` +
         (safeCertId
-          ? `<text x="50%" y="93.5%" text-anchor="middle" dominant-baseline="central" ` +
+          ? `<text x="50%" y="96.5%" text-anchor="middle" dominant-baseline="central" ` +
             `font-family="monospace" font-weight="600" ` +
             `font-size="${idFontSize}" fill="#4A4036">${safeCertId}</text>`
           : '') +
@@ -941,7 +943,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
       const margin = Math.round(width * 0.085);
       compositeLayers.push({
         input: qrBuffer,
-        top: Math.max(0, Math.round(height * 0.64)),
+        top: Math.max(0, Math.round(height * 0.45)),
         left: Math.max(0, width - qrSize - margin),
       });
     }
