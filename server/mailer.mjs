@@ -785,7 +785,7 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
       role: approvedTpl?.category || 'participation',
       teamName: ticket.teamName || '',
       teamCode: ticket.code || '',
-      eventTitle: event?.title || 'INCEPTA 2026',
+      eventTitle: ev?.title || 'INCEPTA 2026',
       issuedAt: new Date().toISOString(),
     });
   }
@@ -797,8 +797,8 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
  */
 async function buildPersonalizedCertificate(templateUrl, participantName, certId = '', verifyUrl = '', templateCategory = '') {
   const isSpecial = templateCategory === 'special';
-  const nameYPct = isSpecial ? '58.5%' : '64.5%';
-  const nameYFactor = isSpecial ? 0.415 : 0.355;
+  const nameYPct = isSpecial ? '55.5%' : '61.5%';
+  const nameYFactor = isSpecial ? 0.445 : 0.385;
   if (!templateUrl || !participantName) return null;
   try {
     let mime = '';
@@ -1071,7 +1071,7 @@ export async function sendCertificatesForTicket(ev, ticket, templateOverride = n
       role: approvedTpl?.category || 'participation',
       teamName: ticket.teamName || '',
       teamCode: ticket.code || '',
-      eventTitle: event?.title || 'INCEPTA 2026',
+      eventTitle: ev?.title || 'INCEPTA 2026',
       issuedAt: new Date().toISOString(),
     });
   }
