@@ -67,18 +67,31 @@ if (!isSupabaseConfigured) {
 }
 
 async function fetchAllFromClient(client) {
-  const [uRes, eRes, tRes, pRes, sRes] = await Promise.all([
+  const [uRes, eRes, tRes, pRes, sRes, fRes] = await Promise.all([
     client.from('users').select('*'),
     client.from('events').select('*'),
     client.from('tickets').select('*'),
     client.from('payments').select('*'),
     client.from('submissions').select('*'),
+    client.from('feedbacks').select('*'),
   ]);
   const firstError = [uRes, eRes, tRes, pRes, sRes].find((r) => r.error)?.error;
-  return { uRes, eRes, tRes, pRes, sRes, firstError };
+  return { uRes, eRes, tRes, pRes, sRes, fRes, firstError };
 }
 
-function applyDbSnapshot(localDb, { uRes, eRes, tRes, pRes, sRes }) {
+function applyDbSnapshot(localDb, { uRes, eRes, tRes, pRes, sRes, fRes }) {
+  if (fRes && !fRes.error && Array.isArray(fRes.data)) {
+    const supaFeedbacks = fRes.data.map((f) => ({
+      id: f.id,
+      teamCode: f.team_code,
+      teamName: f.team_name || '',
+      sections: f.sections || {},
+      submittedAt: f.submitted_at,
+    }));
+    const supaFbIds = new Set(supaFeedbacks.map((f) => f.id));
+    const preservedFb = (localDb.feedbacks || []).filter((f) => !supaFbIds.has(f.id));
+    localDb.feedbacks = [...supaFeedbacks, ...preservedFb];
+  }
   if (!uRes.error && uRes.data?.length) {
     const supaUsers = uRes.data.map(mapUserFromDb);
     const supaIds = new Set(supaUsers.map((u) => u.id));
@@ -377,6 +390,15 @@ function mapRecordToDb(table, r) {
       food_redeemed_at: r.foodRedeemedAt || null,
       assigned_room: r.assignedRoom || null,
       seat_number: r.seatNumber || null,
+    };
+  }
+  if (table === 'feedbacks') {
+    return {
+      id: r.id,
+      team_code: r.teamCode,
+      team_name: r.teamName || '',
+      sections: r.sections || {},
+      submitted_at: r.submittedAt || new Date().toISOString(),
     };
   }
   if (table === 'events') {

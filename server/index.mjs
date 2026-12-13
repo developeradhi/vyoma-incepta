@@ -1757,6 +1757,7 @@ const server = http.createServer(async (req, res) => {
       };
       db.feedbacks.push(entry);
       await saveDb();
+      persistToSupabase('feedbacks', 'upsert', entry);
       const mainEv = db.events?.[0] || {};
       forwardToGoogleSheets(mainEv, { type: 'feedback', ...entry });
       return send(res, 200, { ok: true });
