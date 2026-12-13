@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import nodemailer from 'nodemailer';
 import QRCode from 'qrcode';
 import sharp from 'sharp';
+sharp.cache(false);
+sharp.concurrency(1);
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -988,11 +990,14 @@ export async function sendCertificatesForTicket(ev, ticket, templateOverride = n
 
   let sent = 0;
   for (let i = 0; i < recipients.length; i++) {
+    if (i > 0) {
+      await new Promise((r) => setTimeout(r, 12000));
+    }
     const r = recipients[i];
     const safeName = escapeHtml(r.name);
     const idHash = crypto.createHash('sha256').update(`${ticket.code}:${r.name}:${i + 1}`).digest();
     const certId = String((idHash.readUInt32BE(0) % 90000000) + 10000000);
-    const verifyUrl = `${PORTAL_URL}/verify?code=${encodeURIComponent(ticket.code)}&cert=${encodeURIComponent(certId)}`;
+    const verifyUrl = `${PORTAL_URL}/verify?code=${encodeURIComponent(certId)}`;
     const certFile = approvedTpl
       ? await buildPersonalizedCertificate(approvedTpl.templateUrl, r.name, certId, verifyUrl, approvedTpl.category || '')
       : null;
@@ -1024,10 +1029,6 @@ export async function sendCertificatesForTicket(ev, ticket, templateOverride = n
         </table>
         <table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:18px auto 0;">
           <tr>
-            <td class="btn-col" style="background-color:#111827;border-radius:8px;">
-              <a href="${PORTAL_URL}/tickets" class="btn-link" style="display:inline-block;padding:11px 20px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">Download High-Res Certificate &rarr;</a>
-            </td>
-            <td style="width:10px;"></td>
             <td class="btn-col" style="background-color:#9A3412;border-radius:8px;">
               <a href="${PORTAL_URL}/verify?code=${encodeURIComponent(ticket.code)}" class="btn-link" style="display:inline-block;padding:11px 20px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">Verify Team &rarr;</a>
             </td>
