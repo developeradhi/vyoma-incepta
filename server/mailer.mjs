@@ -406,6 +406,12 @@ export async function sendTeamRegistrationEmail(ev, ticket) {
   const isConfirmed = ticket.status === 'confirmed';
   const fee = ticket.visitorType === 'outsider' ? ev?.outsiderFee || 0 : ev?.studentFee || 0;
 
+  const isVolunteerCert = approvedTpl?.category === 'volunteer';
+  const emailTitle = isVolunteerCert ? 'Certificate of Appreciation — Volunteer' : 'Certificate of Participation';
+  const thankYouNote = isVolunteerCert
+    ? `Thank you sincerely for your dedication, time, and tireless support as a volunteer in making <strong>${eventTitle}</strong> (${eventDate}) a grand success.`
+    : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
+
   let sent = 0;
   for (const r of allRecipients) {
     const safeName = escapeHtml(r.name);
@@ -526,6 +532,12 @@ export async function sendTeamUpdatedEmail(ev, ticket, changes = [], previousEma
     .join('');
   const changesText = changes.map((c) => `- ${c}`).join('\n');
 
+  const isVolunteerCert = approvedTpl?.category === 'volunteer';
+  const emailTitle = isVolunteerCert ? 'Certificate of Appreciation — Volunteer' : 'Certificate of Participation';
+  const thankYouNote = isVolunteerCert
+    ? `Thank you sincerely for your dedication, time, and tireless support as a volunteer in making <strong>${eventTitle}</strong> (${eventDate}) a grand success.`
+    : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
+
   let sent = 0;
   for (const r of allRecipients) {
     const safeName = escapeHtml(r.name);
@@ -624,6 +636,12 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
       </tr>`;
     })
     .join('');
+
+  const isVolunteerCert = approvedTpl?.category === 'volunteer';
+  const emailTitle = isVolunteerCert ? 'Certificate of Appreciation — Volunteer' : 'Certificate of Participation';
+  const thankYouNote = isVolunteerCert
+    ? `Thank you sincerely for your dedication, time, and tireless support as a volunteer in making <strong>${eventTitle}</strong> (${eventDate}) a grand success.`
+    : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
 
   let sent = 0;
   for (const r of recipients) {
@@ -816,11 +834,12 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
         const compositeLayers = [{ input: svgOverlay, top: 0, left: 0 }];
         if (verifyUrl) {
           const qrSize = Math.max(60, Math.min(95, Math.round(width * 0.055)));
-          const qrBuffer = await QRCode.toBuffer(verifyUrl, {
-            width: qrSize,
-            margin: 1,
-            color: { dark: '#2B241F', light: '#00000000' },
-          });
+      const qrBuffer = await QRCode.toBuffer(verifyUrl, {
+        width: qrSize,
+        margin: 2,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#2B241F', light: '#00000000' },
+      });
           const margin = Math.round(width * 0.065);
           compositeLayers.push({
             input: qrBuffer,
@@ -954,6 +973,12 @@ export async function sendCertificatesForTicket(ev, ticket) {
     (ev?.certificateTemplates || []).find((t) => t.status === 'approved') ||
     null;
 
+  const isVolunteerCert = approvedTpl?.category === 'volunteer';
+  const emailTitle = isVolunteerCert ? 'Certificate of Appreciation — Volunteer' : 'Certificate of Participation';
+  const thankYouNote = isVolunteerCert
+    ? `Thank you sincerely for your dedication, time, and tireless support as a volunteer in making <strong>${eventTitle}</strong> (${eventDate}) a grand success.`
+    : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
+
   let sent = 0;
   for (let i = 0; i < recipients.length; i++) {
     const r = recipients[i];
@@ -968,7 +993,7 @@ export async function sendCertificatesForTicket(ev, ticket) {
     const html = wrapOfficialLayout({
       preheader: `Your official INCEPTA E-Certificate (${certId}) is ready.`,
       eyebrow: 'OFFICIAL E-CERTIFICATE • VYOMA & UniCS',
-      title: 'Certificate of Participation',
+      title: emailTitle,
       subtitle: 'INCEPTA — The Beginning of the Brilliance • BIET Davangere',
       bodyHtml: `
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF9F6;border:2px solid #D6CFC2;border-radius:12px;padding:28px 22px;text-align:center;">
@@ -982,7 +1007,7 @@ export async function sendCertificatesForTicket(ev, ticket) {
                 ${safeName}
               </div>
               <p style="margin:0 auto 16px;font-size:14px;color:#292524;line-height:1.65;max-width:460px;">
-                of team <strong>${teamName}</strong> for active participation and creative innovation in <strong>${eventTitle}</strong> (${eventDate}), organized by <strong>VYOMA</strong> &amp; <strong>UniCS Forum</strong>.
+                ${thankYouNote} Organized by <strong>VYOMA</strong> &amp; <strong>UniCS Forum</strong>, BIET Davangere.
               </p>
               <div style="font-family:'SFMono-Regular',Consolas,monospace;font-size:11px;color:#57534E;padding-top:12px;border-top:1px solid #E5E0D8;">
                 Certificate ID: <strong style="color:#111827;">${escapeHtml(certId)}</strong> &nbsp;|&nbsp; Verified by VYOMA &amp; UniCS
@@ -1057,6 +1082,12 @@ export async function sendBroadcastEmail({
       </table>
     `,
   });
+
+  const isVolunteerCert = approvedTpl?.category === 'volunteer';
+  const emailTitle = isVolunteerCert ? 'Certificate of Appreciation — Volunteer' : 'Certificate of Participation';
+  const thankYouNote = isVolunteerCert
+    ? `Thank you sincerely for your dedication, time, and tireless support as a volunteer in making <strong>${eventTitle}</strong> (${eventDate}) a grand success.`
+    : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
 
   let sent = 0;
   const BATCH_SIZE = 5;

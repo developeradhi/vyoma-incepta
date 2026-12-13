@@ -7,6 +7,9 @@ interface VerifyResult {
   code?: string;
   teamName?: string;
   members?: string[];
+  certId?: string;
+  certMemberName?: string;
+  certificateTitle?: string;
   eventTitle?: string;
   status?: string;
   error?: string;
@@ -30,7 +33,8 @@ export function VerifyPage() {
     setLoading(true);
     setResult(null);
     try {
-      const res = await fetch(`/api/verify?code=${encodeURIComponent(clean)}`, { cache: 'no-store' });
+      const certQs = certParam ? `&cert=${encodeURIComponent(certParam)}` : '';
+      const res = await fetch(`/api/verify?code=${encodeURIComponent(clean)}${certQs}`, { cache: 'no-store' });
       const data = await res.json();
       setResult(data);
     } catch {
@@ -100,13 +104,18 @@ export function VerifyPage() {
                   <div className="font-mono text-[10px] uppercase text-[#B89AA2]">Team Name</div>
                   <div className="mt-0.5 font-semibold text-[#F4E9E4]">{result.teamName}</div>
                 </div>
-                {certParam && (
+                {(certParam || result.certId) && (
                   <div className="sm:col-span-2">
                     <span className="font-mono text-[10px] uppercase tracking-wider text-[#8C7077]">Certificate ID</span>
-                    <div className="mt-0.5 font-mono text-xs font-semibold text-[#E8C4B0] break-all">{certParam}</div>
-                    {certMemberIdx >= 0 && Array.isArray(result.members) && result.members[certMemberIdx] && (
+                    <div className="mt-0.5 font-mono text-xs font-semibold text-[#E8C4B0] break-all">{result.certId || certParam}</div>
+                    {(result.certMemberName || (certMemberIdx >= 0 && Array.isArray(result.members) && result.members[certMemberIdx])) && (
                       <div className="mt-1 text-xs text-[#F4E9E4]">
-                        Member: <span className="font-semibold">{result.members[certMemberIdx]}</span>
+                        Participant: <span className="font-semibold">{result.certMemberName || result.members?.[certMemberIdx]}</span>
+                      </div>
+                    )}
+                    {result.certificateTitle && (
+                      <div className="mt-1 text-xs text-[#E8C4B0]">
+                        Certificate: <span className="font-semibold">{result.certificateTitle}</span>
                       </div>
                     )}
                   </div>

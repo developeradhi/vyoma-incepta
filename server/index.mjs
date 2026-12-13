@@ -3634,17 +3634,67 @@ function isRegistrationClosedByDeadline(ev) {
 
     if (req.method === 'GET' && p === '/api/verify') {
       const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
-      if (!code) return send(res, 400, { verified: false, error: 'Team code is required.' });
-      const ticket = db.tickets.find(
+      const cert = String(url.searchParams.get('cert') || '').trim();
+      if (!code) return send(res, 400, { verified: false, error: 'Team code or Certificate ID is required.' });
+      let ticket = db.tickets.find(
         (t) => t.code?.toUpperCase() === code || t.id?.toUpperCase() === code
       );
-      if (!ticket) {
-        return send(res, 404, { verified: false, error: 'No matching team found.' });
+      let certMemberName = '';
+      let matchedCertId = cert;
+      const certLookup = cert || (/^\d{7,9}$/.test(code) ? code : '');
+      if (!ticket && certLookup) {
+        for (const t of db.tickets) {
+          const mList =
+            Array.isArray(t.members) && t.members.length > 0
+              ? t.members
+              : [t.userName].filter(Boolean);
+          for (let i = 0; i < mList.length; i++) {
+            const mName = String(mList[i] || '').trim();
+            const h = crypto.createHash('sha256').update(`${t.code}:${mName}:${i + 1}`).digest();
+            const numId = String((h.readUInt32BE(0) % 90000000) + 10000000);
+            if (numId === certLookup) {
+              ticket = t;
+              certMemberName = mName;
+              matchedCertId = numId;
+              break;
+            }
+          }
+          if (ticket) break;
+        }
       }
+      if (!ticket) {
+        return send(res, 404, { verified: false, error: 'No matching team or certificate found.' });
+      }
+      const membersList =
+        Array.isArray(ticket.members) && ticket.members.length > 0
+          ? ticket.members
+          : [ticket.userName].filter(Boolean);
+      if (certLookup && !certMemberName) {
+        for (let i = 0; i < membersList.length; i++) {
+          const mName = String(membersList[i] || '').trim();
+          const h = crypto.createHash('sha256').update(`${ticket.code}:${mName}:${i + 1}`).digest();
+          const numId = String((h.readUInt32BE(0) % 90000000) + 10000000);
+          if (numId === certLookup) {
+            certMemberName = mName;
+            matchedCertId = numId;
+            break;
+          }
+        }
+      }
+      const ev = db.events.find((e) => e.id === ticket.eventId);
+      const approvedReqs = (ev?.certificateRequests || []).filter(
+        (r) => r.status === 'approved' && Array.isArray(r.teamCodes) && r.teamCodes.includes(ticket.code)
+      );
+      const certificateTitle =
+        approvedReqs.length > 0 ? 'Participation Certificate' : '';
       return send(res, 200, {
         verified: true,
         code: ticket.code,
         teamName: ticket.teamName,
+        members: membersList,
+        certId: matchedCertId || undefined,
+        certMemberName: certMemberName || undefined,
+        certificateTitle: certificateTitle || undefined,
         eventTitle: ticket.eventTitle,
         status: ticket.status,
       });
@@ -4112,6 +4162,36 @@ function isRegistrationClosedByDeadline(ev) {
       }
       if (emailsSent > 0) saveDb(db);
       return send(res, 200, { ok: true, ticketsCount: targets.length, emailsSent });
+    }
+
+    if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/certificates\/test-mail$/)) {
+      if (!isSuperAdmin) {
+        return send(res, 403, { error: 'Superadmin access required' });
+      }
+      const { password } = await readJson(req);
+      if (!password || !verifyPassword(String(password), BULK_MAIL_PASSWORD_HASH)) {
+        return send(res, 403, { error: 'Invalid bulk-mail password. Test mail blocked.' });
+      }
+      if (!isMailerConfigured) {
+        return send(res, 503, { error: 'SMTP_PASS is not configured on the server yet' });
+      }
+      const eventId = p.split('/')[3];
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+      const targetTicket = db.tickets.find(
+        (t) =>
+          t.eventId === eventId &&
+          String(t.teamName || '').trim().toLowerCase() === 'team organizers'
+      );
+      if (!targetTicket) {
+        return send(res, 404, { error: 'Team "Team Organizers" not found for this event.' });
+      }
+      const resMail = await sendCertificatesForTicket(ev, targetTicket);
+      return send(res, 200, {
+        ok: true,
+        teamName: targetTicket.teamName,
+        emailsSent: resMail.sent || 0,
+      });
     }
 
     // CERTIFICATE TEMPLATES & ISSUANCE APPROVAL WORKFLOW
