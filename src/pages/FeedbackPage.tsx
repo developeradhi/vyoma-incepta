@@ -45,6 +45,9 @@ export default function FeedbackPage() {
         return;
       }
       setTeamName(data.teamName || '');
+      if (data.alreadySubmitted) {
+        setLookupError('Feedback has already been submitted for this team.');
+      }
     } catch {
       setLookupError('Could not verify Team ID');
     } finally {

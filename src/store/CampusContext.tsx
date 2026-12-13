@@ -163,7 +163,7 @@ interface CampusContextValue {
     eventId: string,
     payload: {
       password: string;
-      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled';
+      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled' | 'volunteers';
       subject: string;
       message: string;
       excludeEmails?: string;
@@ -174,7 +174,7 @@ interface CampusContextValue {
     payload: {
       password: string;
       assignedRoom: string;
-      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled';
+      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled' | 'volunteers';
       onlyUnassigned?: boolean;
     }
   ) => Promise<{ ok: boolean; message: string }>;
@@ -1280,7 +1280,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     eventId: string,
     payload: {
       password: string;
-      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled';
+      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled' | 'volunteers';
       subject: string;
       message: string;
       excludeEmails?: string;
@@ -1323,7 +1323,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     payload: {
       password: string;
       assignedRoom: string;
-      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled';
+      statusFilter: 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled' | 'volunteers';
       onlyUnassigned?: boolean;
     }
   ) => {

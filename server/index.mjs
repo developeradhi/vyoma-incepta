@@ -1712,7 +1712,10 @@ const server = http.createServer(async (req, res) => {
       if (!ticket) {
         return send(res, 404, { error: 'Team ID not found' });
       }
-      return send(res, 200, { ok: true, teamCode: ticket.code, teamName: ticket.teamName || '' });
+      const alreadySubmitted = (db.feedbacks || []).some(
+        (f) => !String(f.id || '').startsWith('vfb-') && String(f.teamCode || '').trim().toUpperCase() === code
+      );
+      return send(res, 200, { ok: true, teamCode: ticket.code, teamName: ticket.teamName || '', alreadySubmitted });
     }
 
     if (req.method === 'POST' && p === '/api/feedback') {
