@@ -1002,7 +1002,7 @@ export async function sendCertificatesForTicket(ev, ticket, templateOverride = n
       title: emailTitle,
       subtitle: 'INCEPTA — The Beginning of the Brilliance • BIET Davangere',
       bodyHtml: `
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF9F6;border:2px solid #D6CFC2;border-radius:12px;padding:28px 22px;text-align:center;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF9F6;border:2px solid #D6CFC2;border-top:4px solid #9A3412;border-radius:12px;padding:28px 22px;text-align:center;">
           <tr>
             <td>
               <div style="font-size:11px;font-weight:700;letter-spacing:1.8px;color:#9A3412;text-transform:uppercase;">
@@ -1015,6 +1015,9 @@ export async function sendCertificatesForTicket(ev, ticket, templateOverride = n
               <p style="margin:0 auto 16px;font-size:14px;color:#292524;line-height:1.65;max-width:460px;">
                 ${thankYouNote} Organized by <strong>VYOMA</strong> &amp; <strong>UniCS Forum</strong>, BIET Davangere.
               </p>
+              <div style="margin:0 auto 14px;max-width:440px;background-color:#F3EFE8;border:1px solid #E5E0D8;border-radius:8px;padding:10px 14px;font-size:12px;color:#292524;line-height:1.5;">
+                &#128206; <strong>Your official high-resolution E-Certificate (PNG) is attached to this email.</strong> Please download and save it for your records.
+              </div>
               <div style="font-family:'SFMono-Regular',Consolas,monospace;font-size:11px;color:#57534E;padding-top:12px;border-top:1px solid #E5E0D8;">
                 Certificate ID: <strong style="color:#111827;">${escapeHtml(certId)}</strong> &nbsp;|&nbsp; Verified by VYOMA &amp; UniCS
               </div>
@@ -1024,7 +1027,7 @@ export async function sendCertificatesForTicket(ev, ticket, templateOverride = n
         <table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:18px auto 0;">
           <tr>
             <td class="btn-col" style="background-color:#9A3412;border-radius:8px;">
-              <a href="${PORTAL_URL}/verify?code=${encodeURIComponent(ticket.code)}" class="btn-link" style="display:inline-block;padding:11px 20px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">Verify Team &rarr;</a>
+              <a href="${PORTAL_URL}/verify?code=${encodeURIComponent(certId)}" class="btn-link" style="display:inline-block;padding:11px 22px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;">Verify Certificate &rarr;</a>
             </td>
           </tr>
         </table>
