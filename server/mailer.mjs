@@ -789,9 +789,8 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
  */
 async function buildPersonalizedCertificate(templateUrl, participantName, certId = '', verifyUrl = '', templateCategory = '') {
   const isSpecial = templateCategory === 'special';
-  const isParticipation = templateCategory === 'participation';
-  const nameYPct = isSpecial ? '60.5%' : isParticipation ? '61.0%' : '62.2%';
-  const nameYFactor = isSpecial ? 0.395 : isParticipation ? 0.39 : 0.378;
+  const nameYPct = isSpecial ? '60.5%' : '62.2%';
+  const nameYFactor = isSpecial ? 0.395 : 0.378;
   if (!templateUrl || !participantName) return null;
   try {
     let mime = '';
@@ -828,7 +827,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
             `font-family="'Times New Roman', Georgia, serif" font-weight="500" ` +
             `font-size="${fontSize}" fill="#332922">${safeText}</text>` +
             (safeCertId
-              ? `<text x="50%" y="95.8%" text-anchor="middle" dominant-baseline="central" ` +
+              ? `<text x="50%" y="96.5%" text-anchor="middle" dominant-baseline="central" ` +
                 `font-family="monospace" font-weight="600" ` +
                 `font-size="${idFontSize}" fill="#4A4036">${safeCertId}</text>`
               : '') +
@@ -843,10 +842,10 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
         errorCorrectionLevel: 'M',
         color: { dark: '#2B241F', light: '#00000000' },
       });
-          const margin = Math.round(width * 0.055);
+          const margin = Math.round(width * 0.085);
           compositeLayers.push({
             input: qrBuffer,
-            top: Math.max(0, Math.round(height * 0.56)),
+            top: Math.max(0, Math.round(height * 0.45)),
             left: Math.max(0, width - qrSize - margin),
           });
         }
@@ -882,7 +881,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
           const idWidth = font.widthOfTextAtSize(idLabel, idSize);
           page.drawText(idLabel, {
             x: Math.max(24, (width - idWidth) / 2),
-            y: height * 0.042,
+            y: height * 0.035,
             size: idSize,
             font,
             color: rgb(0.29, 0.25, 0.21),
@@ -897,8 +896,8 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
           const qrImg = await pdfDoc.embedPng(qrBuffer);
           const qrSize = Math.max(48, Math.min(78, Math.round(width * 0.068)));
           page.drawImage(qrImg, {
-            x: width - qrSize - Math.round(width * 0.055),
-            y: Math.round(height * 0.36),
+            x: width - qrSize - Math.round(width * 0.085),
+            y: Math.round(height * 0.43),
             width: qrSize,
             height: qrSize,
           });
@@ -939,7 +938,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
             margin: 1,
             color: { dark: '#2B241F', light: '#00000000' },
           });
-      const margin = Math.round(width * 0.055);
+      const margin = Math.round(width * 0.085);
       compositeLayers.push({
         input: qrBuffer,
         top: Math.max(0, Math.round(height * 0.64)),
