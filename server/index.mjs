@@ -18,6 +18,7 @@ import {
   sendTeamUpdatedEmail,
   sendIndividualPassesForTicket,
   sendCertificatesForTicket,
+  getTicketRecipients,
   sendBroadcastEmail,
 } from './mailer.mjs';
 
@@ -3644,12 +3645,9 @@ function isRegistrationClosedByDeadline(ev) {
       const certLookup = cert || (/^\d{7,9}$/.test(code) ? code : '');
       if (!ticket && certLookup) {
         for (const t of db.tickets) {
-          const mList =
-            Array.isArray(t.members) && t.members.length > 0
-              ? t.members
-              : [t.userName].filter(Boolean);
-          for (let i = 0; i < mList.length; i++) {
-            const mName = String(mList[i] || '').trim();
+          const recips = getTicketRecipients(t);
+          for (let i = 0; i < recips.length; i++) {
+            const mName = String(recips[i].name || '').trim();
             const h = crypto.createHash('sha256').update(`${t.code}:${mName}:${i + 1}`).digest();
             const numId = String((h.readUInt32BE(0) % 90000000) + 10000000);
             if (numId === certLookup) {
@@ -3670,8 +3668,9 @@ function isRegistrationClosedByDeadline(ev) {
           ? ticket.members
           : [ticket.userName].filter(Boolean);
       if (certLookup && !certMemberName) {
-        for (let i = 0; i < membersList.length; i++) {
-          const mName = String(membersList[i] || '').trim();
+        const recips = getTicketRecipients(ticket);
+        for (let i = 0; i < recips.length; i++) {
+          const mName = String(recips[i].name || '').trim();
           const h = crypto.createHash('sha256').update(`${ticket.code}:${mName}:${i + 1}`).digest();
           const numId = String((h.readUInt32BE(0) % 90000000) + 10000000);
           if (numId === certLookup) {

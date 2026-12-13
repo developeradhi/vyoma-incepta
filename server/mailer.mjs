@@ -319,7 +319,7 @@ export async function sendMail({ to, subject, text, html, attachments }) {
   return { ok: false, skipped: true, reason: 'mailer_not_configured' };
 }
 
-function getTicketRecipients(ticket) {
+export function getTicketRecipients(ticket) {
   const seen = new Set();
   const recipients = [];
 
@@ -815,7 +815,9 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
         const meta = await pdfImg.metadata();
         const width = meta.width || 1600;
         const height = meta.height || 1131;
-        const fontSize = Math.max(28, Math.min(72, Math.round(width * 0.042)));
+        const baseFontSize = Math.max(22, Math.min(48, Math.round(width * 0.03)));
+        const lenScale = participantName.length > 22 ? Math.max(0.68, 22 / participantName.length) : 1;
+        const fontSize = Math.round(baseFontSize * lenScale);
         const safeText = escapeHtml(participantName);
         const safeCertId = certId ? escapeHtml(`Certificate ID: ${certId}`) : '';
         const idFontSize = Math.max(12, Math.min(20, Math.round(width * 0.012)));
@@ -825,7 +827,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
             `font-family="'Times New Roman', Georgia, serif" font-weight="500" ` +
             `font-size="${fontSize}" fill="#332922">${safeText}</text>` +
             (safeCertId
-              ? `<text x="50%" y="93.5%" text-anchor="middle" dominant-baseline="central" ` +
+              ? `<text x="50%" y="90.5%" text-anchor="middle" dominant-baseline="central" ` +
                 `font-family="monospace" font-weight="600" ` +
                 `font-size="${idFontSize}" fill="#4A4036">${safeCertId}</text>`
               : '') +
@@ -833,7 +835,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
         );
         const compositeLayers = [{ input: svgOverlay, top: 0, left: 0 }];
         if (verifyUrl) {
-          const qrSize = Math.max(60, Math.min(95, Math.round(width * 0.055)));
+          const qrSize = Math.max(55, Math.min(82, Math.round(width * 0.048)));
       const qrBuffer = await QRCode.toBuffer(verifyUrl, {
         width: qrSize,
         margin: 2,
@@ -843,7 +845,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
           const margin = Math.round(width * 0.065);
           compositeLayers.push({
             input: qrBuffer,
-            top: Math.max(0, Math.round(height * 0.68)),
+            top: Math.max(0, Math.round(height * 0.64)),
             left: Math.max(0, width - qrSize - margin),
           });
         }
@@ -862,7 +864,9 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
         if (!page) return null;
         const font = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
         const { width, height } = page.getSize();
-        const fontSize = Math.max(20, Math.min(38, Math.round(width * 0.042)));
+        const basePdfFont = Math.max(16, Math.min(28, Math.round(width * 0.03)));
+        const pdfScale = participantName.length > 22 ? Math.max(0.68, 22 / participantName.length) : 1;
+        const fontSize = Math.round(basePdfFont * pdfScale);
         const textWidth = font.widthOfTextAtSize(participantName, fontSize);
         page.drawText(participantName, {
           x: Math.max(24, (width - textWidth) / 2),
@@ -877,7 +881,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
           const idWidth = font.widthOfTextAtSize(idLabel, idSize);
           page.drawText(idLabel, {
             x: Math.max(24, (width - idWidth) / 2),
-            y: height * 0.065,
+            y: height * 0.095,
             size: idSize,
             font,
             color: rgb(0.29, 0.25, 0.21),
@@ -890,10 +894,10 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
             color: { dark: '#2B241F', light: '#00000000' },
           });
           const qrImg = await pdfDoc.embedPng(qrBuffer);
-          const qrSize = Math.max(40, Math.min(65, Math.round(width * 0.055)));
+          const qrSize = Math.max(36, Math.min(58, Math.round(width * 0.048)));
           page.drawImage(qrImg, {
             x: width - qrSize - Math.round(width * 0.065),
-            y: Math.round(height * 0.26),
+            y: Math.round(height * 0.30),
             width: qrSize,
             height: qrSize,
           });
@@ -928,7 +932,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
     );
     const compositeLayers = [{ input: svgOverlay, top: 0, left: 0 }];
     if (verifyUrl) {
-      const qrSize = Math.max(60, Math.min(95, Math.round(width * 0.055)));
+      const qrSize = Math.max(55, Math.min(82, Math.round(width * 0.048)));
       const qrBuffer = await QRCode.toBuffer(verifyUrl, {
             width: qrSize,
             margin: 1,
@@ -937,7 +941,7 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
       const margin = Math.round(width * 0.065);
       compositeLayers.push({
         input: qrBuffer,
-        top: Math.max(0, Math.round(height * 0.68)),
+        top: Math.max(0, Math.round(height * 0.64)),
         left: Math.max(0, width - qrSize - margin),
       });
     }
