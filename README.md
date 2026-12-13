@@ -1,5 +1,7 @@
 # INCEPTA — *The Beginning of the Brilliance*
 
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/developeradhi/vyoma-incepta?utm_source=readme&utm_medium=badge)
+
 > **Official Event Operations, Registration, Pass Distribution & Live Judging Platform**  
 > **Organized by VYOMA & UniCS Forum** • Bapuji Institute of Engineering & Technology (BIET), Davangere  
 > Live Portal: [https://incepta.vyoma.cc.cd](https://incepta.vyoma.cc.cd)
