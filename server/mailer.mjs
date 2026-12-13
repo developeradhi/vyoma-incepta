@@ -534,12 +534,6 @@ export async function sendTeamUpdatedEmail(ev, ticket, changes = [], previousEma
     .join('');
   const changesText = changes.map((c) => `- ${c}`).join('\n');
 
-  const isVolunteerCert = approvedTpl?.category === 'volunteer';
-  const emailTitle = isVolunteerCert ? 'Certificate of Appreciation — Volunteer' : 'Certificate of Participation';
-  const thankYouNote = isVolunteerCert
-    ? `Thank you sincerely for your dedication, time, and tireless support as a volunteer in making <strong>${eventTitle}</strong> (${eventDate}) a grand success.`
-    : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
-
   let sent = 0;
   for (const r of allRecipients) {
     const safeName = escapeHtml(r.name);
