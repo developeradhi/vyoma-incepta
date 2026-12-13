@@ -835,17 +835,17 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
         );
         const compositeLayers = [{ input: svgOverlay, top: 0, left: 0 }];
         if (verifyUrl) {
-          const qrSize = Math.max(55, Math.min(82, Math.round(width * 0.048)));
+          const qrSize = Math.max(75, Math.min(115, Math.round(width * 0.068)));
       const qrBuffer = await QRCode.toBuffer(verifyUrl, {
         width: qrSize,
         margin: 2,
         errorCorrectionLevel: 'M',
         color: { dark: '#2B241F', light: '#00000000' },
       });
-          const margin = Math.round(width * 0.065);
+          const margin = Math.round(width * 0.055);
           compositeLayers.push({
             input: qrBuffer,
-            top: Math.max(0, Math.round(height * 0.58)),
+            top: Math.max(0, Math.round(height * 0.56)),
             left: Math.max(0, width - qrSize - margin),
           });
         }
@@ -894,9 +894,9 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
             color: { dark: '#2B241F', light: '#00000000' },
           });
           const qrImg = await pdfDoc.embedPng(qrBuffer);
-          const qrSize = Math.max(36, Math.min(58, Math.round(width * 0.048)));
+          const qrSize = Math.max(48, Math.min(78, Math.round(width * 0.068)));
           page.drawImage(qrImg, {
-            x: width - qrSize - Math.round(width * 0.065),
+            x: width - qrSize - Math.round(width * 0.055),
             y: Math.round(height * 0.36),
             width: qrSize,
             height: qrSize,
@@ -932,13 +932,13 @@ async function buildPersonalizedCertificate(templateUrl, participantName, certId
     );
     const compositeLayers = [{ input: svgOverlay, top: 0, left: 0 }];
     if (verifyUrl) {
-      const qrSize = Math.max(55, Math.min(82, Math.round(width * 0.048)));
+      const qrSize = Math.max(75, Math.min(115, Math.round(width * 0.068)));
       const qrBuffer = await QRCode.toBuffer(verifyUrl, {
             width: qrSize,
             margin: 1,
             color: { dark: '#2B241F', light: '#00000000' },
           });
-      const margin = Math.round(width * 0.065);
+      const margin = Math.round(width * 0.055);
       compositeLayers.push({
         input: qrBuffer,
         top: Math.max(0, Math.round(height * 0.64)),
