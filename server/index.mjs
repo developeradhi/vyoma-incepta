@@ -1763,6 +1763,35 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
+    if (req.method === 'POST' && p === '/api/volunteer-feedback') {
+      const body = await readJson(req);
+      const name = String(body?.name || '').trim();
+      const usn = String(body?.usn || '').trim().toUpperCase();
+      const certId = String(body?.certId || '').trim();
+      const email = String(body?.email || '').trim().toLowerCase();
+      const rating = Math.max(0, Math.min(5, Number(body?.rating || 0)));
+      const comments = String(body?.comments || '').trim();
+      if (name.length < 2) return send(res, 400, { error: 'Valid Volunteer Certificate ID is required.' });
+      if (rating < 1) return send(res, 400, { error: 'Please select a star rating.' });
+      if (!comments) return send(res, 400, { error: 'Feedback comments are required.' });
+      if (!Array.isArray(db.feedbacks)) db.feedbacks = [];
+      const entry = {
+        id: `vfb-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        teamCode: usn || certId || 'VOLUNTEER',
+        teamName: `${name} (Volunteer)`,
+        sections: {
+          volunteer: { rating, comments, certId, ...(email ? { email } : {}) },
+        },
+        submittedAt: new Date().toISOString(),
+      };
+      db.feedbacks.push(entry);
+      await saveDb();
+      persistToSupabase('feedbacks', 'upsert', entry);
+      const mainEv = db.events?.[0] || {};
+      forwardToGoogleSheets(mainEv, { type: 'volunteer_feedback', name, usn, email, rating, comments, submittedAt: entry.submittedAt });
+      return send(res, 200, { ok: true });
+    }
+
     if (req.method === 'GET' && p === '/api/feedback') {
       if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer or Admin access required' });
       return send(res, 200, { feedbacks: db.feedbacks || [] });
@@ -4615,15 +4644,31 @@ function isRegistrationClosedByDeadline(ev) {
         (t) => t.eventId === eventId && (statusFilter === 'all' || String(t.status || '').toLowerCase() === statusFilter)
       );
       const emailSet = new Set();
-      for (const t of matchingTickets) {
-        const candidates = [
-          t.userEmail,
-          ...(Array.isArray(t.memberEmails) ? t.memberEmails : []),
+      if (statusFilter === 'volunteers') {
+        const hostRound = ev?.rounds?.[0];
+        const volSources = [
+          ...(Array.isArray(hostRound?.volunteerRegistrations) ? hostRound.volunteerRegistrations : []),
+          ...(Array.isArray(ev?.volunteerRegistrations) ? ev.volunteerRegistrations : []),
+          ...(Array.isArray(db.volunteerRegistrations) ? db.volunteerRegistrations : []),
+          ...(Array.isArray(db.volunteerCertificateIntake) ? db.volunteerCertificateIntake : []),
         ];
-        for (const em of candidates) {
-          const clean = String(em || '').trim().toLowerCase();
+        for (const v of volSources) {
+          const clean = String(v?.email || '').trim().toLowerCase();
           if (clean && EMAIL_FORMAT_RE.test(clean)) {
             emailSet.add(clean);
+          }
+        }
+      } else {
+        for (const t of matchingTickets) {
+          const candidates = [
+            t.userEmail,
+            ...(Array.isArray(t.memberEmails) ? t.memberEmails : []),
+          ];
+          for (const em of candidates) {
+            const clean = String(em || '').trim().toLowerCase();
+            if (clean && EMAIL_FORMAT_RE.test(clean)) {
+              emailSet.add(clean);
+            }
           }
         }
       }

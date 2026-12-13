@@ -316,7 +316,7 @@ export function AdminPage() {
   const [mailAuthError, setMailAuthError] = useState('');
   const [mailAuthSuccess, setMailAuthSuccess] = useState('');
   const [mailSending, setMailSending] = useState(false);
-  const [broadcastMailStatus, setBroadcastMailStatus] = useState<'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled'>('all');
+  const [broadcastMailStatus, setBroadcastMailStatus] = useState<'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled' | 'volunteers'>('all');
   const [broadcastMailSubject, setBroadcastMailSubject] = useState('');
   const [broadcastMailBody, setBroadcastMailBody] = useState('');
   const [broadcastExcludeEmails, setBroadcastExcludeEmails] = useState('');
@@ -3319,13 +3319,14 @@ export function AdminPage() {
                     value={broadcastMailStatus}
                     onChange={(e) =>
                       setBroadcastMailStatus(
-                        e.target.value as 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled'
+                        e.target.value as 'all' | 'confirmed' | 'pending' | 'waitlisted' | 'cancelled' | 'volunteers'
                       )
                     }
                     className="w-full rounded-xl border border-[#2A2229] bg-[#07070A] px-3.5 py-2.5 text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
                   >
                     <option value="all">All</option>
                     <option value="confirmed">Confirmed</option>
+                    <option value="volunteers">Self-Registered Volunteers Only</option>
                     <option value="pending">Pending</option>
                     <option value="waitlisted">Waitlisted</option>
                     <option value="cancelled">Cancelled</option>
