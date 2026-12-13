@@ -3676,6 +3676,36 @@ function isRegistrationClosedByDeadline(ev) {
           if (ticket) break;
         }
       }
+      if (!ticket && certLookup) {
+        const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+        const hostRound = mainEv?.rounds?.[0];
+        const volList = [
+          ...(Array.isArray(db.volunteerCertificateIntake) ? db.volunteerCertificateIntake : []),
+          ...(Array.isArray(hostRound?.volunteerRegistrations) ? hostRound.volunteerRegistrations : []),
+          ...(Array.isArray(mainEv?.volunteerRegistrations) ? mainEv.volunteerRegistrations : []),
+          ...(Array.isArray(db.volunteerRegistrations) ? db.volunteerRegistrations : []),
+        ];
+        for (const v of volList) {
+          const vName = String(v.name || '').trim();
+          const vKey = String(v.id || v.usn || v.email || '').trim();
+          if (!vName || !vKey) continue;
+          const h = crypto.createHash('sha256').update(`${vKey}:${vName}:1`).digest();
+          const numId = String((h.readUInt32BE(0) % 90000000) + 10000000);
+          if (numId === certLookup || vKey.toUpperCase() === code) {
+            return send(res, 200, {
+              verified: true,
+              code: v.usn || v.id || 'VOLUNTEER',
+              teamName: 'INCEPTA Volunteer',
+              members: [vName],
+              certId: numId,
+              certMemberName: vName,
+              certificateTitle: 'Volunteer Certificate',
+              eventTitle: mainEv?.title || 'INCEPTA',
+              status: 'confirmed',
+            });
+          }
+        }
+      }
       if (!ticket) {
         return send(res, 404, { verified: false, error: 'No matching team or certificate found.' });
       }

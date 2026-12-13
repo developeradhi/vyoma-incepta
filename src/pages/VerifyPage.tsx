@@ -97,7 +97,7 @@ export function VerifyPage() {
             <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/20 p-5 space-y-3">
               <div className="flex items-center gap-2 text-emerald-300 font-mono text-xs font-bold uppercase">
                 <CheckCircle2 className="h-4 w-4" />
-                Verified Official Registration
+                Verified and approved by Incepta Vyoma
               </div>
               <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
                 <div>
