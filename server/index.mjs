@@ -4205,6 +4205,37 @@ function isRegistrationClosedByDeadline(ev) {
         }
         emailsSent += resMail.sent || 0;
       }
+      let customUpdated = false;
+      for (const reqItem of approvedRequests) {
+        if (reqItem.emailsSentAt) continue;
+        if (!Array.isArray(reqItem.customRecipients) || reqItem.customRecipients.length === 0) continue;
+        const matchedTpl = (ev.certificateTemplates || []).find((t) => t.id === reqItem.templateId && t.status === 'approved') || null;
+        let batchSent = 0;
+        for (const cr of reqItem.customRecipients) {
+          if (!cr?.email || !cr?.name) continue;
+          const syntheticTicket = {
+            id: reqItem.id,
+            code: 'VOLUNTEER',
+            teamName: cr.role === 'organizer' ? 'INCEPTA Organizer' : 'INCEPTA Volunteer',
+            eventId,
+            eventTitle: ev.title,
+            userName: cr.name,
+            userEmail: cr.email,
+            members: [cr.name],
+            memberEmails: [cr.email],
+          };
+          const resMail = await sendCertificatesForTicket(ev, syntheticTicket, matchedTpl);
+          batchSent += resMail.sent || 0;
+        }
+        if (batchSent > 0) {
+          reqItem.emailsSentAt = new Date().toISOString();
+          customUpdated = true;
+          emailsSent += batchSent;
+        }
+      }
+      if (customUpdated) {
+        persistToSupabase('events', 'upsert', ev);
+      }
       if (emailsSent > 0) saveDb(db);
       return send(res, 200, { ok: true, ticketsCount: targets.length, emailsSent });
     }
