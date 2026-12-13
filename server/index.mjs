@@ -4196,60 +4196,77 @@ function isRegistrationClosedByDeadline(ev) {
           !t.certificateEmailSentAt &&
           approvedTeamCodes.has(t.code)
       );
-      let emailsSent = 0;
-      for (const t of targets) {
-        const resMail = await sendCertificatesForTicket(ev, t);
-        if (Array.isArray(resMail?.issuedCerts)) {
-          if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
-          for (const c of resMail.issuedCerts) {
-            if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
-          }
-        }
-        if ((resMail.sent || 0) > 0) {
-          t.certificateEmailSentAt = new Date().toISOString();
-          persistToSupabase('tickets', 'upsert', t);
-        }
-        emailsSent += resMail.sent || 0;
+      const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+      const pendingCustom = approvedRequests.filter(
+        (r) => !r.emailsSentAt && Array.isArray(r.customRecipients) && r.customRecipients.length > 0
+      );
+      if (targets.length === 0 && pendingCustom.length === 0) {
+        return send(res, 200, { ok: true, ticketsCount: 0, emailsSent: 0 });
       }
-      let customUpdated = false;
-      for (const reqItem of approvedRequests) {
-        if (reqItem.emailsSentAt) continue;
-        if (!Array.isArray(reqItem.customRecipients) || reqItem.customRecipients.length === 0) continue;
-        const matchedTpl = (ev.certificateTemplates || []).find((t) => t.id === reqItem.templateId && t.status === 'approved') || null;
-        let batchSent = 0;
-        for (const cr of reqItem.customRecipients) {
-          if (!cr?.email || !cr?.name) continue;
-          const syntheticTicket = {
-            id: reqItem.id,
-            code: 'VOLUNTEER',
-            teamName: cr.role === 'organizer' ? 'INCEPTA Organizer' : 'INCEPTA Volunteer',
-            eventId,
-            eventTitle: ev.title,
-            userName: cr.name,
-            userEmail: cr.email,
-            members: [cr.name],
-            memberEmails: [cr.email],
-          };
-          const resMail = await sendCertificatesForTicket(ev, syntheticTicket, matchedTpl);
-          if (Array.isArray(resMail?.issuedCerts)) {
-            if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
-            for (const c of resMail.issuedCerts) {
-              if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
+      void (async () => {
+        for (const t of targets) {
+          try {
+            const resMail = await sendCertificatesForTicket(ev, t);
+            if (Array.isArray(resMail?.issuedCerts)) {
+              if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
+              for (const c of resMail.issuedCerts) {
+                if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
+              }
             }
+            if ((resMail.sent || 0) > 0) {
+              t.certificateEmailSentAt = new Date().toISOString();
+              persistToSupabase('tickets', 'upsert', t);
+              saveDb(db);
+            }
+          } catch (err) {
+            console.warn('[send-certificates] ticket error:', err?.message || err);
           }
-          batchSent += resMail.sent || 0;
+          await delay(60_000);
         }
-        if (batchSent > 0) {
-          reqItem.emailsSentAt = new Date().toISOString();
-          customUpdated = true;
-          emailsSent += batchSent;
+        for (const reqItem of pendingCustom) {
+          const matchedTpl = (ev.certificateTemplates || []).find((t) => t.id === reqItem.templateId && t.status === 'approved') || null;
+          let batchSent = 0;
+          for (const cr of reqItem.customRecipients) {
+            if (!cr?.email || !cr?.name) continue;
+            try {
+              const syntheticTicket = {
+                id: reqItem.id,
+                code: 'VOLUNTEER',
+                teamName: cr.role === 'organizer' ? 'INCEPTA Organizer' : 'INCEPTA Volunteer',
+                eventId,
+                eventTitle: ev.title,
+                userName: cr.name,
+                userEmail: cr.email,
+                members: [cr.name],
+                memberEmails: [cr.email],
+              };
+              const resMail = await sendCertificatesForTicket(ev, syntheticTicket, matchedTpl);
+              if (Array.isArray(resMail?.issuedCerts)) {
+                if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
+                for (const c of resMail.issuedCerts) {
+                  if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
+                }
+              }
+              batchSent += resMail.sent || 0;
+            } catch (err) {
+              console.warn('[send-certificates] custom recipient error:', err?.message || err);
+            }
+            await delay(60_000);
+          }
+          if (batchSent > 0) {
+            reqItem.emailsSentAt = new Date().toISOString();
+            persistToSupabase('events', 'upsert', ev);
+            saveDb(db);
+          }
         }
-      }
-      if (customUpdated) {
-        persistToSupabase('events', 'upsert', ev);
-      }
-      if (emailsSent > 0) saveDb(db);
-      return send(res, 200, { ok: true, ticketsCount: targets.length, emailsSent });
+      })();
+      return send(res, 200, {
+        ok: true,
+        queued: true,
+        ticketsCount: targets.length,
+        emailsSent: 0,
+        message: `Queued ${targets.length} team(s) and ${pendingCustom.length} volunteer batch(es) in background (~1 per minute).`,
+      });
     }
 
     if (req.method === 'POST' && p.match(/^\/api\/events\/[^/]+\/certificates\/test-mail$/)) {
