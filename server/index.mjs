@@ -3707,7 +3707,7 @@ function isRegistrationClosedByDeadline(ev) {
         }
       }
       if (!ticket) {
-        return send(res, 404, { verified: false, error: 'No matching team or certificate found.' });
+        return send(res, 404, { verified: false, error: 'This team or certificate is not registered in our records.' });
       }
       const membersList =
         Array.isArray(ticket.members) && ticket.members.length > 0
@@ -4199,6 +4199,12 @@ function isRegistrationClosedByDeadline(ev) {
       let emailsSent = 0;
       for (const t of targets) {
         const resMail = await sendCertificatesForTicket(ev, t);
+        if (Array.isArray(resMail?.issuedCerts)) {
+          if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
+          for (const c of resMail.issuedCerts) {
+            if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
+          }
+        }
         if ((resMail.sent || 0) > 0) {
           t.certificateEmailSentAt = new Date().toISOString();
           persistToSupabase('tickets', 'upsert', t);
@@ -4225,6 +4231,12 @@ function isRegistrationClosedByDeadline(ev) {
             memberEmails: [cr.email],
           };
           const resMail = await sendCertificatesForTicket(ev, syntheticTicket, matchedTpl);
+          if (Array.isArray(resMail?.issuedCerts)) {
+            if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
+            for (const c of resMail.issuedCerts) {
+              if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
+            }
+          }
           batchSent += resMail.sent || 0;
         }
         if (batchSent > 0) {
@@ -4267,10 +4279,22 @@ function isRegistrationClosedByDeadline(ev) {
       if (approvedTemplates.length > 0) {
         for (const tpl of approvedTemplates) {
           const resMail = await sendCertificatesForTicket(ev, targetTicket, tpl);
+          if (Array.isArray(resMail?.issuedCerts)) {
+            if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
+            for (const c of resMail.issuedCerts) {
+              if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
+            }
+          }
           emailsSent += resMail.sent || 0;
         }
       } else {
         const resMail = await sendCertificatesForTicket(ev, targetTicket);
+        if (Array.isArray(resMail?.issuedCerts)) {
+          if (!Array.isArray(db.issuedCertificates)) db.issuedCertificates = [];
+          for (const c of resMail.issuedCerts) {
+            if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
+          }
+        }
         emailsSent += resMail.sent || 0;
       }
       const members = Array.isArray(targetTicket.members) && targetTicket.members.length > 0

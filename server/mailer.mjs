@@ -415,6 +415,7 @@ export async function sendTeamRegistrationEmail(ev, ticket) {
     : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
 
   let sent = 0;
+  const issuedCerts = [];
   for (const r of allRecipients) {
     const safeName = escapeHtml(r.name);
     const isLeader = Boolean(r.isLeader);
@@ -535,6 +536,7 @@ export async function sendTeamUpdatedEmail(ev, ticket, changes = [], previousEma
   const changesText = changes.map((c) => `- ${c}`).join('\n');
 
   let sent = 0;
+  const issuedCerts = [];
   for (const r of allRecipients) {
     const safeName = escapeHtml(r.name);
     const html = wrapOfficialLayout({
@@ -640,6 +642,7 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
     : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
 
   let sent = 0;
+  const issuedCerts = [];
   for (const r of recipients) {
     const safeName = escapeHtml(r.name);
     const safeEmail = escapeHtml(r.email);
@@ -776,8 +779,17 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
       ],
     });
     if (res.ok) sent++;
+    issuedCerts.push({
+      certId,
+      recipientName: r.name,
+      role: approvedTpl?.category || 'participation',
+      teamName: ticket.teamName || '',
+      teamCode: ticket.code || '',
+      eventTitle: event?.title || 'INCEPTA 2026',
+      issuedAt: new Date().toISOString(),
+    });
   }
-  return { sent, total: recipients.length };
+  return { sent, total: recipients.length, issuedCerts };
 }
 
 /**
@@ -785,8 +797,8 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
  */
 async function buildPersonalizedCertificate(templateUrl, participantName, certId = '', verifyUrl = '', templateCategory = '') {
   const isSpecial = templateCategory === 'special';
-  const nameYPct = isSpecial ? '60.5%' : '64.5%';
-  const nameYFactor = isSpecial ? 0.395 : 0.355;
+  const nameYPct = isSpecial ? '58.5%' : '64.5%';
+  const nameYFactor = isSpecial ? 0.415 : 0.355;
   if (!templateUrl || !participantName) return null;
   try {
     let mime = '';
@@ -983,6 +995,7 @@ export async function sendCertificatesForTicket(ev, ticket, templateOverride = n
     : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
 
   let sent = 0;
+  const issuedCerts = [];
   for (let i = 0; i < recipients.length; i++) {
     if (i > 0) {
       await new Promise((r) => setTimeout(r, 12000));
@@ -1052,8 +1065,17 @@ export async function sendCertificatesForTicket(ev, ticket, templateOverride = n
       attachments,
     });
     if (res.ok) sent++;
+    issuedCerts.push({
+      certId,
+      recipientName: r.name,
+      role: approvedTpl?.category || 'participation',
+      teamName: ticket.teamName || '',
+      teamCode: ticket.code || '',
+      eventTitle: event?.title || 'INCEPTA 2026',
+      issuedAt: new Date().toISOString(),
+    });
   }
-  return { sent, total: recipients.length };
+  return { sent, total: recipients.length, issuedCerts };
 }
 
 export async function sendBroadcastEmail({
@@ -1095,6 +1117,7 @@ export async function sendBroadcastEmail({
     : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
 
   let sent = 0;
+  const issuedCerts = [];
   const BATCH_SIZE = 5;
   const textBody = `${cleanMessage}\n\n---\n${cleanTitle} • VYOMA & UniCS Forum, BIET Davangere\nPortal: ${PORTAL_URL}\nSupport: incepta@bietdvg.edu`;
   const logoAttachments = getLogoAttachments();
