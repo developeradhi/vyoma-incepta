@@ -21,11 +21,11 @@ export default function FeedbackPage() {
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupError, setLookupError] = useState('');
   const [sections, setSections] = useState<Record<string, SectionFeedback>>({
-    round1: { rating: 5, comments: '' },
-    round2: { rating: 5, comments: '' },
-    round3: { rating: 5, comments: '' },
-    volunteering: { rating: 5, comments: '' },
-    organizing: { rating: 5, comments: '' },
+    round1: { rating: 0, comments: '' },
+    round2: { rating: 0, comments: '' },
+    round3: { rating: 0, comments: '' },
+    volunteering: { rating: 0, comments: '' },
+    organizing: { rating: 0, comments: '' },
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -62,6 +62,17 @@ export default function FeedbackPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    for (const sec of SECTIONS) {
+      const s = sections[sec.key];
+      if (!s || s.rating < 1) {
+        setError(`Please select a star rating for "${sec.label}".`);
+        return;
+      }
+      if (!s.comments.trim()) {
+        setError(`Please enter your feedback comments for "${sec.label}".`);
+        return;
+      }
+    }
     setBusy(true);
     try {
       const res = await fetch('/api/feedback', {

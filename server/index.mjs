@@ -4148,7 +4148,7 @@ function isRegistrationClosedByDeadline(ev) {
         (t) =>
           t.eventId === eventId &&
           t.status === 'confirmed' &&
-          (isSuperAdmin || !t.certificateEmailSentAt) &&
+          !t.certificateEmailSentAt &&
           approvedTeamCodes.has(t.code)
       );
       let emailsSent = 0;
@@ -4187,9 +4187,13 @@ function isRegistrationClosedByDeadline(ev) {
         return send(res, 404, { error: 'Team "Team Organizers" not found for this event.' });
       }
       const resMail = await sendCertificatesForTicket(ev, targetTicket);
+      const members = Array.isArray(targetTicket.members) && targetTicket.members.length > 0
+        ? targetTicket.members
+        : [targetTicket.userName].filter(Boolean);
       return send(res, 200, {
         ok: true,
         teamName: targetTicket.teamName,
+        members,
         emailsSent: resMail.sent || 0,
       });
     }

@@ -67,10 +67,10 @@ export function VerifyPage() {
             <ShieldCheck className="h-6 w-6" />
           </div>
           <h1 className="font-serif text-2xl font-bold text-[#F4E9E4]">
-            Team &amp; Pass Verification
+            Certificate &amp; Team Verification
           </h1>
           <p className="text-xs text-[#B89AA2]">
-            Enter a Team Code or Team ID (e.g. <code className="text-[#E8C4B0]">INC-1517</code>) to verify official registration.
+            Enter an 8-digit Certificate ID or Team Code to verify official participation and registration.
           </p>
         </div>
 
@@ -79,7 +79,7 @@ export function VerifyPage() {
             type="text"
             value={codeInput}
             onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-            placeholder="Enter Team Code (e.g. INC-1517)"
+            placeholder="Enter Certificate ID or Team Code"
             className="flex-1 rounded-xl border border-[#2A2229] bg-[#101015] px-4 py-2.5 font-mono text-sm text-[#F4E9E4] outline-none focus:border-[#E8C4B0]"
           />
           <button

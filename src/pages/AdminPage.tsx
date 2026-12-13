@@ -3247,8 +3247,9 @@ export function AdminPage() {
                         body: JSON.stringify({ password: mailAuthPassword }),
                       });
                       const d = await r.json().catch(() => ({}));
+                      const memberList = Array.isArray(d.members) && d.members.length > 0 ? ` (${d.members.join(', ')})` : '';
                       return r.ok
-                        ? { ok: true, message: `Sent ${d.emailsSent || 0} test certificate(s) to ${d.teamName || 'Team Organizers'}.` }
+                        ? { ok: true, message: `Sent ${d.emailsSent || 0} test certificate(s) to ${d.teamName || 'Team Organizers'}${memberList}.` }
                         : { ok: false, message: d.error || 'Test mail failed.' };
                     })()
                   : mailAuthAction === 'bulk_place'
