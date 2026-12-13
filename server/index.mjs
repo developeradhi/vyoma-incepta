@@ -1770,15 +1770,30 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && p === '/api/certificates/volunteer-intake') {
       if (!isCertificateIssuerPlus) return send(res, 403, { error: 'Certificate Issuer or Superadmin access required' });
-      const entries = (db.volunteerCertificateIntake || []).map((v) => ({
-        id: v.id,
-        name: v.name,
-        email: v.email,
-        usn: v.usn || '',
-        department: v.department || '',
-        role: v.role || 'volunteer',
-        submittedAt: v.submittedAt || '',
-      }));
+      const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
+      const hostRound = mainEv?.rounds?.[0];
+      const selfRegs = [
+        ...(Array.isArray(hostRound?.volunteerRegistrations) ? hostRound.volunteerRegistrations : []),
+        ...(Array.isArray(mainEv?.volunteerRegistrations) ? mainEv.volunteerRegistrations : []),
+        ...(Array.isArray(db.volunteerRegistrations) ? db.volunteerRegistrations : []),
+      ];
+      const combined = [...(db.volunteerCertificateIntake || []), ...selfRegs];
+      const seenEmails = new Set();
+      const entries = [];
+      for (const v of combined) {
+        const em = String(v.email || '').trim().toLowerCase();
+        if (em && seenEmails.has(em)) continue;
+        if (em) seenEmails.add(em);
+        entries.push({
+          id: v.id,
+          name: v.name,
+          email: v.email,
+          usn: v.usn || '',
+          department: v.department || '',
+          role: v.role || 'volunteer',
+          submittedAt: v.submittedAt || v.createdAt || '',
+        });
+      }
       return send(res, 200, { entries });
     }
 
