@@ -789,8 +789,9 @@ export async function sendIndividualPassesForTicket(ev, ticket) {
  */
 async function buildPersonalizedCertificate(templateUrl, participantName, certId = '', verifyUrl = '', templateCategory = '') {
   const isSpecial = templateCategory === 'special';
-  const nameYPct = isSpecial ? '60.5%' : '62.2%';
-  const nameYFactor = isSpecial ? 0.395 : 0.378;
+  const isParticipation = templateCategory === 'participation';
+  const nameYPct = isSpecial ? '60.5%' : isParticipation ? '61.0%' : '62.2%';
+  const nameYFactor = isSpecial ? 0.395 : isParticipation ? 0.39 : 0.378;
   if (!templateUrl || !participantName) return null;
   try {
     let mime = '';
