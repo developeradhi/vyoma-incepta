@@ -1778,6 +1778,12 @@ const server = http.createServer(async (req, res) => {
         ...(Array.isArray(db.volunteerRegistrations) ? db.volunteerRegistrations : []),
       ];
       const combined = [...(db.volunteerCertificateIntake || []), ...selfRegs];
+      const sentVolunteerEmails = new Set(
+        (mainEv?.certificateRequests || [])
+          .filter((r) => r.emailsSentAt && Array.isArray(r.customRecipients))
+          .flatMap((r) => r.customRecipients.map((cr) => String(cr?.email || '').trim().toLowerCase()))
+          .filter(Boolean)
+      );
       const seenEmails = new Set();
       const entries = [];
       for (const v of combined) {
@@ -1792,6 +1798,7 @@ const server = http.createServer(async (req, res) => {
           department: v.department || '',
           role: v.role || 'volunteer',
           submittedAt: v.submittedAt || v.createdAt || '',
+          alreadySent: Boolean(em && sentVolunteerEmails.has(em)),
         });
       }
       return send(res, 200, { entries });
@@ -4232,11 +4239,20 @@ function isRegistrationClosedByDeadline(ev) {
           }
           await delay(60_000);
         }
+        const sentVolunteerEmails = new Set(
+          (ev.certificateRequests || [])
+            .filter((r) => r.emailsSentAt && Array.isArray(r.customRecipients))
+            .flatMap((r) => r.customRecipients.map((cr) => String(cr?.email || '').trim().toLowerCase()))
+            .filter(Boolean)
+        );
         for (const reqItem of pendingCustom) {
           const matchedTpl = (ev.certificateTemplates || []).find((t) => t.id === reqItem.templateId && t.status === 'approved') || null;
           let batchSent = 0;
           for (const cr of reqItem.customRecipients) {
             if (!cr?.email || !cr?.name) continue;
+            const crEmail = String(cr.email).trim().toLowerCase();
+            if (sentVolunteerEmails.has(crEmail)) continue;
+            sentVolunteerEmails.add(crEmail);
             try {
               const syntheticTicket = {
                 id: reqItem.id,

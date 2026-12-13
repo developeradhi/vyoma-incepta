@@ -47,7 +47,7 @@ export function CertificateIssuerPage() {
   const [editNewEmail, setEditNewEmail] = useState('');
   const [submittingReq, setSubmittingReq] = useState(false);
   const [staffCertModal, setStaffCertModal] = useState(false);
-  const [volunteerIntakeList, setVolunteerIntakeList] = useState<Array<{ id: string; name: string; email: string; usn?: string; department?: string; role?: string }>>([]);
+  const [volunteerIntakeList, setVolunteerIntakeList] = useState<Array<{ id: string; name: string; email: string; usn?: string; department?: string; role?: string; alreadySent?: boolean }>>([]);
   const [loadingVolunteers, setLoadingVolunteers] = useState(false);
   const [staffTemplateId, setStaffTemplateId] = useState('');
   const [staffName, setStaffName] = useState('');
@@ -535,7 +535,7 @@ export function CertificateIssuerPage() {
                       setStaffRecipients((prev) => {
                         const existing = new Set(prev.map((p) => p.email.toLowerCase()));
                         const additions = volunteerIntakeList
-                          .filter((v) => v.email && !existing.has(v.email.toLowerCase()))
+                          .filter((v) => !v.alreadySent && v.email && !existing.has(v.email.toLowerCase()))
                           .map((v) => ({ name: v.name, email: v.email.toLowerCase(), role: 'volunteer' as const }));
                         return [...prev, ...additions];
                       });
@@ -562,14 +562,14 @@ export function CertificateIssuerPage() {
                         </div>
                         <button
                           type="button"
-                          disabled={alreadyAdded}
+                          disabled={alreadyAdded || v.alreadySent}
                           onClick={() => {
-                            if (!v.email) return;
+                            if (!v.email || v.alreadySent) return;
                             setStaffRecipients((prev) => [...prev, { name: v.name, email: v.email.toLowerCase(), role: 'volunteer' }]);
                           }}
                           className="shrink-0 rounded border border-[#E8C4B0]/40 px-2 py-0.5 font-mono text-[10px] text-[#E8C4B0] disabled:opacity-40"
                         >
-                          {alreadyAdded ? 'Added' : '+ Add'}
+                          {v.alreadySent ? 'Sent' : alreadyAdded ? 'Added' : '+ Add'}
                         </button>
                       </div>
                     );
