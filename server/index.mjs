@@ -1748,6 +1748,9 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (!Array.isArray(db.feedbacks)) db.feedbacks = [];
+      if (db.feedbacks.some((f) => !String(f.id || '').startsWith('vfb-') && String(f.teamCode || '').trim().toUpperCase() === teamCode)) {
+        return send(res, 409, { error: 'Feedback has already been submitted for this team.' });
+      }
       const entry = {
         id: `fb-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         teamCode,
@@ -1775,6 +1778,15 @@ const server = http.createServer(async (req, res) => {
       if (rating < 1) return send(res, 400, { error: 'Please select a star rating.' });
       if (!comments) return send(res, 400, { error: 'Feedback comments are required.' });
       if (!Array.isArray(db.feedbacks)) db.feedbacks = [];
+      const alreadyVolFb = db.feedbacks.some(
+        (f) =>
+          String(f.id || '').startsWith('vfb-') &&
+          ((certId && f.sections?.volunteer?.certId === certId) ||
+            (usn && String(f.teamCode || '').trim().toUpperCase() === usn))
+      );
+      if (alreadyVolFb) {
+        return send(res, 409, { error: 'Feedback has already been submitted for this volunteer.' });
+      }
       const entry = {
         id: `vfb-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         teamCode: usn || certId || 'VOLUNTEER',
