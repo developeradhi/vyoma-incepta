@@ -3691,13 +3691,15 @@ function isRegistrationClosedByDeadline(ev) {
           if (!vName || !vKey) continue;
           const h = crypto.createHash('sha256').update(`${vKey}:${vName}:1`).digest();
           const numId = String((h.readUInt32BE(0) % 90000000) + 10000000);
-          if (numId === certLookup || vKey.toUpperCase() === code) {
+          const hVol = crypto.createHash('sha256').update(`VOLUNTEER:${vName}:1`).digest();
+          const numIdVol = String((hVol.readUInt32BE(0) % 90000000) + 10000000);
+          if (numId === certLookup || numIdVol === certLookup || vKey.toUpperCase() === code) {
             return send(res, 200, {
               verified: true,
               code: v.usn || v.id || 'VOLUNTEER',
               teamName: 'INCEPTA Volunteer',
               members: [vName],
-              certId: numId,
+              certId: numIdVol === certLookup ? numIdVol : numId,
               certMemberName: vName,
               certificateTitle: 'Volunteer Certificate',
               eventTitle: mainEv?.title || 'INCEPTA',
@@ -4194,14 +4196,21 @@ function isRegistrationClosedByDeadline(ev) {
           t.eventId === eventId &&
           t.status === 'confirmed' &&
           !t.certificateEmailSentAt &&
+          !t.certSendingInProgress &&
           approvedTeamCodes.has(t.code)
       );
       const delay = (ms) => new Promise((r) => setTimeout(r, ms));
       const pendingCustom = approvedRequests.filter(
-        (r) => !r.emailsSentAt && Array.isArray(r.customRecipients) && r.customRecipients.length > 0
+        (r) => !r.emailsSentAt && !r.sendingInProgress && Array.isArray(r.customRecipients) && r.customRecipients.length > 0
       );
       if (targets.length === 0 && pendingCustom.length === 0) {
         return send(res, 200, { ok: true, ticketsCount: 0, emailsSent: 0 });
+      }
+      for (const t of targets) {
+        t.certSendingInProgress = true;
+      }
+      for (const reqItem of pendingCustom) {
+        reqItem.sendingInProgress = true;
       }
       void (async () => {
         for (const t of targets) {

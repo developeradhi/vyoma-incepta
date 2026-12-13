@@ -1255,15 +1255,16 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
 
   const sendCertificatesEmail = async (eventId: string, password: string) => {
     try {
-      const res = await api<{ ok: boolean; ticketsCount: number; emailsSent: number }>(
+      const res = await api<{ ok: boolean; queued?: boolean; message?: string; ticketsCount: number; emailsSent: number }>(
         `/api/events/${eventId}/send-certificates`,
         {
           method: 'POST',
           body: JSON.stringify({ password }),
         }
       );
-      const message =
-        res.ticketsCount === 0
+      const message = res.queued && res.message
+        ? res.message
+        : res.ticketsCount === 0
           ? 'All eligible checked-in teams have already been emailed their E-Certificate (0 new emails sent).'
           : `E-Certificates emailed: ${res.emailsSent} emails sent across ${res.ticketsCount} new teams.`;
       notify(message);

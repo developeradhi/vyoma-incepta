@@ -311,7 +311,7 @@ export function AdminPage() {
   const [broadcastSent, setBroadcastSent] = useState(false);
 
   // Password gate modal for bulk email dispatch
-  const [mailAuthAction, setMailAuthAction] = useState<'passes' | 'certificates' | 'test_certificates' | 'broadcast' | 'bulk_place' | null>(null);
+  const [mailAuthAction, setMailAuthAction] = useState<'passes' | 'certificates' | 'broadcast' | 'bulk_place' | null>(null);
   const [mailAuthPassword, setMailAuthPassword] = useState('');
   const [mailAuthError, setMailAuthError] = useState('');
   const [mailAuthSuccess, setMailAuthSuccess] = useState('');
@@ -2327,34 +2327,18 @@ export function AdminPage() {
                 Review templates and issuance batches submitted by Certificate Issuers. Superadmin + Bulk Password is required for every approval or rejection.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {currentUser?.role === 'superadmin' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMailAuthAction('test_certificates');
-                    setMailAuthPassword('');
-                    setMailAuthError('');
-                    setMailAuthSuccess('');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded border border-sky-400/50 bg-[#07070A] px-3 py-2 text-xs font-semibold text-sky-300 hover:border-sky-300"
-                >
-                  <Award className="h-3.5 w-3.5" /> Test Mail (Team Organizers)
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setMailAuthAction('certificates');
-                  setMailAuthPassword('');
-                  setMailAuthError('');
-                  setMailAuthSuccess('');
-                }}
-                className="inline-flex items-center gap-1.5 rounded border border-[#E8C4B0]/50 bg-[#07070A] px-3 py-2 text-xs font-semibold text-[#E8C4B0] hover:border-[#F2D9A6]"
-              >
-                <Award className="h-3.5 w-3.5" /> Email Approved E-Certificates
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMailAuthAction('certificates');
+                setMailAuthPassword('');
+                setMailAuthError('');
+                setMailAuthSuccess('');
+              }}
+              className="inline-flex items-center gap-1.5 rounded border border-[#E8C4B0]/50 bg-[#07070A] px-3 py-2 text-xs font-semibold text-[#E8C4B0] hover:border-[#F2D9A6]"
+            >
+              <Award className="h-3.5 w-3.5" /> Email Approved E-Certificates
+            </button>
           </div>
 
           {currentUser?.role === 'superadmin' && mainEvent && (
@@ -3233,25 +3217,6 @@ export function AdminPage() {
                   ? await sendPassesEmail(mainEvent.id, mailAuthPassword)
                   : mailAuthAction === 'certificates'
                   ? await sendCertificatesEmail(mainEvent.id, mailAuthPassword)
-                  : mailAuthAction === 'test_certificates'
-                  ? await (async () => {
-                      const token =
-                        sessionStorage.getItem('biet_auth_token') ||
-                        localStorage.getItem('biet_auth_token');
-                      const r = await fetch(`/api/events/${mainEvent.id}/certificates/test-mail`, {
-                        method: 'POST',
-                        headers: {
-                          'Content-Type': 'application/json',
-                          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                        },
-                        body: JSON.stringify({ password: mailAuthPassword }),
-                      });
-                      const d = await r.json().catch(() => ({}));
-                      const memberList = Array.isArray(d.members) && d.members.length > 0 ? ` (${d.members.join(', ')})` : '';
-                      return r.ok
-                        ? { ok: true, message: `Sent ${d.emailsSent || 0} test certificate(s) to ${d.teamName || 'Team Organizers'}${memberList}.` }
-                        : { ok: false, message: d.error || 'Test mail failed.' };
-                    })()
                   : mailAuthAction === 'bulk_place'
                   ? await bulkAssignPlace(mainEvent.id, {
                       password: mailAuthPassword,
@@ -3283,8 +3248,6 @@ export function AdminPage() {
                   ? 'Confirm Bulk 3-Day Pass Emails'
                   : mailAuthAction === 'certificates'
                   ? 'Confirm Bulk E-Certificate Emails'
-                  : mailAuthAction === 'test_certificates'
-                  ? 'Send Test Mail (Team Organizers)'
                   : mailAuthAction === 'bulk_place'
                   ? 'Bulk Assign Place / Room'
                   : 'Broadcast Mail to Participants'}
