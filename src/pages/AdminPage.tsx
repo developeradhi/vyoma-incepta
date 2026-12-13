@@ -823,19 +823,6 @@ export function AdminPage() {
           {isSuperAdmin && (
             <button
               onClick={() => {
-                setVolunteerDataError('');
-                setVolunteerDataPassword('');
-                setVolunteerDataEntries(null);
-                setVolunteerDataOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded border border-[#2A2229] bg-[#101015] px-3 py-2 text-xs font-semibold text-[#F4E9E4] hover:border-[#E8C4B0] transition-colors"
-            >
-              <UserPlus className="h-3.5 w-3.5 text-amber-400" /> Volunteer Data
-            </button>
-          )}
-          {isSuperAdmin && (
-            <button
-              onClick={() => {
                 setAttendanceDownloadError('');
                 setAttendanceDownloadPassword('');
                 setAttendanceDownloadOpen(true);
