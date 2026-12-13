@@ -47,6 +47,8 @@ export function CertificateIssuerPage() {
   const [editNewEmail, setEditNewEmail] = useState('');
   const [submittingReq, setSubmittingReq] = useState(false);
   const [staffCertModal, setStaffCertModal] = useState(false);
+  const [volunteerIntakeList, setVolunteerIntakeList] = useState<Array<{ id: string; name: string; email: string; usn?: string; department?: string; role?: string }>>([]);
+  const [loadingVolunteers, setLoadingVolunteers] = useState(false);
   const [staffTemplateId, setStaffTemplateId] = useState('');
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
@@ -180,7 +182,24 @@ export function CertificateIssuerPage() {
         </div>
         <button
           type="button"
-          onClick={() => setStaffCertModal(true)}
+          onClick={async () => {
+            setStaffCertModal(true);
+            if (volunteerIntakeList.length === 0) {
+              setLoadingVolunteers(true);
+              try {
+                const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token');
+                const r = await fetch('/api/certificates/volunteer-intake', {
+                  headers: token ? { Authorization: `Bearer ${token}` } : {},
+                });
+                const d = await r.json().catch(() => ({}));
+                if (r.ok && Array.isArray(d.entries)) {
+                  setVolunteerIntakeList(d.entries);
+                }
+              } finally {
+                setLoadingVolunteers(false);
+              }
+            }
+          }}
           className="inline-flex items-center gap-2 rounded-xl bg-[#E8C4B0] px-4 py-2.5 text-xs font-bold text-[#07070A] hover:bg-[#F2D9A6]"
         >
           <Award className="h-4 w-4" /> Issue Organizer / Volunteer Certificate
@@ -504,6 +523,60 @@ export function CertificateIssuerPage() {
                 </option>
               ))}
             </select>
+            <div className="rounded-xl border border-[#2A2229] bg-[#07070A] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#E8C4B0]">
+                  Self-Registered Volunteers ({volunteerIntakeList.length})
+                </span>
+                {volunteerIntakeList.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStaffRecipients((prev) => {
+                        const existing = new Set(prev.map((p) => p.email.toLowerCase()));
+                        const additions = volunteerIntakeList
+                          .filter((v) => v.email && !existing.has(v.email.toLowerCase()))
+                          .map((v) => ({ name: v.name, email: v.email.toLowerCase(), role: 'volunteer' as const }));
+                        return [...prev, ...additions];
+                      });
+                    }}
+                    className="rounded border border-[#E8C4B0]/40 px-2 py-0.5 font-mono text-[10px] text-[#E8C4B0] hover:bg-[#E8C4B0]/10"
+                  >
+                    + Add All Volunteers
+                  </button>
+                )}
+              </div>
+              {loadingVolunteers ? (
+                <p className="text-[11px] text-[#B89AA2]">Loading volunteers...</p>
+              ) : volunteerIntakeList.length === 0 ? (
+                <p className="text-[11px] text-[#B89AA2]">No self-registered volunteers found.</p>
+              ) : (
+                <div className="max-h-36 overflow-y-auto space-y-1">
+                  {volunteerIntakeList.map((v) => {
+                    const alreadyAdded = staffRecipients.some((r) => r.email.toLowerCase() === (v.email || '').toLowerCase());
+                    return (
+                      <div key={v.id} className="flex items-center justify-between gap-2 rounded border border-[#2A2229] px-2.5 py-1.5 text-[11px]">
+                        <div className="truncate">
+                          <span className="font-semibold text-[#F4E9E4]">{v.name}</span>{' '}
+                          <span className="text-[#B89AA2]">({v.email}{v.usn ? ` • ${v.usn}` : ''})</span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={alreadyAdded}
+                          onClick={() => {
+                            if (!v.email) return;
+                            setStaffRecipients((prev) => [...prev, { name: v.name, email: v.email.toLowerCase(), role: 'volunteer' }]);
+                          }}
+                          className="shrink-0 rounded border border-[#E8C4B0]/40 px-2 py-0.5 font-mono text-[10px] text-[#E8C4B0] disabled:opacity-40"
+                        >
+                          {alreadyAdded ? 'Added' : '+ Add'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
             <div className="grid gap-2 sm:grid-cols-3">
               <input
                 value={staffName}
