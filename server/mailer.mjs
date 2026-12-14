@@ -982,9 +982,14 @@ export async function sendCertificatesForTicket(ev, ticket, templateOverride = n
     ? `Thank you sincerely for your dedication, time, and tireless support as a volunteer in making <strong>${eventTitle}</strong> (${eventDate}) a grand success.`
     : `Thank you for being a valued part of <strong>${eventTitle}</strong> (${eventDate}) with team <strong>${teamName}</strong>. We truly appreciate your enthusiasm, creativity, and participation.`;
 
+  const pendingIndices = Array.isArray(ticket.pendingCertMemberIndices) && ticket.pendingCertMemberIndices.length > 0
+    ? new Set(ticket.pendingCertMemberIndices)
+    : null;
+
   let sent = 0;
   const issuedCerts = [];
   for (let i = 0; i < recipients.length; i++) {
+    if (pendingIndices && !pendingIndices.has(i)) continue;
     if (i > 0) {
       await new Promise((r) => setTimeout(r, 12000));
     }

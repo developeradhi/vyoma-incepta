@@ -4275,6 +4275,7 @@ function isRegistrationClosedByDeadline(ev) {
             }
             if ((resMail.sent || 0) > 0) {
               t.certificateEmailSentAt = new Date().toISOString();
+              delete t.pendingCertMemberIndices;
               persistToSupabase('tickets', 'upsert', t);
               saveDb(db);
             }
@@ -4595,6 +4596,10 @@ function isRegistrationClosedByDeadline(ev) {
             if (!Array.isArray(tkt.memberEmails)) tkt.memberEmails = [];
             tkt.memberEmails[idx] = upd.newEmail;
           }
+          if (!Array.isArray(tkt.pendingCertMemberIndices)) tkt.pendingCertMemberIndices = [];
+          if (!tkt.pendingCertMemberIndices.includes(idx)) tkt.pendingCertMemberIndices.push(idx);
+          delete tkt.certificateEmailSentAt;
+          delete tkt.certSendingInProgress;
           persistToSupabase('tickets', 'upsert', tkt);
         }
       }
