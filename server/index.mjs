@@ -4293,10 +4293,9 @@ function isRegistrationClosedByDeadline(ev) {
           const matchedTpl = (ev.certificateTemplates || []).find((t) => t.id === reqItem.templateId && t.status === 'approved') || null;
           let batchSent = 0;
           for (const cr of reqItem.customRecipients) {
-            if (!cr?.email || !cr?.name) continue;
+            if (!cr?.email || !cr?.name || cr.sentAt) continue;
             const crEmail = String(cr.email).trim().toLowerCase();
             if (sentVolunteerEmails.has(crEmail)) continue;
-            sentVolunteerEmails.add(crEmail);
             try {
               const syntheticTicket = {
                 id: reqItem.id,
@@ -4316,7 +4315,13 @@ function isRegistrationClosedByDeadline(ev) {
                   if (!db.issuedCertificates.some((x) => x.certId === c.certId)) db.issuedCertificates.push(c);
                 }
               }
-              batchSent += resMail.sent || 0;
+              if ((resMail.sent || 0) > 0) {
+                cr.sentAt = new Date().toISOString();
+                sentVolunteerEmails.add(crEmail);
+                batchSent += resMail.sent || 0;
+                persistToSupabase('events', 'upsert', ev);
+                saveDb(db);
+              }
             } catch (err) {
               console.warn('[send-certificates] custom recipient error:', err?.message || err);
             }
