@@ -4285,8 +4285,12 @@ function isRegistrationClosedByDeadline(ev) {
         }
         const sentVolunteerEmails = new Set(
           (ev.certificateRequests || [])
-            .filter((r) => r.emailsSentAt && Array.isArray(r.customRecipients))
-            .flatMap((r) => r.customRecipients.map((cr) => String(cr?.email || '').trim().toLowerCase()))
+            .filter((r) => Array.isArray(r.customRecipients))
+            .flatMap((r) =>
+              r.customRecipients
+                .filter((cr) => r.emailsSentAt || cr?.sentAt)
+                .map((cr) => String(cr?.email || '').trim().toLowerCase())
+            )
             .filter(Boolean)
         );
         for (const reqItem of pendingCustom) {
