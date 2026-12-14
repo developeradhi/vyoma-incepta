@@ -2634,6 +2634,30 @@ function isRegistrationClosedByDeadline(ev) {
           }
           ticket.memberEmails = cleanEmails;
         }
+        const editedMemberIndices = [];
+        const maxMemberLen = Math.max(
+          Array.isArray(prevMembers) ? prevMembers.length : 0,
+          Array.isArray(ticket.members) ? ticket.members.length : 0,
+          Array.isArray(prevMemberEmails) ? prevMemberEmails.length : 0,
+          Array.isArray(ticket.memberEmails) ? ticket.memberEmails.length : 0
+        );
+        for (let i = 0; i < maxMemberLen; i++) {
+          const oldN = String(prevMembers[i] || '').trim();
+          const newN = String((ticket.members || [])[i] || '').trim();
+          const oldE = String(prevMemberEmails[i] || '').trim().toLowerCase();
+          const newE = String((ticket.memberEmails || [])[i] || '').trim().toLowerCase();
+          if (oldN !== newN || oldE !== newE) {
+            editedMemberIndices.push(i);
+          }
+        }
+        if (editedMemberIndices.length > 0 && ticket.certificateEmailSentAt) {
+          if (!Array.isArray(ticket.pendingCertMemberIndices)) ticket.pendingCertMemberIndices = [];
+          for (const idx of editedMemberIndices) {
+            if (!ticket.pendingCertMemberIndices.includes(idx)) ticket.pendingCertMemberIndices.push(idx);
+          }
+          delete ticket.certificateEmailSentAt;
+          delete ticket.certSendingInProgress;
+        }
 
         // Propagate team changes across payments, submissions, and linked participant user
         if (Array.isArray(db.payments)) {
@@ -3667,6 +3691,27 @@ function isRegistrationClosedByDeadline(ev) {
         ...(body.section !== undefined ? { section: String(body.section).trim() } : {}),
         ...(body.department !== undefined ? { department: String(body.department).trim() } : {}),
       };
+      const oldVolEmail = String(cur.email || '').trim().toLowerCase();
+      const newVolEmail = String(list[idx].email || '').trim().toLowerCase();
+      if (cur.name !== list[idx].name || oldVolEmail !== newVolEmail) {
+        for (const reqItem of (mainEv?.certificateRequests || [])) {
+          if (!Array.isArray(reqItem.customRecipients)) continue;
+          let touched = false;
+          for (const cr of reqItem.customRecipients) {
+            const crEm = String(cr?.email || '').trim().toLowerCase();
+            if (crEm === oldVolEmail || crEm === newVolEmail) {
+              cr.name = list[idx].name;
+              cr.email = newVolEmail;
+              delete cr.sentAt;
+              touched = true;
+            }
+          }
+          if (touched) {
+            delete reqItem.emailsSentAt;
+            delete reqItem.sendingInProgress;
+          }
+        }
+      }
       saveDb(db);
       if (mainEv) persistToSupabase('events', 'upsert', mainEv);
       return send(res, 200, { ok: true, registration: list[idx] });
