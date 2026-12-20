@@ -147,7 +147,13 @@ export function Navbar({
               Register
             </Link>
             <Link
-              to={currentUser ? '/account' : '/login'}
+              to={
+                currentUser
+                  ? '/account'
+                  : location.pathname !== '/login'
+                    ? `/login?next=${encodeURIComponent(location.pathname + location.search)}`
+                    : '/login'
+              }
               className="rounded-full border border-[#2A2229] bg-[#101015] px-3.5 py-1.5 text-xs font-medium text-[#F4E9E4] transition-colors hover:border-[#E8C4B0]"
             >
               {currentUser ? currentUser.name.split(' ')[0] : 'Sign In'}

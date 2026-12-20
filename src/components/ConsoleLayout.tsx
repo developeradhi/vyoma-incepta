@@ -58,7 +58,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
             Staff and operations consoles require an authorized account. Sign in to continue.
           </p>
           <Link
-            to="/login"
+            to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}
             className="mt-5 inline-block rounded-full bg-[#E8C4B0] px-6 py-2.5 text-xs font-bold text-[#07070A] transition-colors hover:bg-[#F2D9A6]"
           >
             Sign In

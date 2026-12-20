@@ -103,7 +103,7 @@ export function LoginPage() {
       sessionStorage.setItem('incepta_role_entry_routed', user.id);
       const nextParam = searchParams.get('next');
       const safeNext =
-        nextParam && (nextParam.startsWith('/quiz') || nextParam === '/staff-app')
+        nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') && !nextParam.startsWith('/\\')
           ? nextParam
           : null;
       navigate(safeNext ?? getRoleHomePath(user.role));
