@@ -141,10 +141,10 @@ export function Navbar({
               </button>
             )}
             <Link
-              to="/register"
+              to="/feedback"
               className="rounded-full bg-[#E8C4B0] px-4 py-1.5 text-xs font-semibold text-[#07070A] transition-colors duration-150 hover:bg-[#F2D9A6]"
             >
-              Register
+              Feedback
             </Link>
             <Link
               to={

@@ -519,20 +519,20 @@ export function HomePage() {
         {/* 8. FINAL BIG REGISTER CTA STRIP */}
         <section className="rounded-3xl border border-[#E8C4B0]/30 bg-gradient-to-r from-[#101015] via-[#18131A] to-[#101015] p-8 text-center sm:p-12">
           <span className="font-mono text-xs uppercase tracking-widest text-[#F2D9A6]">
-            Limited Team Slots
+            Event Concluded
           </span>
           <h2 className="mt-2 font-serif text-3xl font-bold text-[#F4E9E4] sm:text-5xl">
-            Ready to build at {siteTitle}?
+            Thank You for Joining {siteTitle}!
           </h2>
           <p className="mx-auto mt-3 max-w-lg text-xs text-[#B89AA2] sm:text-sm">
-            Complete the 4-step team registration, pay via UPI, and download your QR pass card.
+            Verify your official E-Certificate, view your team pass, or share your feedback with VYOMA &amp; UniCS Forum.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
-              to="/register"
+              to="/verify"
               className="inline-flex items-center gap-2 rounded-full bg-[#E8C4B0] px-8 py-3.5 text-sm font-bold text-[#07070A] transition-transform hover:-translate-y-0.5 hover:bg-[#F2D9A6]"
             >
-              Start Registration <ArrowRight className="h-4 w-4" />
+              Verify Certificate <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               to="/tickets"
