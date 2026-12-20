@@ -241,7 +241,7 @@ export function HomePage() {
             </h2>
             <p className="text-sm leading-relaxed text-[#B89AA2]">
               {mainEvent?.description ??
-                'Build a working software or hardware prototype around Campus Sustainability, EdTech, or FinTech — conducted by Vyoma at BIET Davangere.'}
+                'A 3-day flagship technical event & workshop (CANVEXA, QUIZORA, and VIBENEXIS) organized by VYOMA & UniCS Forum at BIET Davangere.'}
             </p>
             <p className="font-mono text-xs text-[#E8C4B0]">
               Venue: {mainEvent?.venueName ?? 'BIET Workshop'} &bull; BIET Campus, Shamanur Road, Davangere
