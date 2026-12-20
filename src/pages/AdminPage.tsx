@@ -84,7 +84,10 @@ export function AdminPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('organizer');
 
-  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'self_volunteers' | 'participants' | 'teams' | 'attendance' | 'quiz' | 'certificates' | 'content' | 'broadcast'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'users' | 'self_volunteers' | 'participants' | 'teams' | 'attendance' | 'quiz' | 'certificates' | 'content' | 'broadcast' | 'feedbacks'>('payments');
+  const [feedbackList, setFeedbackList] = useState<Array<{ id: string; teamCode: string; teamName: string; sections: Record<string, { rating?: number; comments?: string; certId?: string }>; submittedAt: string }>>([]);
+  const [feedbackFilter, setFeedbackFilter] = useState<'all' | 'students' | 'volunteers'>('all');
+  const [feedbackLoading, setFeedbackLoading] = useState(false);
   const [selfVolunteers, setSelfVolunteers] = useState<Array<{ id: string; name: string; usn: string; email: string; mobile: string; className?: string; section?: string; department?: string; createdAt: string }>>([]);
   const [volActionModal, setVolActionModal] = useState<{
     mode: 'edit' | 'delete';
@@ -703,6 +706,7 @@ export function AdminPage() {
     { id: 'certificates', label: 'Certificates', badge: pendingCertCount || undefined },
     { id: 'content', label: 'Landing Editor' },
     { id: 'broadcast', label: 'Notifications & Broadcast', badge: openSosCount || undefined },
+    { id: 'feedbacks', label: 'Feedbacks' },
   ];
 
   return (
@@ -3155,7 +3159,146 @@ export function AdminPage() {
             </button>
           </div>
         </form>
+
+        <div className="rounded-2xl border border-[#2A2229] bg-[#101015] p-6 space-y-3 shadow-xs">
+          <h3 className="font-mono text-xs uppercase tracking-wider text-[#E8C4B0]">
+            Active Live Announcements
+          </h3>
+          {events.every((ev) => !ev.announcements || ev.announcements.length === 0) ? (
+            <p className="text-xs text-[#B89AA2]">No announcements posted yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {events.flatMap((ev) =>
+                (ev.announcements || []).map((ann) => (
+                  <div
+                    key={`${ev.id}-${ann.id}`}
+                    className="flex items-start justify-between gap-3 rounded-xl border border-[#2A2229] bg-[#07070A] p-3 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[#F4E9E4]">{ann.title}</div>
+                      <div className="mt-0.5 text-[#B89AA2]">{ann.message}</div>
+                      <div className="mt-1 font-mono text-[10px] text-[#8C7077]">
+                        {ev.title} • {ann.createdAt}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const token =
+                          sessionStorage.getItem('biet_auth_token') ||
+                          localStorage.getItem('biet_auth_token');
+                        const res = await fetch(
+                          `/api/events/${ev.id}/announcements/${encodeURIComponent(ann.id)}`,
+                          {
+                            method: 'DELETE',
+                            headers: token ? { Authorization: `Bearer ${token}` } : {},
+                          }
+                        );
+                        if (res.ok) {
+                          void refreshBootstrap();
+                        }
+                      }}
+                      className="shrink-0 inline-flex items-center gap-1 rounded border border-rose-500/40 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/10"
+                    >
+                      <Trash2 className="h-3 w-3" /> Delete
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
       </section>
+      )}
+      {activeTab === 'feedbacks' && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-2xl font-bold text-[#F4E9E4]">
+                Student &amp; Volunteer Feedbacks
+              </h2>
+              <p className="text-xs text-[#B89AA2] mt-0.5">
+                View all submitted feedback from teams and volunteers ({feedbackList.length} total).
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {(['all', 'students', 'volunteers'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFeedbackFilter(f)}
+                  className={`rounded-lg border px-3 py-1.5 font-mono text-[11px] uppercase ${
+                    feedbackFilter === f
+                      ? 'border-[#E8C4B0] bg-[#E8C4B0]/15 text-[#E8C4B0]'
+                      : 'border-[#2A2229] bg-[#101015] text-[#B89AA2]'
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={async () => {
+                  setFeedbackLoading(true);
+                  try {
+                    const token = sessionStorage.getItem('biet_auth_token') || localStorage.getItem('biet_auth_token');
+                    const r = await fetch('/api/feedback', {
+                      headers: token ? { Authorization: `Bearer ${token}` } : {},
+                    });
+                    const d = await r.json().catch(() => ({}));
+                    if (r.ok && Array.isArray(d.feedbacks)) setFeedbackList(d.feedbacks);
+                  } finally {
+                    setFeedbackLoading(false);
+                  }
+                }}
+                className="rounded-lg border border-[#2A2229] bg-[#101015] px-3 py-1.5 font-mono text-[11px] text-[#E8C4B0] hover:border-[#E8C4B0]"
+              >
+                {feedbackLoading ? 'Loading...' : 'Load / Refresh'}
+              </button>
+            </div>
+          </div>
+          {feedbackList.length === 0 ? (
+            <div className="rounded-2xl border border-[#2A2229] bg-[#101015] p-6 text-xs text-[#B89AA2]">
+              Click <strong>Load / Refresh</strong> to fetch submitted feedbacks.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {feedbackList
+                .filter((fb) => {
+                  const isVol = String(fb.id || '').startsWith('vfb-');
+                  if (feedbackFilter === 'volunteers') return isVol;
+                  if (feedbackFilter === 'students') return !isVol;
+                  return true;
+                })
+                .map((fb) => (
+                  <div key={fb.id} className="rounded-2xl border border-[#2A2229] bg-[#101015] p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-semibold text-sm text-[#F4E9E4]">{fb.teamName || '—'}</span>
+                        <span className="ml-2 font-mono text-[11px] text-[#E8C4B0]">{fb.teamCode}</span>
+                      </div>
+                      <span className="font-mono text-[10px] text-[#8C7077]">
+                        {fb.submittedAt ? new Date(fb.submittedAt).toLocaleString() : ''}
+                      </span>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {Object.entries(fb.sections || {}).map(([secKey, secVal]) => (
+                        <div key={secKey} className="rounded-xl border border-[#2A2229] bg-[#07070A] p-3 text-xs space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-[10px] uppercase text-[#E8C4B0]">{secKey}</span>
+                            <span className="font-mono text-[11px] text-amber-300">
+                              {'★'.repeat(Number(secVal?.rating || 0))} ({secVal?.rating || 0}/5)
+                            </span>
+                          </div>
+                          <p className="text-[#D0BCC2]">{secVal?.comments || '—'}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </section>
       )}
       {/* Password Confirmation Modal for Bulk Mail */}
       {mailAuthAction && mainEvent && (() => {

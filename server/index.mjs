@@ -2234,6 +2234,19 @@ const server = http.createServer(async (req, res) => {
       return send(res, 201, { announcement: ann });
     }
 
+    if (req.method === 'DELETE' && p.match(/^\/api\/events\/[^/]+\/announcements\/[^/]+$/)) {
+      if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
+      const parts = p.split('/');
+      const eventId = parts[3];
+      const annId = decodeURIComponent(parts[5] || '');
+      const ev = db.events.find((e) => e.id === eventId);
+      if (!ev) return send(res, 404, { error: 'Event not found' });
+      ev.announcements = (ev.announcements || []).filter((a) => a.id !== annId);
+      saveDb(db);
+      persistToSupabase('events', 'upsert', ev);
+      return send(res, 200, { ok: true });
+    }
+
     if (req.method === 'PATCH' && p.match(/^\/api\/events\/[^/]+\/leaderboard$/)) {
       if (!isOrganizerPlus) return send(res, 403, { error: 'Organizer access required' });
       const eventId = p.split('/')[3];
