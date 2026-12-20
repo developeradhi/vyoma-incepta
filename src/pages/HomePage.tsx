@@ -177,23 +177,26 @@ export function HomePage() {
           </span>
         </div>
 
-        {/* Countdown Tiles */}
-        <HeroCountdown targetIso={mainEvent?.startIso ?? '2026-12-08T14:00:00+05:30'} />
+        {/* Event Concluded Badge */}
+        <div className="relative mt-6 inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-950/30 px-4 py-1.5 font-mono text-xs font-semibold text-emerald-300">
+          <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          INCEPTA 2026 Concluded &bull; Registrations Closed
+        </div>
 
         {/* Primary CTA */}
         <div className="relative mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
-            to="/register"
+            to="/verify"
             className="inline-flex items-center gap-2 rounded-full bg-[#E8C4B0] px-7 py-3 text-sm font-bold text-[#07070A] shadow-lg transition-[transform,background-color] duration-150 ease-out hover:-translate-y-0.5 hover:bg-[#F2D9A6] active:scale-[0.97]"
           >
-            Register for {siteTitle} <ArrowRight className="h-4 w-4" />
+            Verify Certificate <ArrowRight className="h-4 w-4" />
           </Link>
-          <a
-            href="#timeline-heading"
+          <Link
+            to="/feedback"
             className="inline-flex items-center gap-2 rounded-full border border-[#2A2229] bg-[#101015] px-6 py-3 text-sm font-semibold text-[#F4E9E4] transition-colors hover:border-[#E8C4B0]"
           >
-            Rounds &amp; Timeline
-          </a>
+            Share Feedback
+          </Link>
         </div>
 
         {/* 1st IQAC, 2nd College, 3rd Forum, 4th Team, 5th IIC Logo Strip */}
@@ -241,6 +244,34 @@ export function HomePage() {
         )}
 
         {/* 2. ABOUT INCEPTA (Two-column block + key facts) */}
+        <section
+          aria-labelledby="thanks-heading"
+          className="mx-auto max-w-3xl rounded-2xl border border-[#2A2229] bg-[#0B0A0F] p-6 sm:p-10 shadow-xl space-y-4 text-[#D0BCC2] leading-relaxed"
+        >
+          <h2 id="thanks-heading" className="font-serif text-2xl sm:text-3xl font-bold text-[#F4E9E4]">
+            Thank You for Making INCEPTA a Grand Success!
+          </h2>
+          <p className="text-sm sm:text-base">
+            As <strong className="text-[#F4E9E4]">INCEPTA</strong> (December 8–10, 2026) comes to a close at SSM Culture Hall, BIET Davangere, we extend our heartfelt gratitude to everyone who made these three days truly unforgettable.
+          </p>
+          <p className="text-sm sm:text-base">
+            <strong className="text-[#E8C4B0]">To our participants</strong> — thank you for bringing your energy, curiosity, teamwork, and sportsmanship into every single round. Your enthusiasm and active involvement turned this event into something far more meaningful than we could have imagined. Congratulations to all the winners, and sincere appreciation to every participant for giving your very best!
+          </p>
+          <p className="text-sm sm:text-base">
+            <strong className="text-[#E8C4B0]">To our volunteers</strong> — thank you for your tireless dedication behind the scenes. Your coordination, readiness to step up, and passion kept everything running seamlessly from start to finish.
+          </p>
+          <p className="text-sm sm:text-base">
+            Your support and trust in us are what drive our community forward. Keep learning, keep innovating, and we look forward to seeing you at our next milestone!
+          </p>
+          <div className="pt-4 border-t border-[#2A2229] text-sm text-[#B89AA2]">
+            <strong className="text-[#F4E9E4]">With deepest appreciation,</strong>
+            <br />
+            <strong className="text-[#E8C4B0]">VYOMA &amp; UniCS Forum</strong>
+            <br />
+            Bapuji Institute of Engineering &amp; Technology (BIET), Davangere
+          </div>
+        </section>
+
         <section aria-labelledby="about-heading" className="grid gap-8 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-6 space-y-4">
             <span className="font-mono text-xs uppercase tracking-widest text-[#C98B9B]">
