@@ -24,47 +24,6 @@ import {
   getSiteOverrides,
 } from '../utils/siteContent';
 
-function HeroCountdown({ targetIso }: { targetIso: string }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const diff = Math.max(0, new Date(targetIso).getTime() - now);
-  const d = Math.floor(diff / 86400000);
-  const h = Math.floor((diff % 86400000) / 3600000);
-  const m = Math.floor((diff % 3600000) / 60000);
-  const s = Math.floor((diff % 60000) / 1000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const tiles = [
-    { val: pad(d), label: 'Days' },
-    { val: pad(h), label: 'Hours' },
-    { val: pad(m), label: 'Min' },
-    { val: pad(s), label: 'Sec' },
-  ];
-
-  return (
-    <div
-      aria-label="Event countdown"
-      className="relative mt-7 grid grid-cols-4 gap-2.5 sm:gap-4"
-    >
-      {tiles.map((tile) => (
-        <div
-          key={tile.label}
-          className="flex min-w-[66px] flex-col items-center rounded-xl border border-[#2A2229] bg-[#101015]/90 px-3 py-2.5 sm:min-w-[84px] sm:py-3"
-        >
-          <span className="font-mono text-2xl font-bold text-[#F2D9A6] sm:text-3xl">
-            {tile.val}
-          </span>
-          <span className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">
-            {tile.label}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function HomePage() {
   const { currentUser, events, submissions, updateEvent, notify } = useCampus();
   const navigate = useNavigate();
