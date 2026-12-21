@@ -67,19 +67,36 @@ if (!isSupabaseConfigured) {
 }
 
 async function fetchAllFromClient(client) {
-  const [uRes, eRes, tRes, pRes, sRes, fRes] = await Promise.all([
+  const [uRes, eRes, tRes, pRes, sRes, fRes, vRes] = await Promise.all([
     client.from('users').select('*'),
     client.from('events').select('*'),
     client.from('tickets').select('*'),
     client.from('payments').select('*'),
     client.from('submissions').select('*'),
     client.from('feedbacks').select('*'),
+    client.from('volunteer_certificate_intake').select('*'),
   ]);
   const firstError = [uRes, eRes, tRes, pRes, sRes].find((r) => r.error)?.error;
-  return { uRes, eRes, tRes, pRes, sRes, fRes, firstError };
+  return { uRes, eRes, tRes, pRes, sRes, fRes, vRes, firstError };
 }
 
-function applyDbSnapshot(localDb, { uRes, eRes, tRes, pRes, sRes, fRes }) {
+function applyDbSnapshot(localDb, { uRes, eRes, tRes, pRes, sRes, fRes, vRes }) {
+  if (vRes && !vRes.error && Array.isArray(vRes.data)) {
+    const supaVols = vRes.data.map((v) => ({
+      id: v.id,
+      name: v.name || '',
+      email: v.email || '',
+      mobile: v.phone || '',
+      usn: v.usn || '',
+      className: v.class || '',
+      section: v.section || '',
+      department: v.department || '',
+      submittedAt: v.created_at || '',
+    }));
+    const supaVolIds = new Set(supaVols.map((v) => v.id));
+    const preservedVols = (localDb.volunteerCertificateIntake || []).filter((v) => !supaVolIds.has(v.id));
+    localDb.volunteerCertificateIntake = [...supaVols, ...preservedVols];
+  }
   if (fRes && !fRes.error && Array.isArray(fRes.data)) {
     const supaFeedbacks = fRes.data.map((f) => ({
       id: f.id,
