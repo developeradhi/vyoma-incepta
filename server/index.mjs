@@ -3670,13 +3670,20 @@ function isRegistrationClosedByDeadline(ev) {
       if (!isAdminPlus) return send(res, 403, { error: 'Admin access required' });
       const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
       const hostRound = mainEv?.rounds?.[0];
-      const list = Array.isArray(hostRound?.volunteerRegistrations)
-        ? hostRound.volunteerRegistrations
-        : Array.isArray(mainEv?.volunteerRegistrations)
-          ? mainEv.volunteerRegistrations
-          : Array.isArray(db.volunteerRegistrations)
-            ? db.volunteerRegistrations
-            : [];
+      const combined = [
+        ...(Array.isArray(hostRound?.volunteerRegistrations) ? hostRound.volunteerRegistrations : []),
+        ...(Array.isArray(mainEv?.volunteerRegistrations) ? mainEv.volunteerRegistrations : []),
+        ...(Array.isArray(db.volunteerRegistrations) ? db.volunteerRegistrations : []),
+        ...(Array.isArray(db.volunteerCertificateIntake) ? db.volunteerCertificateIntake : []),
+      ];
+      const seen = new Set();
+      const list = [];
+      for (const v of combined) {
+        const em = String(v?.email || '').trim().toLowerCase();
+        if (em && seen.has(em)) continue;
+        if (em) seen.add(em);
+        list.push(v);
+      }
       return send(res, 200, { registrations: list });
     }
 
