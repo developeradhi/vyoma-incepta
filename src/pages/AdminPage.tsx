@@ -3277,9 +3277,31 @@ export function AdminPage() {
                         <span className="font-semibold text-sm text-[#F4E9E4]">{fb.teamName || '—'}</span>
                         <span className="ml-2 font-mono text-[11px] text-[#E8C4B0]">{fb.teamCode}</span>
                       </div>
-                      <span className="font-mono text-[10px] text-[#8C7077]">
-                        {fb.submittedAt ? new Date(fb.submittedAt).toLocaleString() : ''}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[10px] text-[#8C7077]">
+                          {fb.submittedAt ? new Date(fb.submittedAt).toLocaleString() : ''}
+                        </span>
+                        {currentUser?.role === 'superadmin' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const token =
+                                sessionStorage.getItem('biet_auth_token') ||
+                                localStorage.getItem('biet_auth_token');
+                              const r = await fetch(`/api/feedback/${encodeURIComponent(fb.id)}`, {
+                                method: 'DELETE',
+                                headers: token ? { Authorization: `Bearer ${token}` } : {},
+                              });
+                              if (r.ok) {
+                                setFeedbackList((prev) => prev.filter((item) => item.id !== fb.id));
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-rose-500/40 px-2 py-0.5 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/10"
+                          >
+                            <Trash2 className="h-3 w-3" /> Delete
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {Object.entries(fb.sections || {}).map(([secKey, secVal]) => (

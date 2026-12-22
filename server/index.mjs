@@ -1812,6 +1812,17 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { feedbacks: db.feedbacks || [] });
     }
 
+    if (req.method === 'DELETE' && p.startsWith('/api/feedback/')) {
+      if (!isSuperAdmin) return send(res, 403, { error: 'Superadmin access required' });
+      const id = decodeURIComponent(p.slice('/api/feedback/'.length)).trim();
+      const idx = (db.feedbacks || []).findIndex((f) => f.id === id);
+      if (idx === -1) return send(res, 404, { error: 'Feedback not found' });
+      db.feedbacks.splice(idx, 1);
+      await saveDb(db);
+      persistToSupabase('feedbacks', 'delete', null, id);
+      return send(res, 200, { ok: true });
+    }
+
     if (req.method === 'GET' && p === '/api/certificates/volunteer-intake') {
       if (!isCertificateIssuerPlus) return send(res, 403, { error: 'Certificate Issuer or Superadmin access required' });
       const mainEv = db.events.find((e) => e.id === 'evt-hackbiet') ?? db.events[0];
