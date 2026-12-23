@@ -409,6 +409,18 @@ function mapRecordToDb(table, r) {
       seat_number: r.seatNumber || null,
     };
   }
+  if (table === 'volunteer_certificate_intake') {
+    return {
+      id: r.id,
+      name: r.name || '',
+      email: r.email || '',
+      phone: r.mobile || r.phone || '',
+      usn: r.usn || '',
+      class: r.className || r.class || '',
+      section: r.section || '',
+      department: r.department || '',
+    };
+  }
   if (table === 'feedbacks') {
     return {
       id: r.id,
