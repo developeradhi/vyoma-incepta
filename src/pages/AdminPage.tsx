@@ -3285,15 +3285,21 @@ export function AdminPage() {
                           <button
                             type="button"
                             onClick={async () => {
-                              const token =
-                                sessionStorage.getItem('biet_auth_token') ||
-                                localStorage.getItem('biet_auth_token');
-                              const r = await fetch(`/api/feedback/${encodeURIComponent(fb.id)}`, {
-                                method: 'DELETE',
-                                headers: token ? { Authorization: `Bearer ${token}` } : {},
-                              });
-                              if (r.ok) {
-                                setFeedbackList((prev) => prev.filter((item) => item.id !== fb.id));
+                              const prevList = feedbackList;
+                              setFeedbackList((prev) => prev.filter((item) => item.id !== fb.id));
+                              try {
+                                const token =
+                                  sessionStorage.getItem('biet_auth_token') ||
+                                  localStorage.getItem('biet_auth_token');
+                                const r = await fetch(`/api/feedback/${encodeURIComponent(fb.id)}`, {
+                                  method: 'DELETE',
+                                  headers: token ? { Authorization: `Bearer ${token}` } : {},
+                                });
+                                if (!r.ok) {
+                                  setFeedbackList(prevList);
+                                }
+                              } catch {
+                                setFeedbackList(prevList);
                               }
                             }}
                             className="inline-flex items-center gap-1 rounded border border-rose-500/40 px-2 py-0.5 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/10"
