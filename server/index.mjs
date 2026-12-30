@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import {
@@ -911,13 +912,20 @@ function isAllowedOrigin(origin) {
   return /^http:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}):5173$/.test(origin);
 }
 
-function send(res, status, data) {
+function send(res, status, data, cacheOpts = null) {
   const durationMs = res.reqStart ? (performance.now() - res.reqStart).toFixed(2) : '0.00';
-  res.writeHead(status, {
+  const bodyStr = JSON.stringify(data);
+  const bodyBuf = Buffer.from(bodyStr, 'utf8');
+  const isGet200 = status === 200 && res.req?.method === 'GET';
+  const etag = isGet200 ? `"${crypto.createHash('sha1').update(bodyBuf).digest('hex').slice(0, 16)}"` : null;
+  const cacheControl = cacheOpts?.swr
+    ? 'public, max-age=15, stale-while-revalidate=60'
+    : 'no-store';
+  const headers = {
     'Content-Type': 'application/json',
-    'Cache-Control': 'no-store',
+    'Cache-Control': cacheControl,
     'Access-Control-Allow-Origin': res.reqOrigin || ALLOWED_ORIGIN,
-    Vary: 'Origin',
+    Vary: 'Origin, Accept-Encoding',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'X-Content-Type-Options': 'nosniff',
@@ -925,8 +933,22 @@ function send(res, status, data) {
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
     'X-Response-Time': `${durationMs}ms`,
-  });
-  res.end(JSON.stringify(data));
+  };
+  if (etag) {
+    headers.ETag = etag;
+    if (res.req?.headers?.['if-none-match'] === etag) {
+      res.writeHead(304, headers);
+      return res.end();
+    }
+  }
+  const acceptEnc = String(res.req?.headers?.['accept-encoding'] || '');
+  if (bodyBuf.length >= 1024 && acceptEnc.includes('br')) {
+    headers['Content-Encoding'] = 'br';
+    res.writeHead(status, headers);
+    return res.end(zlib.brotliCompressSync(bodyBuf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }));
+  }
+  res.writeHead(status, headers);
+  return res.end(bodyBuf);
 }
 
 function redirect(res, location) {
