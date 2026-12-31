@@ -1836,6 +1836,9 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'DELETE' && p.startsWith('/api/feedback/')) {
       if (!isSuperAdmin) return send(res, 403, { error: 'Superadmin access required' });
+      const body = await readJson(req).catch(() => ({}));
+      const lockFail = checkAdminLockPassword(body?.password);
+      if (lockFail) return send(res, lockFail.status, { error: lockFail.error });
       const id = decodeURIComponent(p.slice('/api/feedback/'.length)).trim();
       const idx = (db.feedbacks || []).findIndex((f) => f.id === id);
       if (idx === -1) return send(res, 404, { error: 'Feedback not found' });
