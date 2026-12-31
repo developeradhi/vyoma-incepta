@@ -198,6 +198,52 @@ function LanyardPassCard({
               <span className="text-[#6B6861]">Members: </span>
               {ticket.members.join(', ')}
             </div>
+            {(() => {
+              const tExt = ticket as unknown as {
+                day1CheckedIn?: boolean;
+                day2CheckedIn?: boolean;
+                day3CheckedIn?: boolean;
+                certificateEmailSentAt?: string;
+              };
+              const d1 = Boolean(tExt.day1CheckedIn);
+              const d2 = Boolean(tExt.day2CheckedIn);
+              const d3 = Boolean(tExt.day3CheckedIn);
+              const totalDays = [d1, d2, d3].filter(Boolean).length;
+              const certSent = Boolean(tExt.certificateEmailSentAt);
+              return (
+                <>
+                  <div className="col-span-2 mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="text-[#6B6861] font-medium">Attendance ({totalDays}/3 Days):</span>
+                    {[
+                      { label: 'Day 1', present: d1 },
+                      { label: 'Day 2', present: d2 },
+                      { label: 'Day 3', present: d3 },
+                    ].map((d) => (
+                      <span
+                        key={d.label}
+                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                          d.present
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : 'bg-zinc-100 text-zinc-500 border border-zinc-200'
+                        }`}
+                      >
+                        {d.label}: {d.present ? 'Present' : 'Absent'}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="col-span-2 text-[11px]">
+                    <span className="text-[#6B6861] font-medium">Participation Certificate Mail: </span>
+                    <span
+                      className={`font-semibold ${certSent ? 'text-emerald-700' : 'text-amber-700'}`}
+                    >
+                      {certSent
+                        ? `Dispatched (${new Date(tExt.certificateEmailSentAt!).toLocaleDateString()})`
+                        : 'Pending Dispatch'}
+                    </span>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
 
