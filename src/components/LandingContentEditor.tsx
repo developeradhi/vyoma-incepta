@@ -165,13 +165,21 @@ export function LandingContentEditor({
       ...patch,
       heroBadge: heroBadge.trim() || undefined,
     });
-    const ok = await onSave(event.id, patch);
-    setBusy(false);
-    if (ok === false) return;
-    setSavedFlash(true);
-    setTimeout(() => setSavedFlash(false), 3000);
-    notify('Landing content updated!');
-    onClose?.();
+    try {
+      const ok = await onSave(event.id, patch);
+      if (ok === false) {
+        notify('Failed to save changes. Please try again.');
+        return;
+      }
+      setSavedFlash(true);
+      setTimeout(() => setSavedFlash(false), 3000);
+      notify('Landing content updated!');
+      onClose?.();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to save changes.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const editorForm = (
