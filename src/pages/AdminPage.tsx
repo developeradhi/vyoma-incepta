@@ -3285,6 +3285,8 @@ export function AdminPage() {
                           <button
                             type="button"
                             onClick={async () => {
+                              const pwd = window.prompt('Enter Superadmin bulk password to delete this feedback:');
+                              if (!pwd) return;
                               const prevList = feedbackList;
                               setFeedbackList((prev) => prev.filter((item) => item.id !== fb.id));
                               try {
@@ -3293,9 +3295,15 @@ export function AdminPage() {
                                   localStorage.getItem('biet_auth_token');
                                 const r = await fetch(`/api/feedback/${encodeURIComponent(fb.id)}`, {
                                   method: 'DELETE',
-                                  headers: token ? { Authorization: `Bearer ${token}` } : {},
+                                  headers: {
+                                    'Content-Type': 'application/json',
+                                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                                  },
+                                  body: JSON.stringify({ password: pwd }),
                                 });
                                 if (!r.ok) {
+                                  const d = await r.json().catch(() => ({}));
+                                  alert(d.error || 'Failed to delete feedback.');
                                   setFeedbackList(prevList);
                                 }
                               } catch {
