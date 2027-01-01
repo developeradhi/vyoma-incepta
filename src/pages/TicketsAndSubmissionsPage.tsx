@@ -237,7 +237,7 @@ function LanyardPassCard({
                       className={`font-semibold ${certSent ? 'text-emerald-700' : 'text-amber-700'}`}
                     >
                       {certSent
-                        ? `Dispatched (${new Date(tExt.certificateEmailSentAt!).toLocaleDateString()})`
+                        ? `Dispatched (${new Date(tExt.certificateEmailSentAt!).toLocaleDateString('en-GB')})`
                         : 'Pending Dispatch'}
                     </span>
                   </div>

@@ -134,7 +134,7 @@ export function TeamQrTicket({ ticket, event, compact = false }: TeamQrTicketPro
                           className={`font-semibold ${certSent ? 'text-emerald-300' : 'text-amber-300'}`}
                         >
                           {certSent
-                            ? `Dispatched (${new Date(tExt.certificateEmailSentAt!).toLocaleDateString()})`
+                            ? `Dispatched (${new Date(tExt.certificateEmailSentAt!).toLocaleDateString('en-GB')})`
                             : 'Pending Dispatch'}
                         </span>
                       </div>
