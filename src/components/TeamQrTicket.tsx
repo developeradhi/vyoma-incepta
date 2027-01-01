@@ -87,8 +87,60 @@ export function TeamQrTicket({ ticket, event, compact = false }: TeamQrTicketPro
             </div>
 
             {isConfirmed ? (
-              <div className="pt-1 text-[11px] text-emerald-300 font-medium">
-                Your 3-Day Entry QR Pass is sent exclusively to your registered email(s) — present that email QR at the gate.
+              <div className="space-y-2 pt-1">
+                <div className="text-[11px] text-emerald-300 font-medium">
+                  Your 3-Day Entry QR Pass is sent exclusively to your registered email(s) — present that email QR at the gate.
+                </div>
+                {(() => {
+                  const tExt = ticket as unknown as {
+                    day1CheckedIn?: boolean;
+                    day2CheckedIn?: boolean;
+                    day3CheckedIn?: boolean;
+                    certificateEmailSentAt?: string;
+                  };
+                  const d1 = Boolean(tExt.day1CheckedIn);
+                  const d2 = Boolean(tExt.day2CheckedIn);
+                  const d3 = Boolean(tExt.day3CheckedIn);
+                  const totalDays = [d1, d2, d3].filter(Boolean).length;
+                  const certSent = Boolean(tExt.certificateEmailSentAt);
+                  return (
+                    <div className="space-y-1.5 rounded-lg border border-[#2A2229] bg-[#07070A]/80 p-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">
+                          Attendance ({totalDays}/3 Days):
+                        </span>
+                        {[
+                          { label: 'Day 1', present: d1 },
+                          { label: 'Day 2', present: d2 },
+                          { label: 'Day 3', present: d3 },
+                        ].map((d) => (
+                          <span
+                            key={d.label}
+                            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                              d.present
+                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                                : 'border-[#2A2229] bg-[#101015] text-[#8C7077]'
+                            }`}
+                          >
+                            {d.label}: {d.present ? 'Present' : 'Absent'}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="text-[11px]">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#B89AA2]">
+                          Certificate Mail:{' '}
+                        </span>
+                        <span
+                          className={`font-semibold ${certSent ? 'text-emerald-300' : 'text-amber-300'}`}
+                        >
+                          {certSent
+                            ? `Dispatched (${new Date(tExt.certificateEmailSentAt!).toLocaleDateString()})`
+                            : 'Pending Dispatch'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             ) : (
               <div className="pt-1 text-[11px] text-[#F2D9A6] font-medium">
